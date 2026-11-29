@@ -9,12 +9,18 @@ type Options = {
   getTime: () => number; pause: () => void;
   prepare?: (target: number, boundary: number) => Promise<Prepared>; cancel?: (serial?: number) => void;
   scheduleEnd?: (boundary: number) => { completion: Promise<boolean>; cancel: () => void };
+  /** Phones cannot decode a second destination while the song plays. They
+   * jump with an ordinary seek at the section end instead of stopping. */
+  jump?: (target: number) => Promise<boolean | void>;
+  /** Start the fallback jump this early, so its short fade ends on the boundary. */
+  jumpLeadSeconds?: number;
 };
 export function useLiveDirectorArrangement(options: Options) {
   const latest = useRef(options); latest.current = options;
   const [index, setIndex] = useState(0), [notice, setNotice] = useState('');
   const cue = useRef<GuideCuePlan | null>(null);
   const generation = useRef(0);
+  const jumping = useRef(false);
   const job = useRef<{ key: string; serial?: number; cancelEnd?: () => void } | null>(null);
   const moveTo = useCallback((index: number) => {
     latest.current.cursor.current = index; setIndex(index);
@@ -32,6 +38,7 @@ export function useLiveDirectorArrangement(options: Options) {
   useEffect(() => { cancelOwn(); moveTo(0); setNotice(''); }, [options.resetKey, cancelOwn, moveTo]);
   useEffect(() => {
     const tick = () => {
+      if (jumping.current) return;
       const o = latest.current;
       if (!o.enabled || !o.playing || !o.ready || o.busy || o.manualNavigation.current) {
         if (job.current) cancelOwn(); return;
@@ -52,6 +59,30 @@ export function useLiveDirectorArrangement(options: Options) {
       const next = o.sections[currentIndex + 1];
       if (next && Math.abs(section.endTime - next.startTime) < .0001) return;
       const key = `${currentIndex}:${section.id}`;
+      if (next && !o.prepare && o.jump) {
+        if (time < section.endTime - (o.jumpLeadSeconds ?? 0)) {
+          if (job.current?.key !== key) {
+            cancelOwn(); job.current = { key };
+            cue.current = { id: `arrangement:${next.id}`, boundary: section.endTime, name: next.name };
+            setNotice('');
+          }
+          return;
+        }
+        cancelOwn();
+        const token = generation.current;
+        const stopped = () => {
+          if (generation.current !== token || latest.current.manualNavigation.current) return;
+          latest.current.pause();
+          setNotice('Arreglo pausado: no se pudo saltar a la siguiente sección. Vuelve a intentarlo.');
+        };
+        // Move the cursor first: the seek reports the old time until it lands.
+        jumping.current = true; moveTo(currentIndex + 1);
+        void o.jump(next.startTime)
+          .then(done => { if (done === false) stopped(); })
+          .catch(stopped)
+          .finally(() => { jumping.current = false; });
+        return;
+      }
       if (job.current?.key === key) return;
       cancelOwn();
       const token = generation.current;
