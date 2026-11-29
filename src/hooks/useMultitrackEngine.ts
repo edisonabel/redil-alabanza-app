@@ -75,6 +75,7 @@ export type UseMultitrackEngineReturn = {
   prepareSongChange?: (tracks: TrackData[], pauseAtTarget?: boolean, targetSeconds?: number) => Promise<{ serial: number; completion: Promise<boolean> }>;
   schedulePreparedSongChange?: (serial: number, boundary: number, blend?: SongBlend) => void;
   prepareSectionJump?: (targetSeconds: number, boundarySeconds: number) => Promise<{ serial: number; completion: Promise<boolean> }>;
+  prepareArrangementJump?: (targetSeconds: number, boundarySeconds: number) => Promise<{ serial: number; completion: Promise<boolean> }>;
   cancelSectionJump?: (serial?: number) => void;
   prefetchSectionStarts?: (startSeconds: number[]) => void;
   downloadTracksToDevice?: (
@@ -925,6 +926,13 @@ export function useMultitrackEngine(
     }
     return engine.prepareSectionJump(targetSeconds, boundarySeconds);
   }, []);
+  const prepareArrangementJump = useCallback(async (targetSeconds: number, boundarySeconds: number) => {
+    const engine = engineRef.current;
+    if (!(engine instanceof StreamingMultitrackEngine)) {
+      throw new Error('El motor actual no admite saltos preparados.');
+    }
+    return engine.prepareArrangementJump(targetSeconds, boundarySeconds);
+  }, []);
   const prepareRestart = useCallback(async (pauseAtTarget = false, targetSeconds = 0) => {
     const engine = engineRef.current;
     if (!(engine instanceof StreamingMultitrackEngine)) throw new Error('Reinicio preparado no disponible.');
@@ -1132,6 +1140,7 @@ export function useMultitrackEngine(
       resetLevelMeter,
       refreshTransport, prepareRestart, prepareSongChange, schedulePreparedSongChange,
       prepareSectionJump,
+      prepareArrangementJump,
       cancelSectionJump,
       prefetchSectionStarts,
       downloadTracksToDevice,
@@ -1179,6 +1188,7 @@ export function useMultitrackEngine(
       resetLevelMeter,
       refreshTransport, prepareRestart, prepareSongChange, schedulePreparedSongChange,
       prepareSectionJump,
+      prepareArrangementJump,
       cancelSectionJump,
       prefetchSectionStarts,
       downloadTracksToDevice,
