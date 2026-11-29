@@ -24,6 +24,9 @@ import { readLiveBrowserCapabilities } from '../utils/liveDiagnostics';
 import { VirtualClickPlayer } from '../services/VirtualClickPlayer';
 import { useLiveDirectorDynamicGuide } from './useLiveDirectorDynamicGuide';
 import { useLiveDirectorSectionJump } from './useLiveDirectorSectionJump';
+import { useLiveDirectorArrangement } from './useLiveDirectorArrangement';
+import { fetchEventArrangement } from '../utils/liveDirectorEventArrangement';
+import { resolveArrangement } from '../utils/liveDirectorArrangement';
 
 // Full multitrack sequence inside the classic rehearsal view: everything the
 // sequence player needs beyond the transport the view already has. The view
@@ -82,6 +85,7 @@ export const rehearsalTrackLabel = (track) => {
 };
 
 const NO_ROLE_CODES = Object.freeze([]);
+const NO_SECTIONS = Object.freeze([]);
 
 export function useRehearsalSequence({
   enabled,
@@ -330,6 +334,52 @@ export function useRehearsalSequence({
   });
   const sectionJumpRef = useRef(sectionJump);
   sectionJumpRef.current = sectionJump;
+
+  // ---- The event's edited arrangement (saved from the Live Director) ----
+  // Only this event's cut: it is stored per event and song.
+  const [arrangementEntries, setArrangementEntries] = useState(null);
+  useEffect(() => {
+    setArrangementEntries(null);
+    if (!enabled || !eventId || !songId) return undefined;
+    let cancelled = false;
+    fetchEventArrangement(eventId, songId)
+      .then((result) => {
+        if (cancelled) return;
+        const arrangement = result.arrangement;
+        // A cut made before the sections changed no longer matches them.
+        setArrangementEntries(arrangement?.entries && arrangement.sourceSignature === result.sourceSignature ? arrangement.entries : null);
+      })
+      .catch(() => { if (!cancelled) setArrangementEntries(null); });
+    return () => { cancelled = true; };
+  }, [enabled, eventId, songId]);
+  const arrangedTimeline = useMemo(() => {
+    if (!arrangementEntries || timeline.length === 0) return null;
+    try { return resolveArrangement(timeline, arrangementEntries); } catch { return null; }
+  }, [arrangementEntries, timeline]);
+  const arrangementCursor = useRef(0);
+  const arrangementManualNavigation = useRef(false);
+  arrangementManualNavigation.current = Boolean(sectionJump.armed || sectionJump.repeat);
+  const lastArranged = arrangedTimeline?.[arrangedTimeline.length - 1];
+  const lastSource = timeline[timeline.length - 1];
+  const arrangementEndsEarly = Boolean(lastArranged && lastSource && lastArranged.endTime < lastSource.endTime - 0.05);
+  const arrangement = useLiveDirectorArrangement({
+    enabled: engineReady && Boolean(arrangedTimeline),
+    resetKey: `${songId}:${sectionStartsKey}:${(arrangementEntries || []).map((entry) => entry.id).join('|')}`,
+    sections: arrangedTimeline || NO_SECTIONS,
+    playing: Boolean(engine?.isPlaying),
+    ready: engineReady,
+    busy: isSeeking,
+    cursor: arrangementCursor,
+    manualNavigation: arrangementManualNavigation,
+    getTime: () => engine?.getCurrentTimeSnapshot?.() ?? 0,
+    pause: () => engine?.pause?.(),
+    prepare: canPrepareJumps ? engine.prepareSectionJump : undefined,
+    cancel: engine?.cancelSectionJump,
+    jump: canPrepareJumps ? undefined : (time) => Promise.resolve(onJump?.(time)).then(() => true),
+    jumpLeadSeconds: 0.17,
+    scheduleEnd: arrangementEndsEarly ? engine?.scheduleSectionEnd : undefined,
+    followSeeks: true,
+  });
   /** Repeat this section: null | 'once' | 'hold'. */
   const repeatMode = sectionJump.repeat?.mode || null;
   const startRepeat = useCallback((mode) => sectionJumpRef.current.startRepeat(mode), []);
@@ -462,6 +512,8 @@ export function useRehearsalSequence({
     resolveMp3Offset,
     aligningOriginal,
     sectionJump,
+    arrangedSections: arrangedTimeline,
+    arrangementNotice: arrangement.notice,
     repeatMode,
     startRepeat,
     cancelNavigation,

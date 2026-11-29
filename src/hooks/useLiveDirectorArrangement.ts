@@ -14,6 +14,9 @@ type Options = {
   jump?: (target: number) => Promise<boolean | void>;
   /** Start the fallback jump this early, so its short fade ends on the boundary. */
   jumpLeadSeconds?: number;
+  /** Rehearsal lets the musician seek anywhere: follow the position instead of
+   * pausing, and let a song whose arrangement keeps the ending play out. */
+  followSeeks?: boolean;
 };
 export function useLiveDirectorArrangement(options: Options) {
   const latest = useRef(options); latest.current = options;
@@ -47,6 +50,13 @@ export function useLiveDirectorArrangement(options: Options) {
       let section = o.sections[currentIndex];
       if (!section) return;
       const time = o.getTime();
+      if (o.followSeeks && (time > section.endTime + .5 || (time < section.startTime - .1 && !(currentIndex === 0 && time < section.startTime)))) {
+        const inside = o.sections.findIndex(candidate => time >= candidate.startTime - .05 && time < candidate.endTime);
+        // A seek into a removed part plays through it until the next kept section.
+        const target = inside >= 0 ? inside : o.sections.findIndex(candidate => candidate.startTime > time);
+        if (target >= 0 && target !== currentIndex) { cancelOwn(); moveTo(target); }
+        return;
+      }
       // Contiguous portions need no decoder change. Advance the occurrence,
       // not a search by source time, so two copies of a chorus stay distinct.
       while (time >= section.endTime && currentIndex < o.sections.length - 1 &&
@@ -54,6 +64,7 @@ export function useLiveDirectorArrangement(options: Options) {
         currentIndex++; section = o.sections[currentIndex]; moveTo(currentIndex);
       }
       if (time < section.startTime - .1 && !(currentIndex === 0 && time < section.startTime)) {
+        if (o.followSeeks) return;
         cancelOwn(); o.pause(); setNotice('Elige una sección del arreglo para continuar.'); return;
       }
       const next = o.sections[currentIndex + 1];
@@ -99,6 +110,7 @@ export function useLiveDirectorArrangement(options: Options) {
         setNotice('Arreglo pausado: no se pudieron preparar todos los stems. Vuelve a intentarlo.');
       };
       if (!next) {
+        if (!o.scheduleEnd && o.followSeeks) { job.current = { key }; return; }
         try {
           if (!o.scheduleEnd) throw new Error('Final no disponible');
           const end = o.scheduleEnd(section.endTime);
