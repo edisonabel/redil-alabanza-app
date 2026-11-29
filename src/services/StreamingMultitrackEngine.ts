@@ -27,6 +27,7 @@ import {
   requiresSynchronizedStreamingWorker,
   resolveStreamingSeekPolicy,
   supportsDesktopExactSeekRoute,
+  supportsArrangementPreparedJump,
   supportsPreparedSectionJump,
 } from '../utils/liveDirectorEnginePolicy';
 
@@ -2749,11 +2750,16 @@ export class StreamingMultitrackEngine {
   }
 
   /** Decode a separate destination while every current stem keeps rendering. */
-  async prepareSectionJump(targetSeconds: number, boundarySeconds: number, songTracks?: TrackData[], pauseAtTarget = false, deferSchedule = false): Promise<PreparedSectionJump> {
+  /** A jump of the event's edited arrangement, prepared on phones as well. */
+  prepareArrangementJump(targetSeconds: number, boundarySeconds: number): Promise<PreparedSectionJump> {
+    return this.prepareSectionJump(targetSeconds, boundarySeconds, undefined, false, false, true);
+  }
+
+  async prepareSectionJump(targetSeconds: number, boundarySeconds: number, songTracks?: TrackData[], pauseAtTarget = false, deferSchedule = false, allowPhones = false): Promise<PreparedSectionJump> {
     this.cancelSectionJump();
     if (
       this.disposed || this.renderFaulted || !this.transportPlaying || !this.producerWorker ||
-      !supportsPreparedSectionJump(readLiveBrowserCapabilities()) ||
+      !(allowPhones ? supportsArrangementPreparedJump : supportsPreparedSectionJump)(readLiveBrowserCapabilities()) ||
       this.loopEnabled || typeof SharedArrayBuffer !== 'function' ||
       !Number.isFinite(targetSeconds) || targetSeconds < 0 || !Number.isFinite(boundarySeconds) ||
       boundarySeconds - this.getCurrentTime() < .25 || this.trackStates.length === 0 ||

@@ -24,6 +24,8 @@ export function useLiveDirectorArrangement(options: Options) {
   const cue = useRef<GuideCuePlan | null>(null);
   const generation = useRef(0);
   const jumping = useRef(false);
+  // The section whose prepared jump failed: it jumps with a seek instead.
+  const fallback = useRef<string | null>(null);
   const job = useRef<{ key: string; serial?: number; cancelEnd?: () => void } | null>(null);
   const moveTo = useCallback((index: number) => {
     latest.current.cursor.current = index; setIndex(index);
@@ -38,7 +40,7 @@ export function useLiveDirectorArrangement(options: Options) {
     if (index < 0) return;
     cancelOwn(); moveTo(index);
   }, [cancelOwn, moveTo]);
-  useEffect(() => { cancelOwn(); moveTo(0); setNotice(''); }, [options.resetKey, cancelOwn, moveTo]);
+  useEffect(() => { cancelOwn(); fallback.current = null; moveTo(0); setNotice(''); }, [options.resetKey, cancelOwn, moveTo]);
   useEffect(() => {
     const tick = () => {
       if (jumping.current) return;
@@ -70,7 +72,7 @@ export function useLiveDirectorArrangement(options: Options) {
       const next = o.sections[currentIndex + 1];
       if (next && Math.abs(section.endTime - next.startTime) < .0001) return;
       const key = `${currentIndex}:${section.id}`;
-      if (next && !o.prepare && o.jump) {
+      if (next && o.jump && (!o.prepare || fallback.current === key)) {
         if (time < section.endTime - (o.jumpLeadSeconds ?? 0)) {
           if (job.current?.key !== key) {
             cancelOwn(); job.current = { key };
@@ -87,7 +89,7 @@ export function useLiveDirectorArrangement(options: Options) {
           setNotice('Arreglo pausado: no se pudo saltar a la siguiente sección. Vuelve a intentarlo.');
         };
         // Move the cursor first: the seek reports the old time until it lands.
-        jumping.current = true; moveTo(currentIndex + 1);
+        fallback.current = null; jumping.current = true; moveTo(currentIndex + 1);
         void o.jump(next.startTime)
           .then(done => { if (done === false) stopped(); })
           .catch(stopped)
@@ -106,6 +108,7 @@ export function useLiveDirectorArrangement(options: Options) {
         if (latest.current.manualNavigation.current || !latest.current.playing || latest.current.busy) {
           generation.current++; return;
         }
+        if (next && latest.current.jump) { fallback.current = key; setNotice(''); return; }
         o.pause();
         setNotice('Arreglo pausado: no se pudieron preparar todos los stems. Vuelve a intentarlo.');
       };

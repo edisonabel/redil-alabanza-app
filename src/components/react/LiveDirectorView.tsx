@@ -113,7 +113,7 @@ import {
   type TrackOutputRoute,
 } from '../../utils/liveDirectorTrackRouting';
 import { extractCoverArtFromMp3 } from '../../utils/mp3CoverArt';
-import { supportsPreparedSectionJump } from '../../utils/liveDirectorEnginePolicy';
+import { supportsArrangementPreparedJump, supportsPreparedSectionJump } from '../../utils/liveDirectorEnginePolicy';
 import {
   isLiveDiagnosticsEnabled,
   logLiveDiagnostic,
@@ -1697,14 +1697,14 @@ export function LiveDirectorView({
   const manualArrangementNavigation = useRef(false);
   const resolvedSections = useMemo(() => arrangementEntries ? resolveArrangement(sourceSections, arrangementEntries) : sourceSections, [sourceSections, arrangementEntries]);
   const arrangementJumpRef = useRef<((target: number) => Promise<boolean | void>) | null>(null);
-  const canPrepareArrangementJumps = diagnostics?.engineRoute === 'streaming-worker' && supportsPreparedSectionJump(readLiveBrowserCapabilities());
+  const canPrepareArrangementJumps = diagnostics?.engineRoute === 'streaming-worker' && supportsArrangementPreparedJump(readLiveBrowserCapabilities());
   const arrangement = useLiveDirectorArrangement({
     enabled: experimentalTools && Boolean(arrangementEntries), resetKey: `${arrangementIdentity}:${arrangementEntries?.map(entry => entry.id).join('|') ?? 'original'}`,
     sections: resolvedSections, playing: isPlaying, ready: isReady, busy: isSectionSeekBusy || isCongregationFading,
     cursor: arrangementCursor, manualNavigation: manualArrangementNavigation,
     getTime: selectedMultitrackEngine.getCurrentTimeSnapshot, pause: selectedMultitrackEngine.pause,
-    prepare: canPrepareArrangementJumps ? selectedMultitrackEngine.prepareSectionJump : undefined, cancel: selectedMultitrackEngine.cancelSectionJump,
-    jump: canPrepareArrangementJumps ? undefined : target => arrangementJumpRef.current?.(target) ?? Promise.resolve(false),
+    prepare: canPrepareArrangementJumps ? selectedMultitrackEngine.prepareArrangementJump : undefined, cancel: selectedMultitrackEngine.cancelSectionJump,
+    jump: target => arrangementJumpRef.current?.(target) ?? Promise.resolve(false),
     jumpLeadSeconds: SECTION_TRANSITION_FADE_OUT_MS / 1000,
     scheduleEnd: selectedMultitrackEngine.scheduleSectionEnd,
     onCompleted: () => eventAdvanceRef.current?.complete(),

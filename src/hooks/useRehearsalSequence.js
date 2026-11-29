@@ -19,7 +19,7 @@ import {
 import { STEM_CATEGORIES } from '../utils/stemCategories';
 import { applyEventKey, isEventKeyFresh, readEventKey } from '../utils/liveDirectorEventKey';
 import { detectSequenceOffsetInBrowser } from '../utils/sequenceOffsetDetection.js';
-import { supportsPreparedSectionJump } from '../utils/liveDirectorEnginePolicy';
+import { supportsArrangementPreparedJump, supportsPreparedSectionJump } from '../utils/liveDirectorEnginePolicy';
 import { readLiveBrowserCapabilities } from '../utils/liveDiagnostics';
 import { VirtualClickPlayer } from '../services/VirtualClickPlayer';
 import { useLiveDirectorDynamicGuide } from './useLiveDirectorDynamicGuide';
@@ -373,9 +373,9 @@ export function useRehearsalSequence({
     manualNavigation: arrangementManualNavigation,
     getTime: () => engine?.getCurrentTimeSnapshot?.() ?? 0,
     pause: () => engine?.pause?.(),
-    prepare: canPrepareJumps ? engine.prepareSectionJump : undefined,
+    prepare: streamingRoute && supportsArrangementPreparedJump(readLiveBrowserCapabilities()) ? engine.prepareArrangementJump : undefined,
     cancel: engine?.cancelSectionJump,
-    jump: canPrepareJumps ? undefined : (time) => Promise.resolve(onJump?.(time)).then(() => true),
+    jump: (time) => Promise.resolve(onJump?.(time)).then(() => true),
     jumpLeadSeconds: 0.17,
     scheduleEnd: arrangementEndsEarly ? engine?.scheduleSectionEnd : undefined,
     followSeeks: true,
