@@ -1,4 +1,4 @@
-import { compareRolesForDisplay, isDirectionLeadershipRoleCode, withRoleDisplayNames } from '../../lib/role-permissions.js';
+import { compareRolesForDisplay, getDirectionRoleLabel, isRetiredEventRoleCode, withRoleDisplayNames } from '../../lib/role-permissions.js';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Icon } from '@iconify/react';
 import microphoneIcon from '@iconify-icons/mdi/microphone';
@@ -703,27 +703,26 @@ export default function CalendarioGrid({
 
         // Agrupadores
         const direccion = [];
-        const letras = [];
         const vocesAsignadas = [];
         const banda = [];
 
         asignaciones.forEach((asig, assignmentIndex) => {
             if (!asig.perfiles) return;
             const rolMatch = dictRoles.find(r => r.id === asig.rol_id);
-            if (!rolMatch) return;
+            if (!rolMatch || isRetiredEventRoleCode(rolMatch.codigo)) return;
 
             const names = asig.perfiles.nombre.trim().split(' ');
             const displayName = `${names[0]}`.trim(); // Just first name to match image
 
             const isN1 = isEventRepertoryManagerRoleCode(rolMatch.codigo);
-            const isN2 = ['encargado_letras'].includes(rolMatch.codigo);
             const isVoz = String(rolMatch.codigo || '').startsWith('voz_');
+            const directionLabel = getDirectionRoleLabel(rolMatch.codigo);
 
             const badgeIcon = getRoleBadgeIcon(rolMatch);
             const isPianoBadge = ['piano', 'piano_teclado'].includes(String(rolMatch.codigo || '').toLowerCase()) || String(rolMatch.nombre || '').toLowerCase().includes('teclado');
 
             const iniciales = names.length > 1 ? `${names[0].charAt(0)}${names[1].charAt(0)}` : names[0].charAt(0);
-            const colorSeccion = isN1 ? 'bg-rol-dir' : (isN2 ? 'bg-rol-let' : (isVoz ? 'bg-rol-voc' : 'bg-rol-ban'));
+            const colorSeccion = isN1 ? 'bg-rol-dir' : (isVoz ? 'bg-rol-voc' : 'bg-rol-ban');
 
             const itemNode = (
                 <div key={asig.id || `${asig.rol_id}-${asig.perfiles?.id || assignmentIndex}`} className="flex min-w-0 flex-col items-center gap-1.5 group relative cursor-pointer hover:bg-neutral/20 rounded-xl p-2 -m-2 transition-colors" title={`${asig.perfiles.nombre} (${rolMatch.nombre})`}>
@@ -743,15 +742,14 @@ export default function CalendarioGrid({
                     </div>
                     <div className="flex max-w-full flex-col items-center gap-0.5">
                         <span className="text-[11px] font-semibold text-content capitalize max-w-[60px] truncate text-center leading-none tracking-tight">{displayName}</span>
-                        {isDirectionLeadershipRoleCode(rolMatch.codigo) && (
-                            <span className="whitespace-nowrap text-center text-[8px] font-bold leading-none text-rol-dir">Director musical</span>
+                        {isN1 && directionLabel && (
+                            <span className="whitespace-nowrap text-center text-[8px] font-bold leading-none text-rol-dir">{directionLabel}</span>
                         )}
                     </div>
                 </div>
             );
 
             if (isN1) direccion.push(itemNode);
-            else if (isN2) letras.push(itemNode);
             else if (isVoz && vocesAsignadas.length < voiceSlotCount) vocesAsignadas.push(itemNode);
             else banda.push(itemNode);
         });
@@ -760,21 +758,12 @@ export default function CalendarioGrid({
 
         return (
             <div className="bg-border/45 rounded-2xl p-4 border border-border/80 flex flex-col gap-4">
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="flex flex-col">
-                        <div className="flex items-center justify-between mb-2 w-full">
-                            <span className="text-[10px] font-bold text-rol-dir uppercase tracking-widest leading-none mt-0.5">Dirección</span>
-                            <div className="h-px flex-1 bg-rol-dir/10 ml-3"></div>
-                        </div>
-                        <div className="grid grid-cols-2 items-start gap-3">{direccion.length > 0 ? direccion : <span className="text-xs text-content-muted font-medium">Vacío</span>}</div>
+                <div>
+                    <div className="flex items-center justify-between mb-2 w-full">
+                        <span className="text-[10px] font-bold text-rol-dir uppercase tracking-widest leading-none mt-0.5">Dirección</span>
+                        <div className="h-px flex-1 bg-rol-dir/10 ml-3"></div>
                     </div>
-                    <div className="flex flex-col">
-                        <div className="flex items-center justify-between mb-2 w-full">
-                            <span className="text-[10px] font-bold text-rol-let uppercase tracking-widest leading-none mt-0.5">Letras</span>
-                            <div className="h-px flex-1 bg-rol-let/10 ml-3"></div>
-                        </div>
-                        <div className="flex flex-wrap gap-3">{letras.length > 0 ? letras : <span className="text-xs text-content-muted font-medium">Vacío</span>}</div>
-                    </div>
+                    <div className="flex flex-wrap items-start gap-3">{direccion.length > 0 ? direccion : <span className="text-xs text-content-muted font-medium">Vacío</span>}</div>
                 </div>
 
                 <div>
