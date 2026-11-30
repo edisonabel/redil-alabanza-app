@@ -85,7 +85,10 @@ if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
   }
 }
 
-const temasUnicos = [...new Set(canciones.map((c: any) => c.tema).filter(Boolean))].sort() as string[];
+// A song can carry two themes ("Gracia / Navidad"): each one is its own filter option.
+const temasUnicos = [...new Set(
+  canciones.flatMap((c: any) => String(c.tema || '').split('/').map((tema) => tema.trim())).filter(Boolean),
+)].sort((a, b) => a.localeCompare(b, 'es')) as string[];
 const estadosUnicos = [...new Set(canciones.map((c: any) => c.estado).filter(Boolean))].sort() as string[];
 const songRegistry = canciones.reduce((acc: Record<string, any>, cancion: any) => {
   const artwork = cancion.portada || cancion.imagen || cancion.image || cancion.cover || cancion.thumbnail
@@ -2747,6 +2750,113 @@ function filterCards() {
    }
  }
 
+ /* Navidad: escena animada en el espacio libre de la fila y gorro sobre la portada. */
+ .navidad-escena,
+ .navidad-gorro-lista {
+   display: none;
+ }
+ .compact-song-list .card-cancion.es-navidad .card-header {
+   grid-template-columns: 3.25rem minmax(0, 1fr) 5.5rem 2.75rem 2.75rem;
+   grid-template-areas:
+     "artwork title navidad play add"
+     "artwork artist navidad play add";
+ }
+ .compact-song-list .navidad-escena {
+   grid-area: navidad;
+   position: relative;
+   display: block;
+   width: 100%;
+   height: 3.4rem;
+   pointer-events: none;
+ }
+ .compact-song-list .navidad-escena-arbol {
+   position: absolute;
+   bottom: 0.05rem;
+   left: 50%;
+   width: 2.3rem;
+   height: auto;
+   overflow: visible;
+   transform: translateX(-50%);
+ }
+ .compact-song-list .navidad-escena-estrella {
+   transform-box: fill-box;
+   transform-origin: center;
+   animation: navidad-lista-brillo 2.2s ease-in-out infinite;
+ }
+ .compact-song-list .navidad-luz {
+   animation: navidad-lista-parpadeo 1.6s ease-in-out infinite;
+ }
+ .compact-song-list .navidad-luz-2 { animation-delay: 0.4s; }
+ .compact-song-list .navidad-luz-3 { animation-delay: 0.8s; }
+ .compact-song-list .navidad-luz-4 { animation-delay: 1.2s; }
+ .compact-song-list .navidad-escena-copo {
+   position: absolute;
+   top: -0.55rem;
+   width: 0.55rem;
+   height: 0.55rem;
+   color: rgb(56, 189, 248);
+   opacity: 0;
+   animation: navidad-lista-nevar 4.8s linear infinite;
+ }
+ .dark .compact-song-list .navidad-escena-copo {
+   color: rgb(224, 242, 254);
+ }
+ .compact-song-list .navidad-escena-copo-1 { left: 6%; animation-delay: 0s; }
+ .compact-song-list .navidad-escena-copo-2 { left: 80%; animation-delay: 1.2s; }
+ .compact-song-list .navidad-escena-copo-3 { left: 24%; animation-delay: 2.4s; }
+ .compact-song-list .navidad-escena-copo-4 { left: 64%; animation-delay: 3.6s; }
+ .compact-song-list .navidad-gorro-lista {
+   position: relative;
+   z-index: 3;
+   display: block;
+   grid-area: artwork;
+   align-self: start;
+   justify-self: start;
+   width: 1.95rem;
+   height: auto;
+   margin: -0.55rem 0 0 -0.6rem;
+   transform: rotate(-24deg);
+   transform-origin: 70% 85%;
+   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+   pointer-events: none;
+   animation: navidad-lista-mecer 3.4s ease-in-out infinite;
+ }
+ @keyframes navidad-lista-mecer {
+   0%, 100% { transform: rotate(-24deg); }
+   50% { transform: rotate(-13deg); }
+ }
+ @keyframes navidad-lista-brillo {
+   0%, 100% { transform: scale(0.88); filter: drop-shadow(0 0 2px rgba(251, 191, 36, 0.45)); }
+   50% { transform: scale(1.18); filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.95)); }
+ }
+ @keyframes navidad-lista-parpadeo {
+   0%, 100% { opacity: 1; }
+   50% { opacity: 0.22; }
+ }
+ @keyframes navidad-lista-nevar {
+   0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+   15% { opacity: 0.95; }
+   85% { opacity: 0.75; }
+   100% { transform: translateY(3.4rem) rotate(160deg); opacity: 0; }
+ }
+ @media (max-width: 767px) {
+   .compact-song-list .card-cancion.es-navidad .card-header {
+     grid-template-columns: 3rem minmax(0, 1fr) 2.6rem 2.5rem 2.5rem;
+   }
+   .compact-song-list .navidad-escena { height: 3rem; }
+   .compact-song-list .navidad-escena-arbol { width: 1.7rem; }
+   .compact-song-list .navidad-gorro-lista { width: 1.75rem; margin: -0.4rem 0 0 -0.45rem; }
+ }
+ @media (prefers-reduced-motion: reduce) {
+   .compact-song-list .navidad-escena-estrella,
+   .compact-song-list .navidad-luz,
+   .compact-song-list .navidad-gorro-lista { animation: none; }
+   .compact-song-list .navidad-escena-copo { animation: none; opacity: 0.8; }
+   .compact-song-list .navidad-escena-copo-1 { top: 0.8rem; }
+   .compact-song-list .navidad-escena-copo-2 { top: 1.9rem; }
+   .compact-song-list .navidad-escena-copo-3 { top: 1.3rem; }
+   .compact-song-list .navidad-escena-copo-4 { top: 2.5rem; }
+ }
  @media (max-width: 767px) {
    .compact-song-list .card-header {
      min-height: 4rem;
