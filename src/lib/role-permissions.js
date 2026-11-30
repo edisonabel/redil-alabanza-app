@@ -30,10 +30,15 @@ export const LEADERSHIP_ROLE_CODE_ORDER = Object.freeze([
   LIVE_DIRECTOR_SEQUENCE_MANAGER_ROLE_CODE,
 ]);
 
+// Roles que ya no se usan: no se asignan ni se muestran en ninguna pantalla.
+// Siguen en la tabla de roles para conservar las asignaciones pasadas.
+export const RETIRED_EVENT_ROLE_CODES = new Set([
+  'encargado_letras',
+]);
+
 // Responsabilidades operativas: no convierten a la persona en lider y se
 // administran junto a los demas roles del equipo.
 export const OPERATIONAL_ROLE_CODE_ORDER = Object.freeze([
-  'encargado_letras',
   'audiovisuales',
   'pastor',
 ]);
@@ -50,6 +55,8 @@ export const LEADERSHIP_PERMISSION_ROLE_CODE_ORDER = Object.freeze([
   ...LEADERSHIP_ROLE_CODE_ORDER,
   'director_musical',
   ...OPERATIONAL_ROLE_CODE_ORDER,
+  // A retired role must not reappear as an instrument either.
+  ...RETIRED_EVENT_ROLE_CODES,
 ]);
 
 export const LEADERSHIP_PERMISSION_ROLE_CODES = new Set(
@@ -86,11 +93,6 @@ export const TEAM_ASSIGNABLE_ROLE_CODES = new Set([
   'voz_principal',
   'voz_soprano',
   'voz_tenor',
-]);
-
-// Roles que ya no se usan: no se asignan ni se muestran en los eventos.
-export const RETIRED_EVENT_ROLE_CODES = new Set([
-  'encargado_letras',
 ]);
 
 export const HIDDEN_EVENT_ASSIGNMENT_ROLE_CODES = new Set([
