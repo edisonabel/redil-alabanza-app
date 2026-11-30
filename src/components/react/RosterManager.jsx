@@ -9,7 +9,7 @@ import {
     getVisibleVoiceAssignments,
     normalizeRosterAssignments,
 } from '../../lib/roster-utils';
-import { getEventAssignableRoles, isEventRepertoryManagerRoleCode, isDirectionLeadershipRoleCode } from '../../lib/role-permissions.js';
+import { getDirectionRoleLabel, getEventAssignableRoles, isEventRepertoryManagerRoleCode } from '../../lib/role-permissions.js';
 
 const isMissingRpcFunctionError = (error) => {
     const code = String(error?.code || '');
@@ -580,9 +580,8 @@ export default function RosterManager({ evId, evFechaStr, esAcustico = false, is
         const newRol = assignableRoles.find(r => r.id === saveRolId);
         if (newRol) {
             const isN1 = isEventRepertoryManagerRoleCode(newRol.codigo);
-            const isN2 = ['encargado_letras'].includes(newRol.codigo);
             const isVoz = String(newRol.codigo || '').startsWith('voz_');
-            const isInstrumento = !isN1 && !isN2 && !isVoz;
+            const isInstrumento = !isN1 && !isVoz;
 
             if (isInstrumento) {
                 // Check if user already has an instrument role
@@ -592,9 +591,8 @@ export default function RosterManager({ evId, evFechaStr, esAcustico = false, is
                     const existingRol = assignableRoles.find(r => r.id === a.rol_id);
                     if (!existingRol) return false;
                     const eIsN1 = isEventRepertoryManagerRoleCode(existingRol.codigo);
-                    const eIsN2 = ['encargado_letras'].includes(existingRol.codigo);
                     const eIsVoz = String(existingRol.codigo || '').startsWith('voz_');
-                    const eIsInstrumento = !eIsN1 && !eIsN2 && !eIsVoz;
+                    const eIsInstrumento = !eIsN1 && !eIsVoz;
                     return eIsInstrumento;
                 });
 
@@ -777,10 +775,10 @@ export default function RosterManager({ evId, evFechaStr, esAcustico = false, is
                         Number.isInteger(keySuffix) ? keySuffix : null
                     );
                 }}
-                className={`btn-roster-inline empty-slot inline-flex max-w-full px-4 min-h-9 py-2 items-center justify-center gap-1.5 rounded-full border border-dashed border-border text-[11px] font-bold leading-snug text-content-muted uppercase tracking-widest transition-all ${isDirectionLeadershipRoleCode(rolMap.codigo) ? 'whitespace-normal text-center' : 'whitespace-nowrap'} ${!canEditRoster ? 'cursor-default opacity-55' : 'hover:border-brand/30 hover:text-brand hover:bg-brand/10'}`}
+                className={`btn-roster-inline empty-slot inline-flex max-w-full px-4 min-h-9 py-2 items-center justify-center gap-1.5 rounded-full border border-dashed border-border text-[11px] font-bold leading-snug text-content-muted uppercase tracking-widest transition-all ${getDirectionRoleLabel(rolMap.codigo) ? 'whitespace-normal text-center' : 'whitespace-nowrap'} ${!canEditRoster ? 'cursor-default opacity-55' : 'hover:border-brand/30 hover:text-brand hover:bg-brand/10'}`}
                 disabled={!canEditRoster}
             >
-                {label || (isDirectionLeadershipRoleCode(rolMap.codigo) ? rolMap.nombre : rolMap.nombre.split(' ')[0])} <span className="font-normal opacity-60 text-lg leading-none mt-[-2px]">+</span>
+                {label || (getDirectionRoleLabel(rolMap.codigo) ? rolMap.nombre : rolMap.nombre.split(' ')[0])} <span className="font-normal opacity-60 text-lg leading-none mt-[-2px]">+</span>
             </button>
         );
     };
@@ -795,9 +793,9 @@ export default function RosterManager({ evId, evFechaStr, esAcustico = false, is
         const iniciales = names.length > 1 ? `${names[0].charAt(0)}${names[1].charAt(0)}` : names[0].charAt(0);
 
         const isN1 = isEventRepertoryManagerRoleCode(rolMatch.codigo);
-        const isN2 = ['encargado_letras'].includes(rolMatch.codigo);
         const isVoz = String(rolMatch.codigo || '').startsWith('voz_');
-        const colorSeccion = isN1 ? 'bg-rol-dir' : (isN2 ? 'bg-rol-let' : (isVoz ? 'bg-rol-voc' : 'bg-rol-ban'));
+        const colorSeccion = isN1 ? 'bg-rol-dir' : (isVoz ? 'bg-rol-voc' : 'bg-rol-ban');
+        const directionLabel = isN1 ? getDirectionRoleLabel(rolMatch.codigo) : '';
 
         return (
             <div key={asig.id || `${asig.rol_id}-${assignmentProfileId}`} className="flex min-w-0 flex-col items-center gap-1 group relative cursor-pointer hover:bg-neutral/20 rounded-xl p-2 -m-2 transition-colors" title={`${p.nombre} (${rolMatch.nombre})`} onClick={() => canEditRoster && openPicker(rolMatch.id, rolMatch.nombre, null, asig.id)}>
@@ -823,8 +821,8 @@ export default function RosterManager({ evId, evFechaStr, esAcustico = false, is
                 </div>
                 <div className="flex max-w-full flex-col items-center gap-0.5">
                     <span className="text-[11px] font-semibold text-content capitalize max-w-[60px] truncate text-center leading-none tracking-tight">{displayName}</span>
-                    {isDirectionLeadershipRoleCode(rolMatch.codigo) && (
-                        <span className="whitespace-nowrap text-center text-[8px] font-bold leading-none text-rol-dir">Director musical</span>
+                    {directionLabel && (
+                        <span className="whitespace-nowrap text-center text-[8px] font-bold leading-none text-rol-dir">{directionLabel}</span>
                     )}
                 </div>
                 {canEditRoster && (
@@ -844,7 +842,6 @@ export default function RosterManager({ evId, evFechaStr, esAcustico = false, is
     if (roles.length === 0) return <div className="p-4 text-center animate-pulse text-sm text-content-muted">Cargando Roster...</div>;
 
     const direccion = [];
-    const letras = [];
     const banda = [];
     const voiceRoles = assignableRoles.filter(rol => String(rol.codigo || '').startsWith('voz_'));
     const voicePoolRole = { id: '_voz_pool', nombre: 'Voz' };
@@ -857,7 +854,6 @@ export default function RosterManager({ evId, evFechaStr, esAcustico = false, is
 
     assignableRoles.forEach(rolMatch => {
         const isN1 = isEventRepertoryManagerRoleCode(rolMatch.codigo);
-        const isN2 = ['encargado_letras'].includes(rolMatch.codigo);
         const isVoz = String(rolMatch.codigo || '').startsWith('voz_');
         const isCajaRole = /(^|_)(caja|cajon)(_|\b)/.test(String(rolMatch.codigo || ''));
 
@@ -885,14 +881,12 @@ export default function RosterManager({ evId, evFechaStr, esAcustico = false, is
             assigned.forEach(a => {
                 const node = renderAvatar(a, rolMatch);
                 if (isN1) direccion.push(node);
-                else if (isN2) letras.push(node);
                 else banda.push(node);
             });
         } else {
             const emptyBtn = renderEmptySlot(rolMatch);
             if (emptyBtn) {
                 if (isN1) direccion.push(emptyBtn);
-                else if (isN2) letras.push(emptyBtn);
                 else if (isVoz) return;
                 else banda.push(emptyBtn);
             }
@@ -916,21 +910,12 @@ export default function RosterManager({ evId, evFechaStr, esAcustico = false, is
     return (
         <div className="flex flex-col gap-4">
             <div id="modal-roster-container" className="bg-background rounded-2xl p-4 md:p-5 border border-border flex flex-col gap-4">
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="flex flex-col">
-                        <div className="flex items-center justify-between mb-2 w-full">
-                    <span className="text-[10px] font-bold text-rol-dir uppercase tracking-widest leading-none mt-0.5">Dirección</span>
-                            <div className="h-px flex-1 bg-rol-dir/10 ml-3"></div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2.5 items-start">{direccion.length > 0 ? direccion : <span className="text-xs text-content-muted font-medium">Vacío</span>}</div>
+                <div>
+                    <div className="flex items-center justify-between mb-2 w-full">
+                        <span className="text-[10px] font-bold text-rol-dir uppercase tracking-widest leading-none mt-0.5">Dirección</span>
+                        <div className="h-px flex-1 bg-rol-dir/10 ml-3"></div>
                     </div>
-                    <div className="flex flex-col">
-                        <div className="flex items-center justify-between mb-2 w-full">
-                            <span className="text-[10px] font-bold text-rol-let uppercase tracking-widest leading-none mt-0.5">Letras</span>
-                            <div className="h-px flex-1 bg-rol-let/10 ml-3"></div>
-                        </div>
-                        <div className="flex flex-wrap gap-2.5 items-start">{letras.length > 0 ? letras : <span className="text-xs text-content-muted font-medium">Vacío</span>}</div>
-                    </div>
+                    <div className="flex flex-wrap gap-2.5 items-start">{direccion.length > 0 ? direccion : <span className="text-xs text-content-muted font-medium">Vacío</span>}</div>
                 </div>
 
                 <div>

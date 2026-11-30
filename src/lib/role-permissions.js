@@ -88,7 +88,13 @@ export const TEAM_ASSIGNABLE_ROLE_CODES = new Set([
   'voz_tenor',
 ]);
 
+// Roles que ya no se usan: no se asignan ni se muestran en los eventos.
+export const RETIRED_EVENT_ROLE_CODES = new Set([
+  'encargado_letras',
+]);
+
 export const HIDDEN_EVENT_ASSIGNMENT_ROLE_CODES = new Set([
+  ...RETIRED_EVENT_ROLE_CODES,
   'audiovisuales',
   'pastor',
   'lider_vocal',
@@ -125,8 +131,18 @@ export const isMinistryLeadershipRoleCode = (value) =>
 export const isDirectionLeadershipRoleCode = (value) =>
   DIRECTION_LEADERSHIP_ROLE_CODES.has(normalizeRoleCode(value));
 
+export const isRetiredEventRoleCode = (value) =>
+  RETIRED_EVENT_ROLE_CODES.has(normalizeRoleCode(value));
+
+/** Label under a person in the Dirección group: the two direction roles. */
+export const getDirectionRoleLabel = (value) => {
+  if (isDirectionLeadershipRoleCode(value)) return 'Director musical';
+  if (normalizeRoleCode(value) === 'lider_alabanza') return 'Director de alabanza';
+  return '';
+};
+
 export const getRoleDisplayName = (role) => (
-  isDirectionLeadershipRoleCode(role?.codigo) ? 'Director musical' : String(role?.nombre || '')
+  getDirectionRoleLabel(role?.codigo) || String(role?.nombre || '')
 );
 
 export const withRoleDisplayNames = (roles = []) =>
