@@ -91,6 +91,7 @@ if (requestedSong) {
   <LiveDirectorNativeRouteGate client:load />
   <LiveDirectorView
     client:load
+    experimentalTools
     songId={songRecord?.id || ''}
     songTitle={songRecord?.titulo || ''}
     songMp3={songRecord?.mp3 || ''}
