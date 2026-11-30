@@ -86,7 +86,7 @@ const primaryIsMp3 = hasMp3;
 const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
 ---
 
-<article class:list={["relative border border-zinc-200/80 rounded-[2rem] transition-all duration-300 shadow-[0_24px_80px_rgba(15,23,42,0.06)] hover:shadow-[0_24px_80px_rgba(15,23,42,0.12)] hover:scale-[1.01] active:scale-[0.99] overflow-visible card-container card-cancion bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.10),_transparent_40%),linear-gradient(180deg,_rgba(255,255,255,0.99),_rgba(244,244,245,0.97))] dark:border-white/10 dark:bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.22),_transparent_34%),linear-gradient(180deg,_rgba(9,9,11,0.98),_rgba(15,23,42,0.94))] dark:backdrop-blur-xl dark:shadow-[0_28px_80px_rgba(2,6,23,0.5)]", { "cancion-oculta": oculta, "modo-lista": compact }]}
+<article class:list={["relative border border-zinc-200/80 rounded-[2rem] transition-all duration-300 shadow-[0_24px_80px_rgba(15,23,42,0.06)] hover:shadow-[0_24px_80px_rgba(15,23,42,0.12)] hover:scale-[1.01] active:scale-[0.99] overflow-visible card-container card-cancion bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.10),_transparent_40%),linear-gradient(180deg,_rgba(255,255,255,0.99),_rgba(244,244,245,0.97))] dark:border-white/10 dark:bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.22),_transparent_34%),linear-gradient(180deg,_rgba(9,9,11,0.98),_rgba(15,23,42,0.94))] dark:backdrop-blur-xl dark:shadow-[0_28px_80px_rgba(2,6,23,0.5)]", { "cancion-oculta": oculta, "modo-lista": compact, "es-navidad": isNavidad }]}
  data-id={String(cancionId || '')}
  data-titulo={(titulo || '').toLowerCase()}
  data-cancion={titulo || ''}
@@ -141,26 +141,47 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
          fetchpriority="low"
        />
      )}
-     {isNavidad && (
-       <span class="navidad-portada">
-         <svg class="navidad-portada-gorro" viewBox="0 0 48 40" width="24" height="20">
-           <path d="M7 30 C11 14 22 5 34 7 C40 8 43 13 44 19 C38 15 31 15 27 19 C23 22 22 26 22 30 Z" fill="#e11d48"></path>
-           <path d="M34 7 C40 8 43 13 44 19 C41 17 38 16 35 16 Z" fill="#be123c"></path>
-           <rect x="3" y="28" width="24" height="8" rx="4" fill="#f8fafc"></rect>
-           <circle cx="44" cy="21" r="4.2" fill="#f8fafc"></circle>
-         </svg>
-         {[1, 2, 3].map((index) => (
-           <svg class={`navidad-portada-copo navidad-portada-copo-${index}`} viewBox="0 0 24 24" width="8" height="8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
-             <path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"></path>
-           </svg>
-         ))}
-       </span>
-     )}
      <span class="selection-artwork-fallback">
        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
      </span>
      <span class="shared-setlist-order"></span>
    </div>
+   {isNavidad && (
+     <svg class="navidad-gorro-lista" viewBox="0 0 64 52" width="30" height="24" aria-hidden="true">
+       <path d="M10 40 C12 22 26 8 42 9 C50 10 55 16 57 24 C51 21 45 21 40 25 C35 29 33 35 33 40 Z" fill="#e11d48"></path>
+       <path d="M42 9 C50 10 55 16 57 24 C53 22 49 21 45 22 C46 17 45 12 42 9 Z" fill="#881337" opacity="0.55"></path>
+       <g fill="#f8fafc">
+         <circle cx="9" cy="41" r="5"></circle><circle cx="16" cy="43" r="5.2"></circle><circle cx="23.5" cy="43.4" r="5.2"></circle>
+         <circle cx="31" cy="42.6" r="5"></circle><circle cx="37" cy="41" r="4.4"></circle>
+         <circle cx="57" cy="27" r="5.6"></circle>
+       </g>
+       <g fill="#e2e8f0">
+         <circle cx="13" cy="45" r="2.2"></circle><circle cx="27" cy="46" r="2.2"></circle><circle cx="59" cy="30" r="2.4"></circle>
+       </g>
+     </svg>
+   )}
+   {isNavidad && (
+     <span class="navidad-escena" aria-hidden="true">
+       <svg class="navidad-escena-arbol" viewBox="0 0 40 52" width="30" height="39">
+         <rect x="17.5" y="42" width="5" height="7" rx="1.2" fill="#92400e"></rect>
+         <path d="M20 9 L33 27 H26 L36 41 H4 L14 27 H7 Z" fill="#15803d"></path>
+         <path d="M20 9 L33 27 H26 L36 41 H20 Z" fill="#166534"></path>
+         <circle class="navidad-luz navidad-luz-1" cx="14" cy="34" r="1.9" fill="#fbbf24"></circle>
+         <circle class="navidad-luz navidad-luz-2" cx="25" cy="31" r="1.9" fill="#f43f5e"></circle>
+         <circle class="navidad-luz navidad-luz-3" cx="20" cy="22" r="1.7" fill="#38bdf8"></circle>
+         <circle class="navidad-luz navidad-luz-4" cx="28" cy="38" r="1.8" fill="#f8fafc"></circle>
+         <g class="navidad-escena-estrella">
+           <path d="M20 0 L21.5 6 L27.5 7.5 L21.5 9 L20 15 L18.5 9 L12.5 7.5 L18.5 6 Z" fill="#fbbf24"></path>
+           <circle cx="20" cy="7.5" r="1.6" fill="#fef3c7"></circle>
+         </g>
+       </svg>
+       {[1, 2, 3, 4].map((index) => (
+         <svg class={`navidad-escena-copo navidad-escena-copo-${index}`} viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+           <path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"></path>
+         </svg>
+       ))}
+     </span>
+   )}
 
    <button
      type="button"
@@ -464,19 +485,6 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
  .navidad-copo-1 { right: 0.95rem; animation-delay: 0s; }
  .navidad-copo-2 { right: 0.2rem; animation-delay: 1.8s; }
  .navidad-copo-3 { right: 0.6rem; animation-delay: 3.6s; }
- /* En la lista el adorno grande queda oculto: va dentro de la portada, como un globo de nieve. */
- .navidad-portada { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
- .navidad-portada-gorro { position: absolute; top: 1px; right: 0; transform-origin: 20% 90%; filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.45)); animation: navidad-mecer 3.2s ease-in-out infinite; }
- .navidad-portada-copo { position: absolute; top: -0.4rem; color: #fff; opacity: 0; filter: drop-shadow(0 0 1px rgba(15, 23, 42, 0.6)); animation: navidad-nevar-portada 4.5s linear infinite; }
- .navidad-portada-copo-1 { left: 18%; animation-delay: 0s; }
- .navidad-portada-copo-2 { left: 46%; animation-delay: 1.5s; }
- .navidad-portada-copo-3 { left: 30%; animation-delay: 3s; }
- @keyframes navidad-nevar-portada {
-   0% { transform: translateY(0) rotate(0deg); opacity: 0; }
-   15% { opacity: 0.95; }
-   85% { opacity: 0.8; }
-   100% { transform: translateY(3.6rem) rotate(150deg); opacity: 0; }
- }
  @keyframes navidad-mecer { 0%, 100% { transform: rotate(14deg); } 50% { transform: rotate(4deg); } }
  @keyframes navidad-titilar { 0%, 100% { transform: scale(0.85) rotate(0deg); opacity: 0.75; } 50% { transform: scale(1.12) rotate(12deg); opacity: 1; } }
  @keyframes navidad-nevar {
@@ -488,9 +496,7 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
  @media (prefers-reduced-motion: reduce) {
    .navidad-gorro, .navidad-estrella { animation: none; }
    .navidad-gorro { transform: rotate(10deg); }
-   .navidad-copo, .navidad-portada-copo { animation: none; opacity: 0.8; }
-   .navidad-portada-gorro { animation: none; transform: rotate(10deg); }
-   .navidad-portada-copo-1 { top: 1.4rem; } .navidad-portada-copo-2 { top: 2.2rem; } .navidad-portada-copo-3 { top: 1.9rem; }
+   .navidad-copo { animation: none; opacity: 0.8; }
    .navidad-copo-1 { top: 2.2rem; } .navidad-copo-2 { top: 3rem; } .navidad-copo-3 { top: 3.6rem; }
  }
  .sf-song-artist { display: flex; align-items: center; gap: 0.35rem; }
