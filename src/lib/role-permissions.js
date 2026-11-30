@@ -30,10 +30,15 @@ export const LEADERSHIP_ROLE_CODE_ORDER = Object.freeze([
   LIVE_DIRECTOR_SEQUENCE_MANAGER_ROLE_CODE,
 ]);
 
+// Roles que ya no se usan: no se asignan ni se muestran en ninguna pantalla.
+// Siguen en la tabla de roles para conservar las asignaciones pasadas.
+export const RETIRED_EVENT_ROLE_CODES = new Set([
+  'encargado_letras',
+]);
+
 // Responsabilidades operativas: no convierten a la persona en lider y se
 // administran junto a los demas roles del equipo.
 export const OPERATIONAL_ROLE_CODE_ORDER = Object.freeze([
-  'encargado_letras',
   'audiovisuales',
   'pastor',
 ]);
@@ -50,6 +55,8 @@ export const LEADERSHIP_PERMISSION_ROLE_CODE_ORDER = Object.freeze([
   ...LEADERSHIP_ROLE_CODE_ORDER,
   'director_musical',
   ...OPERATIONAL_ROLE_CODE_ORDER,
+  // A retired role must not reappear as an instrument either.
+  ...RETIRED_EVENT_ROLE_CODES,
 ]);
 
 export const LEADERSHIP_PERMISSION_ROLE_CODES = new Set(
@@ -89,6 +96,7 @@ export const TEAM_ASSIGNABLE_ROLE_CODES = new Set([
 ]);
 
 export const HIDDEN_EVENT_ASSIGNMENT_ROLE_CODES = new Set([
+  ...RETIRED_EVENT_ROLE_CODES,
   'audiovisuales',
   'pastor',
   'lider_vocal',
@@ -125,8 +133,18 @@ export const isMinistryLeadershipRoleCode = (value) =>
 export const isDirectionLeadershipRoleCode = (value) =>
   DIRECTION_LEADERSHIP_ROLE_CODES.has(normalizeRoleCode(value));
 
+export const isRetiredEventRoleCode = (value) =>
+  RETIRED_EVENT_ROLE_CODES.has(normalizeRoleCode(value));
+
+/** Label under a person in the Dirección group: the two direction roles. */
+export const getDirectionRoleLabel = (value) => {
+  if (isDirectionLeadershipRoleCode(value)) return 'Director musical';
+  if (normalizeRoleCode(value) === 'lider_alabanza') return 'Director de alabanza';
+  return '';
+};
+
 export const getRoleDisplayName = (role) => (
-  isDirectionLeadershipRoleCode(role?.codigo) ? 'Director musical' : String(role?.nombre || '')
+  getDirectionRoleLabel(role?.codigo) || String(role?.nombre || '')
 );
 
 export const withRoleDisplayNames = (roles = []) =>

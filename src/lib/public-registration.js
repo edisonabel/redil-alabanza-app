@@ -9,7 +9,6 @@ const PUBLIC_REGISTRATION_ROLE_CODES = new Set([
   'caja',
   'caja_peruana',
   'cajon_peruano',
-  'encargado_letras',
   'produccion_visual',
 ]);
 

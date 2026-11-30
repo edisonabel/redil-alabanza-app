@@ -397,7 +397,6 @@ ausencias.forEach((absence) => {
 });
 
 const directionRoleCodes = ['lider_alabanza', 'director_musical', 'talkback'];
-const lyricsRoleCodes = ['encargado_letras', 'letra_y_notas', 'produccion_visual', 'letras'];
 
 const operationalEvents: AnyRecord[] = eventos
   .map((evento) => {
@@ -427,7 +426,6 @@ const operationalEvents: AnyRecord[] = eventos
     const hasSetlist = setlistSongs.length > 0;
     const hasRoster = roster.length > 0;
     const hasDirection = roleCodes.some((code) => directionRoleCodes.includes(code));
-    const hasLyrics = roleCodes.some((code) => lyricsRoleCodes.includes(code));
     const missingChordproSongs = setlistSongs.filter((song) => !hasText(song?.chordpro));
     const missingMp3Songs = setlistSongs.filter((song) => !hasText(song?.mp3));
     const conflictingAbsences = roster
@@ -451,7 +449,6 @@ const operationalEvents: AnyRecord[] = eventos
       { key: 'setlist', label: 'Setlist cargada', ok: hasSetlist, detail: hasSetlist ? formatCountLabel(setlistSongs.length, 'cancion') : 'Sin playlist' },
       { key: 'roster', label: 'Equipo cargado', ok: hasRoster, detail: hasRoster ? formatCountLabel(roster.length, 'asignacion') : 'Sin roster' },
       { key: 'direction', label: 'Direccion cubierta', ok: hasDirection, detail: hasDirection ? 'Direccion presente' : 'Falta direccion' },
-      { key: 'lyrics', label: 'Letras cubiertas', ok: hasLyrics, detail: hasLyrics ? 'Letras presentes' : 'Falta letras' },
       {
         key: 'chordpro',
         label: 'ChordPro listo',
@@ -472,8 +469,7 @@ const operationalEvents: AnyRecord[] = eventos
     const alerts = [];
     if (!hasSetlist) alerts.push({ level: 'danger', title: 'Sin setlist', detail: 'Este servicio aun no tiene playlist cargada.' });
     if (!hasRoster) alerts.push({ level: 'danger', title: 'Sin roster', detail: 'Todavia no hay personal asignado.' });
-    if (!hasDirection) alerts.push({ level: 'warning', title: 'Falta direccion', detail: 'No hay líder de alabanza ni director musical asignado.' });
-    if (!hasLyrics) alerts.push({ level: 'warning', title: 'Falta letras', detail: 'No hay cobertura para letras o visuales.' });
+    if (!hasDirection) alerts.push({ level: 'warning', title: 'Falta direccion', detail: 'No hay director de alabanza ni director musical asignado.' });
     if (missingChordproSongs.length > 0) alerts.push({ level: 'warning', title: 'ChordPro pendiente', detail: `${missingChordproSongs.length} canciones sin guia de ensayo.` });
     if (missingMp3Songs.length > 0) alerts.push({ level: 'warning', title: 'MP3 pendiente', detail: `${missingMp3Songs.length} canciones sin audio base.` });
     if (conflictingAbsences.length > 0) alerts.push({ level: 'danger', title: 'Ausencias cruzadas', detail: `${conflictingAbsences.length} asignados con ausencia en esta fecha.` });
@@ -508,7 +504,6 @@ const operationalEvents: AnyRecord[] = eventos
       hasSetlist,
       hasRoster,
       hasDirection,
-      hasLyrics,
       setlistSongIds: [...new Set(setlistSongs.map((song) => String(song.id)))],
       rosterMembers: roster
         .filter((item) => item.perfil_id)
@@ -821,7 +816,7 @@ const buildPanelSnapshot = ({ label, mode, days }: Omit<PanelPeriod, 'id'>) => {
         {
           label: 'Roles faltantes',
           value: formatCountLabel(focusService.alerts.filter((alert: AnyRecord) => alert.title.includes('Falta')).length, 'alerta'),
-          detail: 'Direccion y letras son prioridad.',
+          detail: 'La dirección es prioridad.',
         },
         {
           label: 'Ausencias cruzadas',
