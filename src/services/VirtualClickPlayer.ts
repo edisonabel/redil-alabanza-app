@@ -1,5 +1,5 @@
 import type { GuideAudioGraph } from './DynamicGuidePlayer';
-import type { GeneratedClickSettings } from '../utils/liveDirectorGeneratedClick';
+import { clickLayerGrid, type GeneratedClickSettings } from '../utils/liveDirectorGeneratedClick';
 
 // Click para canciones sin pista Click: el mismo metrónomo digital de siempre (sus sonidos y sus capas Acento,
 // Blancas, Negras, Corcheas y Semicorcheas, con el panel del metrónomo), agendado en el reloj del audio a partir
@@ -92,14 +92,9 @@ export class VirtualClickPlayer {
     if (this.anchor === null) this.anchor = measured;
     const anchor = this.anchor;
     // Capas como en el motor: acento por compás, blancas, negras, corcheas a contratiempo y semicorcheas.
-    const quarter = 60 / settings.bpm;
-    const layers = [
-      { period: quarter * settings.numerator * 4 / settings.denominator, phase: 0, sample: 0 },
-      { period: quarter * 2, phase: 0, sample: 1 },
-      { period: quarter, phase: 0, sample: 1 },
-      { period: quarter, phase: quarter / 2, sample: 2 },
-      { period: quarter / 2, phase: quarter / 4, sample: 3 },
-    ];
+    const samplesByLayer = [0, 1, 1, 2, 3];
+    const layers = clickLayerGrid(settings.bpm, settings.numerator, settings.denominator)
+      .map((layer, index) => ({ ...layer, sample: samplesByLayer[index] }));
     layers.forEach((layer, layerIndex) => {
       const level = layerIndex === 0 && !settings.accentConfirmed ? 0 : settings.levels[layerIndex];
       if (!(level > 0)) return;

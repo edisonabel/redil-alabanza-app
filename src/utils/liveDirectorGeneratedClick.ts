@@ -14,6 +14,30 @@ export const CLICK_LAYERS = [
   { id: 'eighth', label: 'Corcheas', shortLabel: '1/8', accent: '#79c7f5' },
   { id: 'sixteenth', label: 'Semicorcheas', shortLabel: '1/16', accent: '#ed9ec6' },
 ] as const;
+/** Compound meters (6/8, 9/8, 12/8) pulse in dotted quarters, not quarters. */
+export const isCompoundMeter = (numerator: number, denominator: number) => (
+  denominator === 8 && numerator >= 6 && numerator % 3 === 0
+);
+/**
+ * Period and phase in seconds of each click layer: accent, half, main pulse,
+ * subdivision, fine subdivision. In 4/4 that is bar, half, quarter, offbeat
+ * eighth and offbeat sixteenth; in 6/8 it is bar, bar, dotted quarter, every
+ * eighth and offbeat sixteenth, so the click is felt in two, not like 3/4.
+ */
+export function clickLayerGrid(bpm: number, numerator: number, denominator: number) {
+  const quarter = 60 / bpm, bar = quarter * numerator * 4 / denominator;
+  if (isCompoundMeter(numerator, denominator)) {
+    const eighth = quarter / 2;
+    return [
+      { period: bar, phase: 0 }, { period: bar, phase: 0 }, { period: eighth * 3, phase: 0 },
+      { period: eighth, phase: 0 }, { period: eighth, phase: eighth / 2 },
+    ];
+  }
+  return [
+    { period: bar, phase: 0 }, { period: quarter * 2, phase: 0 }, { period: quarter, phase: 0 },
+    { period: quarter, phase: quarter / 2 }, { period: quarter / 2, phase: quarter / 4 },
+  ];
+}
 export function normalizeGeneratedClick(settings: GeneratedClickSettings): GeneratedClickSettings | null {
   if (!Number.isFinite(settings.bpm) || settings.bpm < 30 || settings.bpm > 300 ||
       !Number.isFinite(settings.originSeconds) || settings.originSeconds < 0 ||
