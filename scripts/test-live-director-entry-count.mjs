@@ -12,10 +12,10 @@ assert.equal(plan(73,meter,4*60/73).recorded,false,'Un compás justo: la cuenta 
 assert.equal(plan(73,meter,4*60/73+.5).recorded,true);
 // Compases compuestos: cuenta en negra con puntillo; 6/8 cuenta dos compases (1-2-3-4).
 const six=plan(120,{numerator:6,denominator:8},4);assert.equal(six.beatSeconds,.75);assert.equal(six.beats,4);assert.equal(six.recorded,true);
-for(let i=0;i<4;i++)assert.equal(at(six,4-(4-i)*.75+.001),i+1);
+[1,2,1,2].forEach((n,i)=>assert.equal(at(six,4-(4-i)*.75+.001),n,'6/8: 1, 2 – 1, 2'));assert.equal(six.barBeats,2);
 assert.equal(plan(120,{numerator:6,denominator:8},3).recorded,false,'Dos compases de 6/8 no caben antes del 1: la cuenta va en la pausa');
 const nine=plan(120,{numerator:9,denominator:8},null);assert.equal(nine.beats,3);assert.equal(nine.beatSeconds,.75);
-const twelve=plan(120,{numerator:12,denominator:8},null);assert.equal(twelve.beats,4);assert.equal(twelve.beatSeconds,.75);
+const twelve=plan(120,{numerator:12,denominator:8},null);assert.equal(twelve.beats,4);assert.equal(twelve.barBeats,4);assert.equal(twelve.beatSeconds,.75);
 const sevenEight=plan(120,{numerator:7,denominator:8},null);assert.equal(sevenEight.beats,7);assert.equal(sevenEight.beatSeconds,.25);
 const twoFour=plan(120,{numerator:2,denominator:4},null);assert.equal(twoFour.beats,2);assert.equal(twoFour.beatSeconds,.5);
 const three=plan(90,{numerator:3,denominator:4},4);
