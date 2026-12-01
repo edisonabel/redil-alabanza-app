@@ -107,12 +107,20 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
           settings.levels.length !== 5 || settings.levels.some(value => !Number.isFinite(value))) return;
       const rate = sampleRate || 48000;
       const quarterFrames = rate * 60 / settings.bpm;
+      const barFrames = quarterFrames * settings.numerator * 4 / settings.denominator;
+      // Compound meters (6/8, 9/8, 12/8) pulse in dotted quarters and click every
+      // eighth; keep in step with clickLayerGrid in liveDirectorGeneratedClick.ts.
+      const compound = settings.denominator === 8 && settings.numerator >= 6 && settings.numerator % 3 === 0;
+      const eighthFrames = quarterFrames / 2;
       const previous = track.generatedClick;
       track.generatedClick = {
         originFrame: Math.round(settings.originSeconds * rate),
-        periods: [quarterFrames * settings.numerator * 4 / settings.denominator,
-          quarterFrames * 2, quarterFrames, quarterFrames, quarterFrames / 2],
-        phases: [0, 0, 0, quarterFrames / 2, quarterFrames / 4],
+        periods: compound
+          ? [barFrames, barFrames, eighthFrames * 3, eighthFrames, eighthFrames]
+          : [barFrames, quarterFrames * 2, quarterFrames, quarterFrames, quarterFrames / 2],
+        phases: compound
+          ? [0, 0, 0, 0, eighthFrames / 2]
+          : [0, 0, 0, quarterFrames / 2, quarterFrames / 4],
         accentConfirmed: settings.accentConfirmed === true,
         levels: settings.levels.map(value => Math.max(0, Math.min(1, value))),
         gains: previous ? previous.gains : settings.levels.map((value, index) => index === 0 && settings.accentConfirmed !== true ? 0 : Math.max(0, Math.min(1, value))),
