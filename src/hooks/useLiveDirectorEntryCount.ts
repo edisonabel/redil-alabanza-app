@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {entryCountAt, entryCountPlan} from '../utils/liveDirectorEntryCount';
+import {entryCountAt, entryCountLabel, entryCountPlan} from '../utils/liveDirectorEntryCount';
 import type {GuideAudioGraph} from '../services/DynamicGuidePlayer';
 import {loadCueBuffer} from '../utils/cueAudioLibrary';
 type Options = {
@@ -59,8 +59,8 @@ export function useLiveDirectorEntryCount(options:Options) {
   },[]);
   const start=useCallback(async()=>{
     cancel();const token=generation.current,o=latest.current,override=o.getCountOverride?.()??null;
-    const plan=override==='play'?{beats:0,beatSeconds:0,entrySeconds:null,recorded:true}
-      :override?{beats:override.beats,beatSeconds:override.beatSeconds,entrySeconds:null,recorded:false}:entryCountPlan(o.bpm,o.meter,o.unoSeconds);
+    const plan=override==='play'?{beats:0,beatSeconds:0,entrySeconds:null,recorded:true,barBeats:1}
+      :override?{beats:override.beats,beatSeconds:override.beatSeconds,entrySeconds:null,recorded:false,barBeats:override.beats}:entryCountPlan(o.bpm,o.meter,o.unoSeconds);
     setNotice(''); pendingIdentity.current=o.identity;
     if(!plan)throw new Error('Configura el tempo para dar la entrada.');
     if(plan.recorded){
@@ -93,7 +93,7 @@ export function useLiveDirectorEntryCount(options:Options) {
       gain.connect(left).connect(merger,0,0);gain.connect(right).connect(merger,0,1);merger.connect(graph.destination);gains.push(gain,left,right,merger);
       if(lead){const source=graph.context.createBufferSource();source.buffer=lead;source.connect(gain);source.start(leadAt);sources.push(source);}
       for(let i=0;i<plan.beats;i++){
-        const buffer=buffers.get(i+1)??buffers.get(0);if(!buffer)continue;
+        const buffer=buffers.get(entryCountLabel(plan,i))??buffers.get(0);if(!buffer)continue;
         const source=graph.context.createBufferSource();source.buffer=buffer;source.connect(gain);source.start(startAt+i*plan.beatSeconds);sources.push(source);
       }
     }
@@ -108,7 +108,7 @@ export function useLiveDirectorEntryCount(options:Options) {
           const current=job.current;job.current=null;if(current)clearInterval(current.timer);sources.forEach(source=>source.disconnect());gains.forEach(node=>node.disconnect());setBeat('ENTRA');
           void (playing??latest.current.play()).then(()=>{if(generation.current!==token){if(latest.current.identity===o.identity)o.pause();reject(abort());return;}preparing.current=false;setPending(false);setBeat(null);resolve();}).catch(error=>{if(generation.current===token){preparing.current=false;setPending(false);setBeat(null);}reject(error);});return;
         }
-        const next=Math.min(plan.beats,Math.floor(elapsed/plan.beatSeconds)+1);setBeat(previous=>previous===next?previous:next);
+        const next=entryCountLabel(plan,Math.min(plan.beats,Math.floor(elapsed/plan.beatSeconds)+1)-1);setBeat(previous=>previous===next?previous:next);
       };
       job.current={reject,timer:setInterval(tick,10),sources,gains};tick();
     });

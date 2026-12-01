@@ -1,4 +1,4 @@
-import {entryCountPlan} from '../utils/liveDirectorEntryCount';
+import {entryCountLabel, entryCountPlan} from '../utils/liveDirectorEntryCount';
 import { guideVoiceLead, resolveGuideCue, type GuideCuePlan, type GuideInstructionCue } from '../utils/liveDirectorGuideCues';
 import type { TrackOutputRoute } from '../utils/liveDirectorTrackRouting';
 import { loadCueBuffer } from '../utils/cueAudioLibrary';
@@ -216,10 +216,12 @@ export class DynamicGuidePlayer {
     const count=plan.countIn?entryCountPlan(bpm,meter,null):null,detected=plan.countIn?guideCountForBoundary(this.counts,plan.boundary):null;
     const step=guideCountPulse(this.counts)??count?.beatSeconds;
     const countTimes=detected?detected.onsets:count&&step?Array.from({length:count.beats},(_,i)=>plan.boundary-(count.beats-i)*step):null;
-    const canCount=countTimes&&countTimes.every((_,i)=>this.buffers.has(String(i+1)));
+    // A recorded count keeps its own numbers; an added 6/8 count restarts at 1 each bar.
+    const label=(i:number)=>String(!detected&&count?entryCountLabel(count,i):i+1);
+    const canCount=countTimes&&countTimes.every((_,i)=>this.buffers.has(label(i)));
     const voices:Array<{key:string;buffer:AudioBuffer;when:number;rate:number}>=[];
     if(canCount&&countTimes){
-      const numbers=countTimes.map((time,i)=>{const buffer=this.buffers.get(String(i+1))!;return {key:String(i+1),buffer,when:context.currentTime+time-songTime-this.attack(buffer),rate:1};});
+      const numbers=countTimes.map((time,i)=>{const buffer=this.buffers.get(label(i))!;return {key:label(i),buffer,when:context.currentTime+time-songTime-this.attack(buffer),rate:1};});
       const start=numbers[0].when;
       if(start>=context.currentTime+.12){
         const nameStart=buffer?start-buffer.duration-.15:start;
