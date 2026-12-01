@@ -2,9 +2,14 @@ export type EntryCountPlan = { beats: number; beatSeconds: number; entrySeconds:
 export const ENTRY_COUNT_MARGIN_SECONDS = .35;
 export function entryCountPlan(bpm: number, meter?: { numerator: number; denominator: number } | null, unoSeconds?: number | null): EntryCountPlan | null {
   if (!Number.isFinite(bpm) || bpm < 30 || bpm > 300) return null;
-  const beats = meter?.numerator ?? 4, denominator = meter?.denominator ?? 4;
-  if (!Number.isInteger(beats) || beats < 1 || beats > 16 || ![1,2,4,8,16].includes(denominator)) return null;
-  const beatSeconds = 60 / bpm * 4 / denominator;
+  const numerator = meter?.numerator ?? 4, denominator = meter?.denominator ?? 4;
+  if (!Number.isInteger(numerator) || numerator < 1 || numerator > 16 || ![1,2,4,8,16].includes(denominator)) return null;
+  // Compound meters (6/8, 9/8, 12/8) are felt in dotted quarters: counting the
+  // eighths sounds rushed. 6/8 has only two such pulses, so it counts two bars.
+  const compound = denominator === 8 && numerator >= 6 && numerator % 3 === 0;
+  const pulses = compound ? numerator / 3 : numerator;
+  const beats = compound && pulses < 3 ? pulses * 2 : pulses;
+  const beatSeconds = 60 / bpm * 4 / denominator * (compound ? 3 : 1);
   // La voz cuenta sonando solo si el compás de cuenta cabe antes del 1 con margen para agendarla; si el 1 cae
   // justo al compás (o antes), la cuenta va en la pausa.
   const entrySeconds = typeof unoSeconds === 'number' && Number.isFinite(unoSeconds) && unoSeconds >= beats * beatSeconds + ENTRY_COUNT_MARGIN_SECONDS ? unoSeconds : null;
