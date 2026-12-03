@@ -19,6 +19,9 @@ const toBogotaDateKey = (value) => {
     return `${parts.year}-${parts.month}-${parts.day}`;
 };
 
+// Se puede programar el año en curso y el siguiente (en diciembre ya se arma el año nuevo).
+const getMaxScheduleYear = () => Number(toBogotaDateKey(new Date()).slice(0, 4)) + 1;
+
 /** @param {{ sessionUser?: any, initialMinistries?: any[] }} props */
 export default function ModalSerie({ sessionUser, initialMinistries = [] }) {
     const [isOpen, setIsOpen] = useState(false);
@@ -87,11 +90,11 @@ export default function ModalSerie({ sessionUser, initialMinistries = [] }) {
     const handleChange = (e) => {
         let { name, value } = e.target;
         if (name === 'fechaLimite') {
-            const currentYear = Number(toBogotaDateKey(new Date()).slice(0, 4));
+            const maxYear = getMaxScheduleYear();
             const selectedYear = parseInt(value.substring(0, 4), 10);
-            if (selectedYear > currentYear) {
-                alert(`La fecha límite no puede pasar del año en curso (${currentYear}).`);
-                value = `${currentYear}-12-31`;
+            if (selectedYear > maxYear) {
+                alert(`La fecha límite no puede pasar del ${maxYear}.`);
+                value = `${maxYear}-12-31`;
             }
         }
         if (name === 'ministerioId') {
@@ -129,9 +132,9 @@ export default function ModalSerie({ sessionUser, initialMinistries = [] }) {
             return;
         }
 
-        const currentYear = Number(toBogotaDateKey(new Date()).slice(0, 4));
-        if (parseInt(formData.fechaLimite.substring(0, 4), 10) > currentYear) {
-            alert(`La fecha límite no puede pasar del año en curso (${currentYear}).`);
+        const maxYear = getMaxScheduleYear();
+        if (parseInt(formData.fechaLimite.substring(0, 4), 10) > maxYear) {
+            alert(`La fecha límite no puede pasar del ${maxYear}.`);
             return;
         }
 
@@ -321,8 +324,8 @@ export default function ModalSerie({ sessionUser, initialMinistries = [] }) {
                         </div>
                         <div>
                             <label className="block text-xs font-bold text-content uppercase tracking-wider mb-2">FECHA LÍMITE <span className="text-red-500">*</span></label>
-                            <input type="date" name="fechaLimite" value={formData.fechaLimite} onChange={handleChange} required max={`${toBogotaDateKey(new Date()).slice(0, 4)}-12-31`} className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-content focus:outline-none focus:border-brand transition-colors" />
-                            <p className="text-[10px] text-content-muted mt-1">Máximo: 31 de Diciembre del año en curso</p>
+                            <input type="date" name="fechaLimite" value={formData.fechaLimite} onChange={handleChange} required max={`${getMaxScheduleYear()}-12-31`} className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-content focus:outline-none focus:border-brand transition-colors" />
+                            <p className="text-[10px] text-content-muted mt-1">Máximo: 31 de diciembre de {getMaxScheduleYear()}</p>
                         </div>
                     </div>
 
