@@ -33,10 +33,10 @@ import {
 import {
   buildSectionShortLabel,
   getSectionKind,
-  normalizeSectionLabel,
   SECTION_VISUALS,
   toRgba,
 } from '../../utils/sectionVisuals';
+import { alignMarkersToSheetSections } from '../../utils/sheetSectionAlignment';
 import { readLiveBrowserCapabilities } from '../../utils/liveDiagnostics';
 import {
   VoiceFollower,
@@ -2143,8 +2143,6 @@ export default function ModoEnsayoCompacto({
   const currentSongMarkers = useMemo(() => (
     Array.isArray(activeSongSectionMarkers)
       ? (() => {
-        let nextSectionSearchIndex = 0;
-        let lastMappedSectionIndex = -1;
         const mappedMarkers = activeSongSectionMarkers
           .filter((marker) => Number.isFinite(Number(marker?.startSec)))
           .map((marker, index) => ({
@@ -2153,49 +2151,29 @@ export default function ModoEnsayoCompacto({
             startSec: Math.max(0, (Number(marker?.startSec) || 0) + playbackSectionOffsetSeconds),
             endSec: Number.isFinite(Number(marker?.endSec)) ? Math.max(0, Number(marker.endSec) + playbackSectionOffsetSeconds) : null,
             originalOrder: index,
-            rawSectionIndex: Number.isInteger(Number(marker?.sectionIndex)) ? Number(marker.sectionIndex) : null,
-            rawSectionOccurrence: Number.isInteger(Number(marker?.sectionOccurrence)) ? Number(marker.sectionOccurrence) : null,
-          }))
-          .map((marker, index) => {
-            const normalizedMarkerName = normalizeSectionLabel(marker.sectionName);
-            // REAPER marks a second pass as "Repetir", "Repetir 2"…: it is the previous section again.
-            if (index > 0 && lastMappedSectionIndex >= 0 && /^repetir(\s+\d+)?$/i.test(marker.sectionName)) {
-              return { ...marker, sectionIndex: lastMappedSectionIndex, isRepeatPass: true };
-            }
-            let sectionIndex = Number.isInteger(marker.rawSectionIndex) &&
-              marker.rawSectionIndex >= 0 &&
-              marker.rawSectionIndex < currentSections.length
-              ? marker.rawSectionIndex
-              : -1;
-            if (sectionIndex === -1 && Number.isInteger(marker.rawSectionOccurrence)) {
-              let occurrenceCount = 0;
-              sectionIndex = currentSections.findIndex((section) => {
-                if (normalizeSectionLabel(section?.name) !== normalizedMarkerName) return false;
-                occurrenceCount += 1;
-                return occurrenceCount === marker.rawSectionOccurrence;
-              });
-            }
-            if (sectionIndex === -1) {
-              sectionIndex = currentSections.findIndex((section, candidateIndex) => (
-                candidateIndex >= nextSectionSearchIndex &&
-                normalizeSectionLabel(section?.name) === normalizedMarkerName
-              ));
-            }
-            if (sectionIndex === -1) {
-              sectionIndex = currentSections.findIndex((section) => (
-                normalizeSectionLabel(section?.name) === normalizedMarkerName
-              ));
-            }
-            if (sectionIndex === -1) {
-              sectionIndex = Math.min(index, Math.max(currentSections.length - 1, 0));
-            }
-            nextSectionSearchIndex = Math.max(nextSectionSearchIndex, sectionIndex + 1);
-            lastMappedSectionIndex = sectionIndex;
-            return {
-              ...marker,
-              sectionIndex,
-            };
-          });
+            rawSectionIndex: marker?.sectionIndex != null && Number.isInteger(Number(marker.sectionIndex)) ? Number(marker.sectionIndex) : null,
+            rawSectionOccurrence: marker?.sectionOccurrence != null && Number.isInteger(Number(marker.sectionOccurrence)) ? Number(marker.sectionOccurrence) : null,
+          }));
+        // REAPER numbers its markers on its own ("Coro 2" can be the second half of
+        // the sheet's first chorus): kind and order decide, never the number.
+        const alignedIndexes = alignMarkersToSheetSections(
+          mappedMarkers.map((marker) => ({
+            name: marker.sectionName,
+            sectionIndex: marker.rawSectionIndex,
+            sectionOccurrence: marker.rawSectionOccurrence,
+          })),
+          currentSections.map((section) => section?.name || ''),
+        );
+        mappedMarkers.forEach((marker, index) => {
+          const sectionIndex = alignedIndexes[index] >= 0
+            ? alignedIndexes[index]
+            : Math.min(index, Math.max(currentSections.length - 1, 0));
+          mappedMarkers[index] = {
+            ...marker,
+            sectionIndex,
+            ...(index > 0 && /^repetir(\s+\d+)?$/i.test(marker.sectionName) ? { isRepeatPass: true } : {}),
+          };
+        });
         return repairMarkerTimeline(mappedMarkers, Math.max(0, currentSong?.duration || 0));
       })()
       : []

@@ -1,12 +1,14 @@
 import { parseChordProSemantic } from './parseChordProSemantic';
 import { resolveSongSheetSemanticBlocks } from './resolveSongSheetSemanticBlocks';
 import type { ArrangementEntry } from './liveDirectorArrangement';
+import { alignMarkersToSheetSections } from './sheetSectionAlignment';
 
 type SectionMarker = {
   id?: string;
   sectionName?: string;
   name?: string;
   sectionIndex?: number;
+  sectionOccurrence?: number;
 };
 
 const normalizeLabel = (value: unknown) => String(value || '')
@@ -63,38 +65,31 @@ export function applyChordProEventArrangement(
     markerById.set(String(marker?.id || fallbackId), marker);
   });
   const sectionBlocks = blocks.filter((block) => block.semanticNodeType === 'section' || block.semanticNodeType === 'reference');
-  const sectionsByLabel = new Map<string, number[]>();
-  sectionBlocks.forEach((block, index) => {
-    const key = normalizeLabel(block.fullTitle);
-    const candidates = sectionsByLabel.get(key) || [];
-    candidates.push(index);
-    sectionsByLabel.set(key, candidates);
-  });
-  const usedByLabel = new Map<string, number>();
+  // Each marker's sheet section by kind and order: REAPER's own numbering
+  // ("Verso 2" = second half of the first verse) is not the sheet's.
+  const alignedByMarker = new Map<SectionMarker, number>();
+  alignMarkersToSheetSections(markers, sectionBlocks.map((block) => block.fullTitle))
+    .forEach((blockIndex, index) => alignedByMarker.set(markers[index], blockIndex));
 
   const arrangedBlocks = entries.map((entry) => {
     const marker = markerById.get(String(entry?.sectionId || ''));
     if (!marker) return null;
-    const sectionIndex = Number(marker.sectionIndex);
-    let blockIndex = Number.isInteger(sectionIndex) ? sectionIndex : -1;
-    const markerLabel = normalizeLabel(marker.sectionName || marker.name);
-
-    if (blockIndex < 0 || blockIndex >= sectionBlocks.length) {
-      const matches = sectionsByLabel.get(markerLabel) || [];
-      const occurrence = usedByLabel.get(markerLabel) || 0;
-      blockIndex = matches[occurrence] ?? matches[0] ?? -1;
-      usedByLabel.set(markerLabel, occurrence + 1);
-    }
+    const blockIndex = alignedByMarker.get(marker) ?? -1;
 
     const block = sectionBlocks[blockIndex];
     if (!block) return null;
-    return { entry, block };
+    return { entry, block, blockIndex, markerIndex: markers.indexOf(marker) };
   });
 
   // If a marker cannot be mapped confidently, keep the source order to avoid a misleading chart.
   if (arrangedBlocks.some((item) => item == null)) return source;
 
-  const validArrangedBlocks = arrangedBlocks.filter((item): item is NonNullable<typeof item> => item !== null);
+  // Two halves of one sheet section (consecutive markers in the sequence) print once.
+  const validArrangedBlocks = arrangedBlocks
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+    .filter((item, index, list) => !(index > 0
+      && list[index - 1].blockIndex === item.blockIndex
+      && list[index - 1].markerIndex === item.markerIndex - 1));
   return validArrangedBlocks.map(({ block }) => {
     const title = String(block.fullTitle || 'Sección').trim();
     const lines = (block.lines || []).map(serializeLine);
