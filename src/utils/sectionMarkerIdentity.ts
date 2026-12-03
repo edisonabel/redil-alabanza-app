@@ -1,7 +1,10 @@
+import { alignMarkersToSheetSections, markersLackSheetIdentity } from './sheetSectionAlignment.ts';
+
 export type SectionIdentityInput = { name?: string };
 
 export type MarkerIdentityInput = {
   sectionName?: string;
+  startSec?: number;
   sectionIndex?: number;
   sectionOccurrence?: number;
   sectionKey?: string;
@@ -20,6 +23,26 @@ export const resolveSectionMarkersByIdentity = <T extends MarkerIdentityInput>(
 ): Array<T | undefined> => {
   const safeSections = Array.isArray(sections) ? sections : [];
   const safeMarkers = Array.isArray(markers) ? markers : [];
+
+  // Markers without sheet identity (REAPER) are lined up by kind and order: their
+  // own numbering ("Coro 2" = second half of the first chorus) is not the sheet's.
+  // Each sheet section takes the first marker that falls on it.
+  if (safeMarkers.length > 0 && safeSections.length > 0 && markersLackSheetIdentity(safeMarkers)) {
+    const order = safeMarkers
+      .map((marker, index) => ({ index, start: Number(marker?.startSec) }))
+      .sort((left, right) => (
+        (Number.isFinite(left.start) ? left.start : Infinity) - (Number.isFinite(right.start) ? right.start : Infinity)
+        || left.index - right.index
+      ))
+      .map((entry) => entry.index);
+    const aligned = alignMarkersToSheetSections(order.map((index) => safeMarkers[index]), safeSections.map((section) => section?.name || ''));
+    const firstBySheet = new Map<number, T>();
+    aligned.forEach((sheetIndex, position) => {
+      if (sheetIndex >= 0 && !firstBySheet.has(sheetIndex)) firstBySheet.set(sheetIndex, safeMarkers[order[position]]);
+    });
+    return safeSections.map((_section, sectionIndex) => firstBySheet.get(sectionIndex));
+  }
+
   const sectionOccurrences = new Map<string, number>();
   const unusedMarkerIndexes = new Set(safeMarkers.map((_, index) => index));
 

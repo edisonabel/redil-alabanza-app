@@ -3,7 +3,7 @@
 // compute per-track gains for each practice mode and map section markers
 // onto the ChordPro sheet. No React, no audio: safe to unit test in Node.
 import { categorizeStemName, STEM_CATEGORIES } from './stemCategories.ts';
-import { normalizeSectionLabel } from './sectionVisuals.ts';
+import { alignMarkersToSheetSections } from './sheetSectionAlignment.ts';
 
 // What plays: the multitrack sequence or the reference recording.
 export const REHEARSAL_SOURCES = ['secuencia', 'original'];
@@ -204,8 +204,9 @@ export const suggestPartTrackIds = (classifiedTracks = [], roleCodes = []) => {
 
 /**
  * Maps timeline sections (from section markers) to indexes of the ChordPro
- * sheet sections, using the marker's explicit index, then name occurrence,
- * then the next matching name in order.
+ * sheet sections: the marker's explicit index or name occurrence first, then
+ * kind and order (see sheetSectionAlignment), so REAPER's own numbering never
+ * sends the sheet backwards.
  */
 export const mapTimelineToSheetSections = (timeline = [], sheetSections = [], rawMarkers = []) => {
   const markerById = new Map(
@@ -213,37 +214,21 @@ export const mapTimelineToSheetSections = (timeline = [], sheetSections = [], ra
       .filter((marker) => marker && marker.id)
       .map((marker) => [String(marker.id), marker]),
   );
-  const sheetNames = (Array.isArray(sheetSections) ? sheetSections : [])
-    .map((section) => normalizeSectionLabel(section?.name || ''));
-  let searchFrom = 0;
-
-  return timeline.map((entry, index) => {
+  const sheetNames = (Array.isArray(sheetSections) ? sheetSections : []).map((section) => section?.name || '');
+  const entries = Array.isArray(timeline) ? timeline : [];
+  const aligned = alignMarkersToSheetSections(entries.map((entry) => {
     const raw = markerById.get(String(entry.id)) || {};
-    const name = normalizeSectionLabel(entry.name || raw.sectionName || '');
-    let sheetIndex = Number.isInteger(raw.sectionIndex) && raw.sectionIndex >= 0 && raw.sectionIndex < sheetNames.length
-      ? raw.sectionIndex
-      : -1;
+    return {
+      name: entry.name || raw.sectionName || '',
+      sectionIndex: Number.isInteger(raw.sectionIndex) ? raw.sectionIndex : null,
+      sectionOccurrence: Number.isInteger(raw.sectionOccurrence) ? raw.sectionOccurrence : null,
+    };
+  }), sheetNames);
 
-    if (sheetIndex === -1 && Number.isInteger(raw.sectionOccurrence)) {
-      let seen = 0;
-      sheetIndex = sheetNames.findIndex((sheetName) => {
-        if (sheetName !== name) return false;
-        seen += 1;
-        return seen === raw.sectionOccurrence;
-      });
-    }
-    if (sheetIndex === -1) {
-      sheetIndex = sheetNames.findIndex((sheetName, candidate) => candidate >= searchFrom && sheetName === name);
-    }
-    if (sheetIndex === -1) {
-      sheetIndex = sheetNames.findIndex((sheetName) => sheetName === name);
-    }
-    if (sheetIndex === -1) {
-      sheetIndex = Math.min(index, Math.max(sheetNames.length - 1, 0));
-    }
-    searchFrom = Math.max(searchFrom, sheetIndex + 1);
-    return { ...entry, sheetIndex };
-  });
+  return entries.map((entry, index) => ({
+    ...entry,
+    sheetIndex: aligned[index] >= 0 ? aligned[index] : Math.min(index, Math.max(sheetNames.length - 1, 0)),
+  }));
 };
 
 export const findTimelineIndexAt = (timeline = [], time = 0) => {
