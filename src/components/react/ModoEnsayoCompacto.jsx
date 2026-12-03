@@ -3600,7 +3600,17 @@ export default function ModoEnsayoCompacto({
       behavior,
     });
   };
+  // Right after changing songs the playback time still belongs to the previous
+  // song for one render (e.g. 4:46 at its end), which would point at the new
+  // song's last section and scroll the sheet to the bottom. The new song starts
+  // at the top: skip that first follow-scroll.
+  const followScrollSongKeyRef = useRef(currentSongKey);
+  const readAheadSongKeyRef = useRef(currentSongKey);
   useEffect(() => {
+    if (followScrollSongKeyRef.current !== currentSongKey) {
+      followScrollSongKeyRef.current = currentSongKey;
+      return;
+    }
     if (activeSectionByVoiceIndex >= 0) return;
     const sectionIndex = activeSectionByVoiceIndex >= 0
       ? activeSectionByVoiceIndex
@@ -3609,10 +3619,14 @@ export default function ModoEnsayoCompacto({
     window.requestAnimationFrame(() => {
       scrollToSectionIndex(sectionIndex, 'smooth');
     });
-  }, [activeSectionByAudioIndex, activeSectionByVoiceIndex]);
+  }, [activeSectionByAudioIndex, activeSectionByVoiceIndex, currentSongKey]);
   // Read ahead: when the next section lights up, bring it into view while the
   // end of the current one stays on screen.
   useEffect(() => {
+    if (readAheadSongKeyRef.current !== currentSongKey) {
+      readAheadSongKeyRef.current = currentSongKey;
+      return;
+    }
     if (upcomingSectionIndex < 0 || atrilActive) return;
     const scroller = scrollRef.current;
     const node = sectionRefs.current[upcomingSectionIndex];
@@ -3622,7 +3636,7 @@ export default function ModoEnsayoCompacto({
     if (nodeRect.top < scrollerRect.bottom - scroller.clientHeight * 0.35) return;
     const target = scroller.scrollTop + (nodeRect.top - scrollerRect.top) - scroller.clientHeight * 0.5;
     scroller.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
-  }, [atrilActive, upcomingSectionIndex]);
+  }, [atrilActive, currentSongKey, upcomingSectionIndex]);
   // Atril: the pages are as tall as the screen; sections never split.
   useEffect(() => {
     if (!atrilActive) return undefined;
