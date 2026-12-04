@@ -17,6 +17,20 @@ export function entryCountPlan(bpm: number, meter?: { numerator: number; denomin
   const entrySeconds = typeof unoSeconds === 'number' && Number.isFinite(unoSeconds) && unoSeconds >= beats * beatSeconds + ENTRY_COUNT_MARGIN_SECONDS ? unoSeconds : null;
   return { beats, beatSeconds, entrySeconds, recorded: entrySeconds !== null, barBeats: compound ? 3 : numerator };
 }
+/** Margen mínimo para agendar un sonido antes de que toque. */
+const SCHEDULE_MARGIN_SECONDS = .15;
+/**
+ * Conteo sobre una canción que suena: el compás termina en `now + untilSeconds` (el «1» de la que entra) y,
+ * si cabe, el nombre de la sección va antes, redondeado a tiempos enteros. null si el compás ya no cabe.
+ */
+export function scheduledCountTimes(now: number, untilSeconds: number, count: { beats: number; beatSeconds: number }, leadDuration?: number | null) {
+  if (!Number.isFinite(now) || !(untilSeconds > 0) || !(count.beats > 0) || !(count.beatSeconds > 0)) return null;
+  const endAt = now + untilSeconds, startAt = endAt - count.beats * count.beatSeconds;
+  if (startAt < now + SCHEDULE_MARGIN_SECONDS) return null;
+  const leadSeconds = typeof leadDuration === 'number' && leadDuration > 0 ? Math.ceil((leadDuration + .1) / count.beatSeconds) * count.beatSeconds : 0;
+  const leadAt = leadSeconds && startAt - leadSeconds >= now + SCHEDULE_MARGIN_SECONDS ? startAt - leadSeconds : null;
+  return { startAt, endAt, leadAt };
+}
 export function entryCountAt(plan: EntryCountPlan, time: number): number | 'ENTRA' | null {
   if (plan.entrySeconds === null || !Number.isFinite(time)) return null;
   const start = plan.entrySeconds - plan.beats * plan.beatSeconds;

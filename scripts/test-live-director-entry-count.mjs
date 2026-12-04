@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import {buildSync} from 'esbuild';import vm from 'node:vm';
 const {outputFiles}=buildSync({entryPoints:['src/utils/liveDirectorEntryCount.ts'],bundle:true,write:false,format:'cjs',platform:'node'});const scope={module:{exports:{}},exports:{}};vm.runInNewContext(outputFiles[0].text,scope);
-const {entryCountPlan:plan,entryCountAt:at,queueNumberFromKey:key,queueNumberShortcut:shortcut}=scope.module.exports;
+const {entryCountPlan:plan,entryCountAt:at,scheduledCountTimes:times,queueNumberFromKey:key,queueNumberShortcut:shortcut}=scope.module.exports;
 const meter={numerator:4,denominator:4},uno=6.31578947368421,p=plan(76,meter,uno),step=60/76;
 assert.equal(p.recorded,true);assert.equal(at(p,0),null);
 for(let i=0;i<4;i++)assert.equal(at(p,uno-(4-i)*step+.001),i+1);
@@ -25,3 +25,13 @@ for(let n=1;n<=10;n++){assert.equal(key(n===10?'0':String(n)),n);assert.equal(sh
 for(const other of ['P','R','E','F','B','S','ArrowLeft','!',''])assert.equal(key(other),null);
 assert.equal(shortcut(11),undefined);
 console.log('REAPER-aligned count, meter subdivisions, fallback bar and nonconflicting queue numbers: ok');
+
+// Sobreponer / Cruzada hacia «Ante el trono» (68, 3/4): el compás termina justo en el «1» de la que entra y
+// el nombre de la sección va antes, en tiempos enteros.
+{const beat=60/68,count={beats:3,beatSeconds:beat},t=times(100,6,count,.7);
+assert.ok(Math.abs(t.endAt-106)<1e-9);assert.ok(Math.abs(t.startAt-(106-3*beat))<1e-9);
+assert.ok(Math.abs(t.leadAt-(t.startAt-beat))<1e-9,'«Intro» un tiempo antes del 1');
+assert.ok(Math.abs(times(100,6,count,1).leadAt-(t.startAt-2*beat))<1e-9,'Un nombre largo ocupa dos tiempos');
+assert.equal(times(100,3*beat+.5,count,.7).leadAt,null,'Sin lugar para el nombre: solo los números');
+assert.equal(times(100,3*beat,count,null),null,'Si el compás ya no cabe, no se cuenta a medias');
+assert.equal(times(100,0,count,null),null);assert.equal(times(100,6,{beats:0,beatSeconds:beat}),null);}

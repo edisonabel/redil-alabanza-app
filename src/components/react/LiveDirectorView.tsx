@@ -4161,8 +4161,15 @@ export function LiveDirectorView({
       const savedEntries=saved?.arrangement?.entries && saved.arrangement.sourceSignature===saved.sourceSignature
         ?repairArrangementWithoutInstructions(source??[],saved.arrangement.entries,session.instructionMarkers,Number(session.sectionOffsetSeconds)||0):null;
       const arranged=savedEntries?resolveArrangement(source??[],savedEntries):null;
-      return {tracks:session.tracks.filter(track=>track.enabled!==false),startSeconds:arranged?.[0]?.startTime??0,recordedEntry:!timing || !arranged && !!entryCountPlan(timing?.bpm??bpm,timing?.timeSignature??shownMeter,timing?.clickGrid?.originSeconds)?.recorded};
+      const startSeconds=arranged?.[0]?.startTime??0,uno=timing?.clickGrid?.originSeconds;
+      const plan=timing?entryCountPlan(timing.bpm,timing.timeSignature??shownMeter,null):null;
+      // Sobreponer / Cruzada: el compás de conteo termina en el «1» de la canción nueva (con arreglo, su primera sección).
+      const count=plan?{beats:plan.beats,beatSeconds:plan.beatSeconds,barBeats:plan.barBeats,
+        entryOffset:!arranged&&typeof uno==='number'&&uno>startSeconds?uno-startSeconds:0,
+        leadName:(arranged??source)?.find(section=>section.endTime>Math.max(startSeconds,arranged?0:uno??0)+.01)?.name}:null;
+      return {tracks:session.tracks.filter(track=>track.enabled!==false),startSeconds,count,recordedEntry:!timing || !arranged && !!entryCountPlan(timing?.bpm??bpm,timing?.timeSignature??shownMeter,uno)?.recorded};
     }:undefined,
+    scheduleCount:(untilSeconds,count)=>entryCount.schedule(untilSeconds+(count.entryOffset??0),count,count.leadName?dynamicGuide.cueBuffer(count.leadName):null),
     prepareAudio:selectedMultitrackEngine.prepareSongChange, prepareRestart:pause=>selectedMultitrackEngine.prepareRestart!(pause,arrangementEntries?resolvedSections[0]?.startTime??0:0),
     afterRestart:()=>{selectedMultitrackEngine.refreshTransport?.();if(arrangementEntries&&resolvedSections[0])arrangement.focus(resolvedSections[0].id);},
     schedule:selectedMultitrackEngine.schedulePreparedSongChange, cancelAudio:selectedMultitrackEngine.cancelSectionJump,

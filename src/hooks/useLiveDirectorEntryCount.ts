@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {entryCountAt, entryCountLabel, entryCountPlan} from '../utils/liveDirectorEntryCount';
+import {entryCountAt, entryCountLabel, entryCountPlan, scheduledCountTimes} from '../utils/liveDirectorEntryCount';
 import type {GuideAudioGraph} from '../services/DynamicGuidePlayer';
 import {loadCueBuffer} from '../utils/cueAudioLibrary';
 type Options = {
@@ -49,9 +49,53 @@ export function useLiveDirectorEntryCount(options:Options) {
     if(plan&&!plan.recorded&&graph)void load(graph).catch(()=>{assets.current=null;});
   },[options.enabled,options.ready,options.identity,options.bpm,options.meter?.numerator,options.meter?.denominator,options.unoSeconds,load]);
   useEffect(()=>{cancel();setNotice('');return()=>{cancel();};},[options.identity,cancel]);
+  // Conteo agendado sobre la canción que suena (Sobreponer / Transición cruzada): va aparte del conteo en
+  // pausa, así cancelarlo nunca pausa la canción.
+  const scheduled=useRef<{cancel:()=>void}|null>(null);
+  useEffect(()=>()=>{scheduled.current?.cancel();},[]);
+  /**
+   * Cuenta un compás («1, 2, 3») que termina justo en `untilSeconds` (desde ahora), donde entra la canción
+   * nueva; con `leadCue`, antes dice la sección («Intro»). Si no cabe, no cuenta. Devuelve cómo cancelarlo.
+   */
+  const schedule=useCallback((untilSeconds:number,count:{beats:number;beatSeconds:number;barBeats:number},leadCue?:AudioBuffer|null)=>{
+    scheduled.current?.cancel();scheduled.current=null;
+    const graph=latest.current.getGraph(),context=graph?.context;
+    const clock=()=>context?context.currentTime:performance.now()/1000;
+    const times=scheduledCountTimes(clock(),untilSeconds,count,leadCue?.duration);
+    if(!times)return null;
+    const {startAt,endAt,leadAt}=times,lead=leadAt!==null?leadCue:null;
+    const sources:AudioBufferSourceNode[]=[],nodes:AudioNode[]=[];let gain:GainNode|undefined,left:GainNode|undefined,right:GainNode|undefined;
+    let cancelled=false,timer:ReturnType<typeof setInterval>|null=null;
+    const release=()=>{sources.forEach(source=>source.disconnect());nodes.forEach(node=>node.disconnect());};
+    const finish=()=>{if(timer!==null)clearInterval(timer);timer=null;if(scheduled.current===entry)scheduled.current=null;};
+    const entry={cancel:()=>{
+      if(cancelled)return;cancelled=true;finish();
+      // Ya en el «1» no se corta el último número: termina solo.
+      if(clock()<endAt){sources.forEach(source=>{try{source.stop()}catch{}});release();setBeat(null);}else setTimeout(release,1500);
+    }};
+    scheduled.current=entry;
+    if(graph)void graph.context.resume().then(()=>load(graph)).then(buffers=>{
+      if(cancelled||clock()>startAt-.05)return;
+      gain=graph.context.createGain();left=graph.context.createGain();right=graph.context.createGain();const merger=graph.context.createChannelMerger(2);
+      gain.connect(left).connect(merger,0,0);gain.connect(right).connect(merger,0,1);merger.connect(graph.destination);nodes.push(gain,left,right,merger);
+      const at=(buffer:AudioBuffer,time:number)=>{const source=graph.context.createBufferSource();source.buffer=buffer;source.connect(gain!);source.start(time);sources.push(source);};
+      if(lead&&leadAt!==null&&clock()<leadAt-.02)at(lead,leadAt);
+      for(let i=0;i<count.beats;i++){const buffer=buffers.get(entryCountLabel(count,i))??buffers.get(0);if(buffer)at(buffer,startAt+i*count.beatSeconds);}
+    }).catch(()=>{/* sin voz: queda el conteo en pantalla */});
+    const tick=()=>{
+      if(cancelled)return;
+      if(graph&&gain&&left&&right){const state=graph.readState();gain.gain.setTargetAtTime(Math.max(0,Math.min(2,state.gain)),graph.context.currentTime,.005);left.gain.value=state.route==='right'?0:1;right.gain.value=state.route==='right'?1:0;}
+      const time=clock();
+      if(time>=endAt+Math.min(.45,count.beatSeconds*.7)){finish();setBeat(null);setTimeout(release,1500);return;}
+      const next=time>=endAt?'ENTRA':time>=startAt?entryCountLabel(count,Math.min(count.beats-1,Math.floor((time-startAt)/count.beatSeconds))):null;
+      setBeat(previous=>previous===next?previous:next);
+    };
+    timer=setInterval(tick,10);
+    return entry.cancel;
+  },[load]);
   useEffect(()=>{
     const timer=setInterval(()=>{
-      const o=latest.current;if(job.current||preparing.current)return;
+      const o=latest.current;if(job.current||preparing.current||scheduled.current)return;
       const plan=entryCountPlan(o.bpm,o.meter,o.unoSeconds);
       const next=o.enabled&&o.ready&&o.playing&&plan ? entryCountAt(plan,o.getTime()) : null;
       setBeat(previous=>previous===next?previous:next);
@@ -113,5 +157,5 @@ export function useLiveDirectorEntryCount(options:Options) {
       job.current={reject,timer:setInterval(tick,10),sources,gains};tick();
     });
   },[cancel,load]);
-  return {beat,pending,notice,cancel,start,needsCount:()=>{const o=latest.current;return o.enabled&&(!!o.getCountOverride?.()||!!entryCountPlan(o.bpm,o.meter,o.unoSeconds))&&o.getTime()<.1;}};
+  return {beat,pending,notice,cancel,start,schedule,needsCount:()=>{const o=latest.current;return o.enabled&&(!!o.getCountOverride?.()||!!entryCountPlan(o.bpm,o.meter,o.unoSeconds))&&o.getTime()<.1;}};
 }
