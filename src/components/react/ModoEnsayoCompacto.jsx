@@ -38,7 +38,7 @@ import {
 } from '../../utils/sectionVisuals';
 import { alignMarkersToSheetSections } from '../../utils/sheetSectionAlignment';
 import { readLiveBrowserCapabilities } from '../../utils/liveDiagnostics';
-import { liveSectionSwitchDelayMs } from '../../utils/liveSectionLead.js';
+import { LIVE_SECTION_LEAD_SEC, liveAnnouncedSectionIndex, liveSectionSwitchDelayMs } from '../../utils/liveSectionLead.js';
 import {
   VoiceFollower,
   isVoiceFollowerAvailable,
@@ -1597,19 +1597,32 @@ export default function ModoEnsayoCompacto({
   const [remotePayload, setRemotePayload] = useState(null);
   // LIVE lead: the next lyric section lights up a little before the director gets there,
   // counted on this device's clock from the director's last message (liveSectionLead).
-  const [remoteLeadSection, setRemoteLeadSection] = useState(null);
+  // The section is worked out on every render from the last message and the clock, so a
+  // new message never shows the old section for a moment (no back-and-forth jump).
+  const [, setRemoteLeadTick] = useState(0);
+  const remoteReadAheadSecRef = useRef(4);
   useEffect(() => {
     if (syncRole !== 'musico' || !remotePayload) return undefined;
     const delayMs = liveSectionSwitchDelayMs(remotePayload);
-    if (delayMs === null) return undefined;
-    const timer = window.setTimeout(() => {
-      setRemoteLeadSection({ payload: remotePayload, sectionIndex: remotePayload.nextSectionIndex });
-    }, delayMs);
-    return () => window.clearTimeout(timer);
+    if (!delayMs) return undefined;
+    // Re-render when "Sigue" should light up and when the next section takes over.
+    const readAheadMs = delayMs - Math.max(0, remoteReadAheadSecRef.current - LIVE_SECTION_LEAD_SEC) * 1000;
+    const timers = [delayMs, readAheadMs].filter(ms => ms > 0)
+      .map(ms => window.setTimeout(() => setRemoteLeadTick(tick => tick + 1), ms));
+    return () => timers.forEach(timer => window.clearTimeout(timer));
   }, [remotePayload, syncRole]);
-  const remoteAnnouncedSectionIndex = remotePayload && remoteLeadSection?.payload === remotePayload
-    ? remoteLeadSection.sectionIndex
-    : remotePayload?.sectionIndex;
+  const shownRemoteSectionRef = useRef({ songId: '', sectionIndex: -1 });
+  const remoteAnnouncedSectionIndex = remotePayload
+    ? liveAnnouncedSectionIndex(
+      remotePayload,
+      performance.now(),
+      undefined,
+      shownRemoteSectionRef.current.songId === String(remotePayload.songId) ? shownRemoteSectionRef.current.sectionIndex : -1,
+    )
+    : undefined;
+  useEffect(() => {
+    if (remotePayload) shownRemoteSectionRef.current = { songId: String(remotePayload.songId), sectionIndex: remoteAnnouncedSectionIndex };
+  });
   const [panValue, setPanValue] = useState(0);
   const [guideCueEnabled, setGuideCueEnabled] = useState(true);
   const [guideCueVolume, setGuideCueVolume] = useState(0.72);
@@ -2364,12 +2377,25 @@ export default function ModoEnsayoCompacto({
   const nextSectionIndex = Number.isInteger(nextMarker?.sectionIndex)
     ? nextMarker.sectionIndex
     : (activeSectionIndex >= 0 && activeSectionIndex < currentSections.length - 1 ? activeSectionIndex + 1 : -1);
-  const upcomingSectionIndex = isPlaying
+  // Receiving LIVE: "Sigue" follows the director's next lyric section (REAPER halves of
+  // the same section never count), not the local markers.
+  const remoteNextDelayMs = remoteSheetSectionIndex >= 0 ? liveSectionSwitchDelayMs(remotePayload) : null;
+  const upcomingSectionIndex = remoteSheetSectionIndex >= 0
+    ? (
+      remoteNextDelayMs !== null
+      && remoteNextDelayMs > 0
+      && remotePayload.nextSectionIndex !== remoteSheetSectionIndex
+      && remoteNextDelayMs / 1000 + LIVE_SECTION_LEAD_SEC <= anticipationSeconds
+        ? remotePayload.nextSectionIndex
+        : -1
+    )
+    : isPlaying
     && nextMarker
     && nextSectionIndex !== activeSectionIndex
     && audioCurrentTime >= nextMarker.startSec - anticipationSeconds
     ? nextSectionIndex
     : -1;
+  remoteReadAheadSecRef.current = anticipationSeconds;
   useEffect(() => {
     syncSnapshotRef.current = {
       songId: String(currentSongKey || ''),
@@ -3655,7 +3681,8 @@ export default function ModoEnsayoCompacto({
       readAheadSongKeyRef.current = currentSongKey;
       return;
     }
-    if (upcomingSectionIndex < 0 || atrilActive) return;
+    // Receiving LIVE the sheet moves once, at the change: "Sigue" only lights up.
+    if (upcomingSectionIndex < 0 || atrilActive || remoteSheetSectionIndex >= 0) return;
     const scroller = scrollRef.current;
     const node = sectionRefs.current[upcomingSectionIndex];
     if (!scroller || !node) return;
@@ -3664,7 +3691,7 @@ export default function ModoEnsayoCompacto({
     if (nodeRect.top < scrollerRect.bottom - scroller.clientHeight * 0.35) return;
     const target = scroller.scrollTop + (nodeRect.top - scrollerRect.top) - scroller.clientHeight * 0.5;
     scroller.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
-  }, [atrilActive, currentSongKey, upcomingSectionIndex]);
+  }, [atrilActive, currentSongKey, remoteSheetSectionIndex, upcomingSectionIndex]);
   // Atril: the pages are as tall as the screen; sections never split.
   useEffect(() => {
     if (!atrilActive) return undefined;
@@ -4009,9 +4036,13 @@ export default function ModoEnsayoCompacto({
     const sectionIndex = remoteAnnouncedSectionIndex;
     if (!Number.isInteger(sectionIndex) || sectionIndex < 0 || activeSectionManualIndex === sectionIndex) return undefined;
     setActiveSectionManualIndex(sectionIndex);
-    window.requestAnimationFrame(() => {
-      scrollToSectionIndex(sectionIndex, 'smooth');
-    });
+    // With the lyric section announced, the follow-scroll above already moves the sheet
+    // once; a second scroll here would fight it.
+    if (remoteSheetSectionIndex < 0) {
+      window.requestAnimationFrame(() => {
+        scrollToSectionIndex(sectionIndex, 'smooth');
+      });
+    }
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remoteAnnouncedSectionIndex, remotePayload, currentSongKey, syncRole]);
