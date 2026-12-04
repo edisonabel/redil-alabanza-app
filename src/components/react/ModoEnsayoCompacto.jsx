@@ -2307,7 +2307,19 @@ export default function ModoEnsayoCompacto({
     });
     return activeIndex;
   }, [audioCurrentTime, currentSongMarkers, hasAudio, timelineDuration]);
-  const activeSectionByAudioIndex = activeMarkerIndex >= 0
+  // Receiving LIVE: the director already announces the lyric section (kind + order, like
+  // Ensayo). Follow it instead of the local markers, which may belong to the mp3 timeline.
+  const remoteSheetSectionIndex = syncRole === 'musico'
+    && remotePayload?.sheetAligned === true
+    && String(remotePayload.songId) === String(currentSongKey)
+    && Number.isInteger(remotePayload.sectionIndex)
+    && remotePayload.sectionIndex >= 0
+    && remotePayload.sectionIndex < currentSections.length
+    ? remotePayload.sectionIndex
+    : -1;
+  const activeSectionByAudioIndex = remoteSheetSectionIndex >= 0
+    ? remoteSheetSectionIndex
+    : activeMarkerIndex >= 0
     ? (
       Number.isInteger(currentSongMarkers[activeMarkerIndex]?.sectionIndex)
         ? currentSongMarkers[activeMarkerIndex].sectionIndex

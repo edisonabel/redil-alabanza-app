@@ -447,6 +447,9 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
   const lastServerTimeRef = useRef(0);
   const lastReceiveTimestampRef = useRef(0);
   const lastPayloadSongIdRef = useRef('');
+  // Live Director announces the lyric section (kind + order). The monitor's cue times come
+  // from the mp3 markers, so they only choose the line inside that section, never the section.
+  const announcedSectionRef = useRef({ songId: '', sectionIndex: -1 });
   const remoteIsPlayingRef = useRef(false);
   const lastHeartbeatAtRef = useRef(0);
   const interpolatedTimeRef = useRef(0);
@@ -726,7 +729,15 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
     const track = timelineRef.current.tracks[trackIndex] || null;
     if (!track) return null;
 
-    const nextCueIndex = Math.max(0, Math.min(cueIndex, Math.max(track.cues.length - 1, 0)));
+    let nextCueIndex = Math.max(0, Math.min(cueIndex, Math.max(track.cues.length - 1, 0)));
+    const announced = announcedSectionRef.current;
+    const announcedFresh = Date.now() - lastHeartbeatAtRef.current < 5000;
+    const announcedSection = announcedFresh && announced.songId === String(track.songId) ? track.sections[announced.sectionIndex] : null;
+    const timedSection = track.cues[nextCueIndex]?.sectionIndex;
+    if (announcedSection && Number.isInteger(announcedSection.startCueIndex) && timedSection !== announced.sectionIndex) {
+      const lastCue = Math.max(announcedSection.startCueIndex, announcedSection.startCueIndex + (announcedSection.cueCount ?? track.cues.filter(item => item?.sectionIndex === announced.sectionIndex).length) - 1);
+      nextCueIndex = Number(timedSection) > announced.sectionIndex ? lastCue : announcedSection.startCueIndex;
+    }
     const cue = track.cues[nextCueIndex] || null;
     const nextSectionIndex = cue?.sectionIndex ?? fallbackSectionIndex;
 
@@ -803,10 +814,14 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
         lastAppliedDisplayTimeRef.current = nextDisplayTime;
         interpolatedTimeRef.current = nextDisplayTime;
 
-        const nextCueIndex = findCueAtTime(nextDisplayTime, track);
-        if (nextCueIndex !== activeCueIndexRef.current) {
-          syncDisplayState(trackIndex, nextCueIndex, track.cues[nextCueIndex]?.sectionIndex ?? 0);
+        const timedCueIndex = findCueAtTime(nextDisplayTime, track);
+        const timedSection = track.cues[timedCueIndex]?.sectionIndex;
+        const announced = announcedSectionRef.current;
+        const sectionOverridden = Date.now() - lastHeartbeatAtRef.current < 5000 && announced.songId === String(track.songId) && announced.sectionIndex >= 0 && timedSection !== announced.sectionIndex;
+        if (timedCueIndex !== activeCueIndexRef.current && !(sectionOverridden && activeSectionIndexRef.current === announced.sectionIndex)) {
+          syncDisplayState(trackIndex, timedCueIndex, timedSection ?? 0);
         }
+        const nextCueIndex = activeCueIndexRef.current;
 
         const cue = track.cues[nextCueIndex] || null;
         const section = cue ? track.sections[cue.sectionIndex] : null;
@@ -863,6 +878,9 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
 
         const nextSongId = String(payload.songId);
         announceEventKey(nextSongId, payload.eventKeyTarget);
+        announcedSectionRef.current = payload.sheetAligned === true && Number.isInteger(payload.sectionIndex)
+          ? { songId: nextSongId, sectionIndex: payload.sectionIndex }
+          : { songId: '', sectionIndex: -1 };
         const songChanged = nextSongId !== String(lastPayloadSongIdRef.current);
         const receiveTimestamp = performance.now();
 

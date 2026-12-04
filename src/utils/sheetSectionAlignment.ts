@@ -103,3 +103,29 @@ export const markersLackSheetIdentity = (markers: Array<SheetAlignmentMarker & {
     && !String(marker?.sectionKey || '').trim()
   ))
 );
+
+/**
+ * The sheet section playing at `time` (seconds on the markers' own timeline), with
+ * the same kind + order rule as the rehearsal view. -1 when nothing fits.
+ * Used to announce the section over LIVE: a REAPER marker index is not a sheet index.
+ */
+export const sheetSectionIndexAtTime = (
+  markers: Array<SheetAlignmentMarker & { startSec?: number | string | null }> = [],
+  sheetSectionNames: unknown[] = [],
+  time: number,
+): number => {
+  const timed = (Array.isArray(markers) ? markers : [])
+    .filter((marker) => Number.isFinite(Number(marker?.startSec)))
+    .sort((left, right) => Number(left.startSec) - Number(right.startSec));
+  if (!timed.length || !Number.isFinite(time)) return -1;
+  const aligned = alignMarkersToSheetSections(timed, sheetSectionNames);
+  let index = 0;
+  for (let candidate = 0; candidate < timed.length; candidate += 1) {
+    if (Number(timed[candidate].startSec) <= time + 0.001) index = candidate;
+    else break;
+  }
+  for (let candidate = index; candidate >= 0; candidate -= 1) {
+    if (aligned[candidate] >= 0) return aligned[candidate];
+  }
+  return aligned.find((value) => value >= 0) ?? -1;
+};

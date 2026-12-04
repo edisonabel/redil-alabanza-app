@@ -9,6 +9,7 @@ import { VirtualClickPlayer } from '../../services/VirtualClickPlayer';
 import { fetchEventSongTransitions, saveEventSongTransitions } from '../../utils/liveDirectorEventTransitions';
 import { LiveDirectorSongLevel } from './live-director/LiveDirectorSongLevel';
 import { useLiveDirectorEventArrangement } from '../../hooks/useLiveDirectorEventArrangement';
+import { describeLiveDirectorError } from '../../utils/liveDirectorErrorHelp';
 import { useLiveDirectorArrangement } from '../../hooks/useLiveDirectorArrangement';
 import { LiveDirectorArrangementEditor } from './live-director/LiveDirectorArrangementEditor';
 import { buildSectionWavePath as buildWavePath, SECTION_WAVE_BAR_WIDTH_PX, SECTION_WAVE_BAR_GAP_PX } from '../../utils/liveDirectorSectionWave';
@@ -5042,11 +5043,14 @@ export function LiveDirectorView({
   };
 
   const rawAudioError = loadError || selectedMultitrackEngine.runtimeError || '';
-  const plainAudioError = /AAC decoder|produced PCM|decoding failed/i.test(rawAudioError)
-    ? 'Uno de los archivos de esta secuencia está dañado o este navegador no puede leerlo. Reintenta, reemplaza el stem o borra la secuencia y súbela de nuevo.'
-    : /productor sincronizado/i.test(rawAudioError)
-      ? 'Este navegador no pudo preparar los stems sincronizados. Reintenta, o administra o borra la secuencia.'
-      : rawAudioError;
+  // What happened and what to tap, in order. Steps about stems go to whoever can manage them.
+  const audioErrorHelp = (() => {
+    const help = describeLiveDirectorError(rawAudioError, { duringPlayback: Boolean(selectedMultitrackEngine.runtimeError) });
+    const steps = canUseStemsToolbar ? help.steps : help.steps.map(step => (
+      /Administrar stems|borra la secuencia/.test(step) ? 'Si sigue fallando, avísale a quien sube las secuencias de esta canción.' : step
+    )).filter((step, index, all) => all.indexOf(step) === index);
+    return { ...help, steps, primary: help.primary === 'stems' && !canUseStemsToolbar ? 'retry' as const : help.primary };
+  })();
   const handleStemsToolbarAction = () => {
     if (!canUseStemsToolbar) {
       return;
@@ -6467,8 +6471,12 @@ export function LiveDirectorView({
     <div ref={liveDirectorRootRef} className={shellClassName} onPointerDownCapture={cancelAutomaticAdvancePointer} onClickCapture={cancelAutomaticAdvanceClick}>
       {/* La carga del arreglo ya se ve en el indicador de carga de la canción: aquí solo el error. */}
       {eventId && eventArrangement.error && !eventArrangement.loading && <div role="status" className="absolute inset-x-3 top-3 z-[90] flex items-center gap-3 rounded-lg border border-amber-200/30 bg-[#252325] p-3 text-xs text-amber-100">
-        <span>{eventArrangement.error}</span>
+        <span className="min-w-0 flex-1">
+          <strong className="block font-semibold">No se pudo cargar el arreglo del evento. {describeLiveDirectorError(eventArrangement.error).kind === 'network' ? 'Revisa la conexión y toca «Reintentar».' : describeLiveDirectorError(eventArrangement.error).kind === 'session' ? 'Tu sesión se cerró: toca «Recargar página».' : 'Toca «Reintentar»; si sigue, «Recargar página».'}</strong>
+          <span className="mt-0.5 block text-amber-100/60">{eventArrangement.error}</span>
+        </span>
         <button type="button" className="rounded border border-white/20 px-3 py-2" onClick={eventArrangement.reload}>Reintentar</button>
+        <button type="button" className="rounded border border-white/20 px-3 py-2" onClick={() => window.location.reload()}>Recargar página</button>
       </div>}
       {eventId && outdatedArrangement && !eventArrangement.loading && !showArrangementEditor && !outdatedNoticeDismissed && <div role="status" data-live-director-outdated-arrangement="true" className="absolute inset-x-3 top-3 z-[90] flex flex-wrap items-center gap-3 rounded-lg border border-amber-200/30 bg-[#252325] p-3 text-xs text-amber-100">
         <span className="min-w-0 flex-1">
@@ -8047,13 +8055,17 @@ export function LiveDirectorView({
       {(loadError || selectedMultitrackEngine.runtimeError) && !showTrackLoadModal && !showStemsActionModal && !showLoadPanel && (
         <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/24 backdrop-blur-[8px]">
           <div role="alertdialog" aria-modal="true" aria-labelledby="ld-audio-error-title" className="max-w-lg rounded-[1.8rem] border border-rose-300/18 bg-[linear-gradient(180deg,rgba(23,15,17,0.96),rgba(16,12,13,0.96))] px-7 py-6 shadow-[0_30px_60px_rgba(0,0,0,0.32)]">
-            <p className="text-[0.8rem] font-black uppercase tracking-[0.28em] text-rose-200/70">Error de audio</p>
-            <h2 id="ld-audio-error-title" className="mt-2 text-2xl font-semibold text-white">{selectedMultitrackEngine.runtimeError ? 'La reproducción se detuvo.' : 'La sesión multitrack no pudo terminar de cargarse.'}</h2>
-            <p className="mt-3 text-base leading-relaxed text-white/62">{plainAudioError}</p>
-            {plainAudioError !== (loadError || selectedMultitrackEngine.runtimeError) && <p className="mt-2 break-words text-xs text-white/40">{loadError || selectedMultitrackEngine.runtimeError}</p>}
+            <p className="text-[0.8rem] font-black uppercase tracking-[0.28em] text-rose-200/70">{selectedMultitrackEngine.runtimeError ? 'La reproducción se detuvo' : 'Error al cargar la canción'}</p>
+            <h2 id="ld-audio-error-title" data-live-director-error-kind={audioErrorHelp.kind} className="mt-2 text-2xl font-semibold text-white">{audioErrorHelp.title}</h2>
+            <p className="mt-3 text-base leading-relaxed text-white/70">{audioErrorHelp.explanation}</p>
+            <p className="mt-4 text-[0.7rem] font-bold uppercase tracking-[0.2em] text-white/45">Qué hacer</p>
+            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-white/80">
+              {audioErrorHelp.steps.map(step => <li key={step}>{step}</li>)}
+            </ol>
+            {rawAudioError && <details className="mt-3 text-xs text-white/40"><summary className="cursor-pointer">Detalle técnico</summary><p className="mt-1 break-words">{rawAudioError}</p></details>}
             <button
               type="button"
-              autoFocus
+              autoFocus={audioErrorHelp.primary === 'retry'}
               onClick={() => {
                 if (hasTrackSession) {
                   setReloadKey((previous) => previous + 1);
@@ -8069,10 +8081,15 @@ export function LiveDirectorView({
             >
               {hasTrackSession ? 'REINTENTAR CARGA' : 'VOLVER AL CARGADOR'}
             </button>
+            <button type="button" data-live-director-error-action="reload-page" autoFocus={audioErrorHelp.primary === 'reload-page' || audioErrorHelp.primary === 'sign-in'}
+              onClick={() => window.location.reload()}
+              className={`ml-3 mt-3 rounded-xl border px-5 py-3 text-sm text-white ${audioErrorHelp.primary === 'reload-page' ? 'border-cyan-200/50 bg-cyan-200/10' : 'border-white/20'}`}>
+              Recargar página
+            </button>
             <button type="button" onClick={() => { void exitLiveDirector(); }} className="ml-3 mt-3 rounded-xl border border-white/20 px-5 py-3 text-sm text-white">
               Volver
             </button>
-            {canUseStemsToolbar && <button type="button" data-live-director-error-action="stems" onClick={handleStemsToolbarAction} className="ml-3 mt-3 rounded-xl border border-white/20 px-5 py-3 text-sm text-white">
+            {canUseStemsToolbar && <button type="button" data-live-director-error-action="stems" autoFocus={audioErrorHelp.primary === 'stems'} onClick={handleStemsToolbarAction} className={`ml-3 mt-3 rounded-xl border px-5 py-3 text-sm text-white ${audioErrorHelp.primary === 'stems' ? 'border-cyan-200/50 bg-cyan-200/10' : 'border-white/20'}`}>
               Administrar stems
             </button>}
             {hasPersistedSongContext && canManagePersistedSongSession && !hasProvidedTracks && hasTrackSession && <button type="button" data-live-director-error-action="delete"
