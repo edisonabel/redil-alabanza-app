@@ -4,11 +4,16 @@ import { buildSectionWavePath } from '../../../utils/liveDirectorSectionWave';
 import type { LiveDirectorSectionVisual } from '../../../utils/liveDirectorSongSession';
 import { KeyChangePanel, type KeyChangeControl } from './KeyChangePanel';
 import { MAX_ARRANGEMENT_SECTIONS, originalArrangement, resolveArrangement, arrangementDuration, type ArrangementEntry } from '../../../utils/liveDirectorArrangement';
-type Props = { busy: boolean; sections: LiveDirectorSectionVisual[]; entries: ArrangementEntry[] | null; eventTitle?: string; onClose: () => void; onApply: (entries: ArrangementEntry[] | null) => Promise<void>; keyControl?: KeyChangeControl | null; sectionsLocked?: boolean };
+type Props = { busy: boolean; sections: LiveDirectorSectionVisual[]; entries: ArrangementEntry[] | null; eventTitle?: string; onClose: () => void; onApply: (entries: ArrangementEntry[] | null) => Promise<void>; keyControl?: KeyChangeControl | null; sectionsLocked?: boolean; notice?: string };
 const clock = (time: number) => `${Math.floor(time / 60)}:${Math.floor(time % 60).toString().padStart(2, '0')}`;
 const control = 'inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-black/30 px-2 text-xs text-white/80 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-cyan-200 disabled:opacity-30';
 export function LiveDirectorArrangementEditor(props: Props) {
-  const [draft, setDraft] = useState<ArrangementEntry[]>(() => props.entries?.map(entry => ({ ...entry })) ?? originalArrangement(props.sections));
+  // Entries whose section no longer exists are dropped, so a stale arrangement never breaks the editor.
+  const [draft, setDraft] = useState<ArrangementEntry[]>(() => {
+    const available = new Set(props.sections.map(section => section.id));
+    const kept = props.entries?.filter(entry => available.has(entry.sectionId)).map(entry => ({ ...entry }));
+    return kept?.length ? kept : originalArrangement(props.sections);
+  });
   const history = useRef<ArrangementEntry[][]>([]);
   const [error, setError] = useState('');
   const [applying, setApplying] = useState(false);
@@ -50,6 +55,7 @@ export function LiveDirectorArrangementEditor(props: Props) {
       <button type="button" className={control} disabled={applying} onClick={props.onClose}>Cancelar</button>
       <button type="button" className={`${control} border-cyan-200/40 bg-cyan-200/10 text-cyan-100`} disabled={locked} onClick={() => { void apply(); }}>{applying ? 'Guardando…' : props.eventTitle ? 'Guardar en este evento' : 'Aplicar temporalmente'}</button>
     </header>
+    {props.notice && <p role="status" data-arrangement-outdated-notice="true" className="shrink-0 border-b border-amber-200/20 bg-amber-200/10 px-3 py-2 text-[11px] text-amber-100">{props.notice}</p>}
     <div className="flex min-h-0 min-w-0 flex-1 items-stretch gap-2 overflow-x-auto px-3 py-3" aria-label="Secciones del arreglo">
       {draft.map((entry, index) => {
         const section = sources.get(entry.sectionId)!;

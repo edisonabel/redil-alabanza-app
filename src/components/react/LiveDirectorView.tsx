@@ -1688,14 +1688,25 @@ export function LiveDirectorView({
   const [arrangementState, setArrangementState] = useState<{ key: string; entries: ArrangementEntry[] | null }>({ key: '', entries: null });
   const arrangementEntries = arrangementState.key === arrangementIdentity ? arrangementState.entries : eventArrangement.entries;
   const [showArrangementEditor, setShowArrangementEditor] = useState(false);
+  const [outdatedNoticeDismissed, setOutdatedNoticeDismissed] = useState(false);
   useEffect(() => {
     setShowArrangementEditor(false);
+    setOutdatedNoticeDismissed(false);
     setArrangementState({ key: '', entries: null });
   }, [arrangementIdentity]);
   eventArrangementBlockedRef.current = showArrangementEditor || eventArrangement.loading || Boolean(eventArrangement.error);
   const arrangementCursor = useRef(0);
   const manualArrangementNavigation = useRef(false);
   const resolvedSections = useMemo(() => arrangementEntries ? resolveArrangement(sourceSections, arrangementEntries) : sourceSections, [sourceSections, arrangementEntries]);
+  // The sections changed after the event's arrangement was saved: the song plays in its original order,
+  // and the editor starts from the old arrangement with only the sections that still exist.
+  const outdatedArrangement = arrangementState.key === arrangementIdentity ? null : eventArrangement.outdatedEntries;
+  const outdatedArrangementDraft = useMemo(() => {
+    if (!outdatedArrangement) return null;
+    const available = new Set(sourceSections.map(section => section.id));
+    const kept = outdatedArrangement.filter(entry => available.has(entry.sectionId));
+    return kept.length ? kept : null;
+  }, [outdatedArrangement, sourceSections]);
   const arrangementJumpRef = useRef<((target: number) => Promise<boolean | void>) | null>(null);
   const canPrepareArrangementJumps = diagnostics?.engineRoute === 'streaming-worker' && supportsArrangementPreparedJump(readLiveBrowserCapabilities());
   const arrangement = useLiveDirectorArrangement({
@@ -4118,9 +4129,10 @@ export function LiveDirectorView({
       const session=await onPrepareQueueSong(id);
       const timing=resolveLiveDirectorReaperTransportTiming(session);
       const saved=eventId?await readEventArrangementForRehearsal(eventId,id):null;
-      if(saved?.arrangement?.entries && saved.arrangement.sourceSignature!==saved.sourceSignature)throw new Error('El arreglo de destino necesita revisión.');
       const source=applyLiveDirectorSectionOffset(resolveLiveDirectorSessionSections(session,null)??[],Number(session.sectionOffsetSeconds)||0);
-      const arranged=saved?.arrangement?.entries?resolveArrangement(source??[],saved.arrangement.entries):null;
+      // An outdated arrangement (sections changed since) plays the song in its original order.
+      const savedEntries=saved?.arrangement?.entries && saved.arrangement.sourceSignature===saved.sourceSignature?saved.arrangement.entries:null;
+      const arranged=savedEntries?resolveArrangement(source??[],savedEntries):null;
       return {tracks:session.tracks.filter(track=>track.enabled!==false),startSeconds:arranged?.[0]?.startTime??0,recordedEntry:!timing || !arranged && !!entryCountPlan(timing?.bpm??bpm,timing?.timeSignature??shownMeter,timing?.clickGrid?.originSeconds)?.recorded};
     }:undefined,
     prepareAudio:selectedMultitrackEngine.prepareSongChange, prepareRestart:pause=>selectedMultitrackEngine.prepareRestart!(pause,arrangementEntries?resolvedSections[0]?.startTime??0:0),
@@ -5890,7 +5902,10 @@ export function LiveDirectorView({
 
   const sectionSurface = showArrangementEditor ? (
     <LiveDirectorArrangementEditor key={arrangementIdentity} onClose={() => setShowArrangementEditor(false)}
-      busy={isPlaying || isSectionSeekBusy || isCongregationFading} sections={sourceSections} entries={arrangementEntries}
+      busy={isPlaying || isSectionSeekBusy || isCongregationFading} sections={sourceSections} entries={arrangementEntries ?? outdatedArrangementDraft}
+      notice={outdatedArrangement ? (outdatedArrangementDraft
+        ? 'Las secciones de la canción cambiaron. Aquí está tu arreglo anterior con las secciones que siguen existiendo: revísalo, agrega las nuevas si hacen falta y guarda.'
+        : 'Las secciones de la canción cambiaron. Arma otra vez el arreglo de este evento y guarda.') : undefined}
       eventTitle={eventId ? eventTitle || 'Evento actual' : undefined} onApply={applyArrangement}
       keyControl={eventKeyControl} sectionsLocked={!eventArrangement.canEdit} />
   ) : (
@@ -6454,6 +6469,17 @@ export function LiveDirectorView({
       {eventId && eventArrangement.error && !eventArrangement.loading && <div role="status" className="absolute inset-x-3 top-3 z-[90] flex items-center gap-3 rounded-lg border border-amber-200/30 bg-[#252325] p-3 text-xs text-amber-100">
         <span>{eventArrangement.error}</span>
         <button type="button" className="rounded border border-white/20 px-3 py-2" onClick={eventArrangement.reload}>Reintentar</button>
+      </div>}
+      {eventId && outdatedArrangement && !eventArrangement.loading && !showArrangementEditor && !outdatedNoticeDismissed && <div role="status" data-live-director-outdated-arrangement="true" className="absolute inset-x-3 top-3 z-[90] flex flex-wrap items-center gap-3 rounded-lg border border-amber-200/30 bg-[#252325] p-3 text-xs text-amber-100">
+        <span className="min-w-0 flex-1">
+          {eventArrangement.canEdit
+            ? 'Las secciones de esta canción cambiaron y el arreglo del evento ya no coincide. Volvió al orden original: edita otra vez las secciones de este evento.'
+            : 'Las secciones de esta canción cambiaron y el arreglo del evento ya no coincide. Suena en el orden original hasta que el director lo vuelva a editar.'}
+        </span>
+        {eventArrangement.canEdit && experimentalTools && !isManualTempoMode && <button type="button" className="rounded border border-amber-200/40 bg-amber-200/10 px-3 py-2 disabled:opacity-40"
+          disabled={editSongUnavailableReason !== null} title={editSongUnavailableReason ?? undefined}
+          onClick={() => { setShowArrangementEditor(true); setSurfaceView('sections'); }}>Editar secciones</button>}
+        <button type="button" className="rounded border border-white/20 px-3 py-2" onClick={() => setOutdatedNoticeDismissed(true)}>Entendido</button>
       </div>}
       {canUseGeneratedClick && clickTrack && selectedMultitrackEngine.loadGeneratedClickSamples && selectedMultitrackEngine.setGeneratedClick &&
         <LiveDirectorClickMixer key={`click:${trackSignature}:${reloadKey}`} open={showClickMixer} onClose={closeClickMixer}
