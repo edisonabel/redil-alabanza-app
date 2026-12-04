@@ -53,9 +53,21 @@ export const liveSectionSwitchDelayMs = (payload, now = nowMs(), leadSec = LIVE_
   return Math.max(0, (Number(payload.nextSectionInSec) - leadSec) * 1000 - elapsedMs);
 };
 
-/** Receiver side: the lyric section to show right now for the last message received. */
-export const liveAnnouncedSectionIndex = (payload, now = nowMs(), leadSec = LIVE_SECTION_LEAD_SEC) => {
+// Once a receiver moved ahead, a message sent a moment earlier (still naming the old
+// section, the next one a fraction of a second away) must not pull it back: that is
+// a visible back-and-forth jump. Network jitter is well under this margin.
+const HOLD_AHEAD_SEC = 0.6;
+
+/**
+ * Receiver side: the lyric section to show right now for the last message received.
+ * `shownIndex` is the section on screen; when it already is the announced next one,
+ * it stays while that change is due (no going back to the old section).
+ */
+export const liveAnnouncedSectionIndex = (payload, now = nowMs(), leadSec = LIVE_SECTION_LEAD_SEC, shownIndex = -1) => {
   if (!payload || !Number.isInteger(payload.sectionIndex)) return -1;
   const delay = liveSectionSwitchDelayMs(payload, now, leadSec);
-  return delay === 0 ? payload.nextSectionIndex : payload.sectionIndex;
+  if (delay === null) return payload.sectionIndex;
+  if (delay === 0) return payload.nextSectionIndex;
+  const holdAhead = shownIndex === payload.nextSectionIndex && delay <= HOLD_AHEAD_SEC * 1000;
+  return holdAhead ? payload.nextSectionIndex : payload.sectionIndex;
 };

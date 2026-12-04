@@ -42,4 +42,12 @@ assert.equal(liveAnnouncedSectionIndex({ ...payload, sheetAligned: false }, 9000
 assert.equal(liveAnnouncedSectionIndex({ songId: 's', sectionIndex: 3, receivedAt: 1 }, 9000), 3, 'director without countdown');
 assert.equal(liveAnnouncedSectionIndex({ songId: '', sectionIndex: -1 }), -1);
 
+// No back-and-forth: once the next section is on screen, a message sent a moment
+// earlier (old section, next one 0.1 s away) keeps it there.
+const late = { ...payload, nextSectionInSec: 0.5, receivedAt: 5000 }; // due in 100 ms
+assert.equal(liveAnnouncedSectionIndex(late, 5000, LIVE_SECTION_LEAD_SEC, 0), 0, 'not shown yet: waits');
+assert.equal(liveAnnouncedSectionIndex(late, 5000, LIVE_SECTION_LEAD_SEC, 1), 1, 'already shown: stays, no jump back');
+// A real seek back (next section far away) still goes back.
+assert.equal(liveAnnouncedSectionIndex({ ...payload, nextSectionInSec: 8, receivedAt: 5000 }, 5000, LIVE_SECTION_LEAD_SEC, 1), 0);
+
 console.log('live section lead: receivers switch a little before the next lyric section: ok');
