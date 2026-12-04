@@ -1,4 +1,5 @@
 import { normalizeClickPreference, type ClickPreference } from './liveDirectorClickPreference';
+import { instructionMarkerCue, isInstructionMarkerName } from './reaperMarkerKind';
 import { cleanExportedStemLabels } from './stemCategories';
 import { buildSectionShortLabel, getSectionKind, SECTION_VISUALS, toRgba } from './sectionVisuals';
 import type { TrackOutputRoute } from './liveDirectorTrackRouting';
@@ -197,7 +198,7 @@ export const normalizePersistedLiveDirectorSession = (
     return null;
   }
 
-  const sectionMarkers = Array.isArray(sessionRecord.sectionMarkers)
+  const rawSectionMarkers = Array.isArray(sessionRecord.sectionMarkers)
     ? sessionRecord.sectionMarkers.map((marker, index) => {
         if (!marker || typeof marker !== 'object') return null;
         const candidate = marker as { id?: unknown; sectionName?: unknown; name?: unknown; startSec?: unknown };
@@ -208,7 +209,9 @@ export const normalizePersistedLiveDirectorSession = (
       }).filter((marker): marker is { id: string; sectionName: string; startSec: number } => Boolean(marker))
       .sort((left, right) => left.startSec - right.startSec)
     : [];
-  const instructionMarkers = Array.isArray(sessionRecord.instructionMarkers)
+  // «Baja intensidad», «Hits»… saved as sections are instructions: they never start a section.
+  const sectionMarkers = rawSectionMarkers.filter(marker => !isInstructionMarkerName(marker.sectionName));
+  const savedInstructionMarkers = Array.isArray(sessionRecord.instructionMarkers)
     ? sessionRecord.instructionMarkers.map((marker, index) => {
         if (!marker || typeof marker !== 'object') return null;
         const name = String(marker.name || '').trim();
@@ -216,8 +219,14 @@ export const normalizePersistedLiveDirectorSession = (
         if (!name || startSec == null) return null;
         return { id: String(marker.id || `cue-${index + 1}`), name, startSec };
       }).filter((marker): marker is LiveDirectorInstructionMarker => Boolean(marker))
-      .sort((left, right) => left.startSec - right.startSec)
     : [];
+  const instructionMarkers = [
+    ...savedInstructionMarkers,
+    ...rawSectionMarkers
+      .filter(marker => isInstructionMarkerName(marker.sectionName))
+      .filter(marker => !savedInstructionMarkers.some(saved => saved.id === marker.id || Math.abs(saved.startSec - marker.startSec) < 0.05))
+      .map(marker => ({ id: marker.id, name: instructionMarkerCue(marker.sectionName), startSec: marker.startSec })),
+  ].sort((left, right) => left.startSec - right.startSec);
   const timing = sessionRecord.reaperTiming && typeof sessionRecord.reaperTiming === 'object'
     ? sessionRecord.reaperTiming as LiveDirectorPersistedSession['reaperTiming']
     : undefined;
@@ -286,7 +295,8 @@ export const buildLiveDirectorSectionsFromMarkers = (
       const startTime = clampTime(candidate.startSec);
       const endTime = candidate.endSec == null || candidate.endSec === '' ? null : clampTime(candidate.endSec);
 
-      if (startTime == null) {
+      // Instructions (Baja intensidad, Hits…) are cues inside a section, never a section.
+      if (startTime == null || isInstructionMarkerName(name)) {
         return null;
       }
 

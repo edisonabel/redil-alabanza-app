@@ -10,6 +10,7 @@ import { fetchEventSongTransitions, saveEventSongTransitions } from '../../utils
 import { LiveDirectorSongLevel } from './live-director/LiveDirectorSongLevel';
 import { useLiveDirectorEventArrangement } from '../../hooks/useLiveDirectorEventArrangement';
 import { describeLiveDirectorError } from '../../utils/liveDirectorErrorHelp';
+import { repairArrangementWithoutInstructions } from '../../utils/liveDirectorArrangement';
 import { useLiveDirectorArrangement } from '../../hooks/useLiveDirectorArrangement';
 import { LiveDirectorArrangementEditor } from './live-director/LiveDirectorArrangementEditor';
 import { buildSectionWavePath as buildWavePath, SECTION_WAVE_BAR_WIDTH_PX, SECTION_WAVE_BAR_GAP_PX } from '../../utils/liveDirectorSectionWave';
@@ -1687,7 +1688,14 @@ export function LiveDirectorView({
   const eventArrangement = useLiveDirectorEventArrangement(isManualTempoMode ? '' : eventId, songId);
   const arrangementIdentity = `${eventId}:${songId}:${reloadKey}:${sectionOffsetSeconds}`;
   const [arrangementState, setArrangementState] = useState<{ key: string; entries: ArrangementEntry[] | null }>({ key: '', entries: null });
-  const arrangementEntries = arrangementState.key === arrangementIdentity ? arrangementState.entries : eventArrangement.entries;
+  // An arrangement saved when «Baja intensidad»/«Hits» still counted as sections drops those
+  // entries (the section before them now covers them); anything else missing needs a rebuild.
+  const savedArrangementEntries = useMemo(
+    () => repairArrangementWithoutInstructions(sourceSections, eventArrangement.entries, manualSession?.instructionMarkers, sectionOffsetSeconds),
+    [sourceSections, eventArrangement.entries, manualSession?.instructionMarkers, sectionOffsetSeconds],
+  );
+  const savedArrangementBroken = Boolean(eventArrangement.entries && !savedArrangementEntries && manualSession?.songId === songId);
+  const arrangementEntries = arrangementState.key === arrangementIdentity ? arrangementState.entries : savedArrangementEntries;
   const [showArrangementEditor, setShowArrangementEditor] = useState(false);
   const [outdatedNoticeDismissed, setOutdatedNoticeDismissed] = useState(false);
   useEffect(() => {
@@ -1701,7 +1709,8 @@ export function LiveDirectorView({
   const resolvedSections = useMemo(() => arrangementEntries ? resolveArrangement(sourceSections, arrangementEntries) : sourceSections, [sourceSections, arrangementEntries]);
   // The sections changed after the event's arrangement was saved: the song plays in its original order,
   // and the editor starts from the old arrangement with only the sections that still exist.
-  const outdatedArrangement = arrangementState.key === arrangementIdentity ? null : eventArrangement.outdatedEntries;
+  const outdatedArrangement = arrangementState.key === arrangementIdentity ? null
+    : eventArrangement.outdatedEntries ?? (savedArrangementBroken ? eventArrangement.entries : null);
   const outdatedArrangementDraft = useMemo(() => {
     if (!outdatedArrangement) return null;
     const available = new Set(sourceSections.map(section => section.id));
@@ -4132,7 +4141,8 @@ export function LiveDirectorView({
       const saved=eventId?await readEventArrangementForRehearsal(eventId,id):null;
       const source=applyLiveDirectorSectionOffset(resolveLiveDirectorSessionSections(session,null)??[],Number(session.sectionOffsetSeconds)||0);
       // An outdated arrangement (sections changed since) plays the song in its original order.
-      const savedEntries=saved?.arrangement?.entries && saved.arrangement.sourceSignature===saved.sourceSignature?saved.arrangement.entries:null;
+      const savedEntries=saved?.arrangement?.entries && saved.arrangement.sourceSignature===saved.sourceSignature
+        ?repairArrangementWithoutInstructions(source??[],saved.arrangement.entries,session.instructionMarkers,Number(session.sectionOffsetSeconds)||0):null;
       const arranged=savedEntries?resolveArrangement(source??[],savedEntries):null;
       return {tracks:session.tracks.filter(track=>track.enabled!==false),startSeconds:arranged?.[0]?.startTime??0,recordedEntry:!timing || !arranged && !!entryCountPlan(timing?.bpm??bpm,timing?.timeSignature??shownMeter,timing?.clickGrid?.originSeconds)?.recorded};
     }:undefined,

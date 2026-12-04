@@ -11,8 +11,8 @@ export type GuideSectionType = { key: string; label: string; numbered: boolean; 
 
 const ORDER: Record<GuideCueKind, string[]> = {
   section: ['intro', 'verso', 'pre-coro', 'coro', 'post-coro', 'puente', 'interludio', 'instrumental', 'solo', 'rap', 'vamp',
-    'baja-intensidad', 'refrain', 'exhortation', 'repetir', 'outro', 'ending'],
-  instruction: ['build', 'break', 'hits', 'drums-in', 'all-in', 'key-change-up', 'key-change-down', 'softly', 'a-capella',
+    'refrain', 'exhortation', 'repetir', 'outro', 'ending'],
+  instruction: ['build', 'baja-intensidad', 'break', 'hits', 'drums-in', 'all-in', 'key-change-up', 'key-change-down', 'softly', 'a-capella',
     'swell', 'big-ending', 'hold', 'last-time', 'keys', 'bass', 'drums', 'guitar'],
 };
 const LABELS: Record<string, string> = {

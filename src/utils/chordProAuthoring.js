@@ -35,6 +35,7 @@ export const CHORDPRO_GUIDE_PRESETS = [
   'Teclado suave',
   'Entra batería',
   'Sube intensidad',
+  'Baja intensidad',
   'Toda la banda',
   'A capela',
   'Sostener',
