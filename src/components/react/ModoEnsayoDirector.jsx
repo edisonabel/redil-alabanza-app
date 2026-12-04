@@ -38,6 +38,7 @@ import {
 import { shouldRunLiveDirectorFullFileWebPrewarm } from '../../utils/liveDirectorPreloadPolicy';
 import { parseChordProMetadata } from '../../utils/chordProAuthoring.js';
 import { sheetSectionIndexAtTime } from '../../utils/sheetSectionAlignment';
+import { nextAnnouncedSection } from '../../utils/liveSectionLead.js';
 import {
   buildLiveDirectorFallbackTempoConfig,
   createLiveDirectorManualSong,
@@ -956,8 +957,11 @@ export default function ModoEnsayoDirector({
       : song.sectionMarkers;
     return sheetSectionIndexAtTime(Array.isArray(markers) ? markers : [], sheetNames, Number(time) || 0);
   };
+  const pushLiveSnapshotRef = useRef(null);
+  const lastImmediateLivePushRef = useRef(0);
   useEffect(() => {
     if (!isBroadcasting || !activePersistedSongId) {
+      pushLiveSnapshotRef.current = null;
       return;
     }
 
@@ -970,10 +974,21 @@ export default function ModoEnsayoDirector({
       // Musicians read the lyric sheet: announce its section (same kind + order rule as
       // Ensayo), never the REAPER marker number, which counts halves and extra verses.
       const sheetSectionIndex = liveSheetSectionAtRef.current(snapshot.songId, snapshot.currentTime);
+      // Receivers count down to the next lyric section on their own clock and switch a
+      // little before it, so the change never arrives late (see liveSectionLead).
+      const staleSec = Number.isFinite(snapshot.capturedAt) ? Math.max(0, (performance.now() - snapshot.capturedAt) / 1000) : 0;
+      const next = snapshot.isPlaying && sheetSectionIndex >= 0
+        ? nextAnnouncedSection(
+          (snapshot.upcoming || []).map(entry => ({ ...entry, inSec: entry.inSec - staleSec })),
+          sheetSectionIndex,
+          time => liveSheetSectionAtRef.current(snapshot.songId, time),
+        )
+        : null;
       sendSectionChange({
         songId: snapshot.songId,
         sectionIndex: sheetSectionIndex >= 0 ? sheetSectionIndex : snapshot.sectionIndex,
         sheetAligned: sheetSectionIndex >= 0,
+        ...(next ? { nextSectionIndex: next.sectionIndex, nextSectionInSec: Math.round(next.inSec * 1000) / 1000 } : {}),
         currentTime: snapshot.currentTime,
         currentTimeRaw: snapshot.currentTimeRaw,
         sectionOffsetSeconds: snapshot.sectionOffsetSeconds || 0,
@@ -984,13 +999,32 @@ export default function ModoEnsayoDirector({
       });
     };
 
+    pushLiveSnapshotRef.current = pushSnapshot;
     pushSnapshot();
     const heartbeat = window.setInterval(pushSnapshot, 1500);
-    return () => window.clearInterval(heartbeat);
+    return () => {
+      pushLiveSnapshotRef.current = null;
+      window.clearInterval(heartbeat);
+    };
   }, [activePersistedSongId, announcedEventKey, isBroadcasting, sendSectionChange]);
 
   const handlePlaybackSnapshot = useCallback((snapshot) => {
+    const previous = playbackSnapshotRef.current;
     playbackSnapshotRef.current = snapshot;
+    // A section change, play/pause or a seek goes out at once, not at the next heartbeat.
+    const expectedTime = previous.isPlaying && Number.isFinite(previous.capturedAt) && Number.isFinite(snapshot.capturedAt)
+      ? previous.currentTime + (snapshot.capturedAt - previous.capturedAt) / 1000
+      : previous.currentTime;
+    const changed = previous.songId === snapshot.songId && (
+      previous.sectionIndex !== snapshot.sectionIndex
+      || previous.isPlaying !== snapshot.isPlaying
+      || Math.abs(snapshot.currentTime - expectedTime) > 0.75
+    );
+    const now = performance.now();
+    if (changed && now - lastImmediateLivePushRef.current > 200) {
+      lastImmediateLivePushRef.current = now;
+      pushLiveSnapshotRef.current?.();
+    }
   }, []);
 
   const handleCancelAutoPlay = useCallback(() => {

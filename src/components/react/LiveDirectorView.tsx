@@ -200,6 +200,10 @@ type LiveDirectorPlaybackSnapshot = {
   currentTimeRaw?: number;
   sectionOffsetSeconds?: number;
   isPlaying: boolean;
+  // LIVE lead: the next sections in played order (arrangement jumps included), each with
+  // its start on the markers' timeline and the seconds until it plays.
+  upcoming?: Array<{ startTime: number; inSec: number }>;
+  capturedAt?: number;
 };
 
 type CapacitorBridgeLike = {
@@ -1882,15 +1886,28 @@ export function LiveDirectorView({
     }
 
     const rawTime = Math.max(0, Number(timeInSeconds) || 0);
+    const sectionIndex = getSectionIndexAtTime(rawTime);
+    const upcoming: Array<{ startTime: number; inSec: number }> = [];
+    const current = resolvedSections[sectionIndex];
+    if (playing && current && rawTime < current.endTime) {
+      let inSec = current.endTime - rawTime;
+      for (let index = sectionIndex + 1; index < resolvedSections.length && upcoming.length < 6; index += 1) {
+        const section = resolvedSections[index];
+        upcoming.push({ startTime: Math.max(0, section.startTime - sectionOffsetSeconds), inSec });
+        inSec += Math.max(0, section.endTime - section.startTime);
+      }
+    }
     onPlaybackSnapshot({
       songId,
-      sectionIndex: getSectionIndexAtTime(rawTime),
+      sectionIndex,
       currentTime: Math.max(0, rawTime - sectionOffsetSeconds),
       currentTimeRaw: rawTime,
       sectionOffsetSeconds,
       isPlaying: playing,
+      upcoming,
+      capturedAt: performance.now(),
     });
-  }, [getSectionIndexAtTime, onPlaybackSnapshot, sectionOffsetSeconds, songId]);
+  }, [getSectionIndexAtTime, onPlaybackSnapshot, resolvedSections, sectionOffsetSeconds, songId]);
 
   const getSectionLaneProgressPxAtTime = useCallback((timeInSeconds: number) => {
     const safeTime = Math.max(0, Number(timeInSeconds) || 0);
