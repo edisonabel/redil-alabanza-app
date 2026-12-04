@@ -277,10 +277,9 @@ export default function ChordProPrintWorkspace({
     void fetchEventArrangement(eventId, songId)
       .then((result) => {
         if (cancelled) return;
-        if (result.arrangement?.entries && result.arrangement.sourceSignature !== result.sourceSignature) {
-          throw new Error('Las secciones del evento cambiaron. Revisa el arreglo en Live Director antes de exportar.');
-        }
-        setEventArrangement(result.arrangement?.entries ?? null);
+        // An outdated arrangement (the song's sections changed since) prints in the original order.
+        const current = result.arrangement?.entries && result.arrangement.sourceSignature === result.sourceSignature;
+        setEventArrangement(current ? result.arrangement!.entries : null);
         setEventArrangementState('ready');
       })
       .catch((error) => {

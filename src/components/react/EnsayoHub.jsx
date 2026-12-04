@@ -1413,10 +1413,9 @@ export default function EnsayoHub({
           if (!songId) return;
           const result = await fetchEventArrangement(rehearsalEventId, songId);
           const arrangement = result.arrangement;
-          if (arrangement?.entries && arrangement.sourceSignature !== result.sourceSignature) {
-            throw new Error(`El arreglo de “${song?.title || 'esta canción'}” quedó desactualizado. Abre el Director, revísalo y vuelve a exportar.`);
-          }
-          eventArrangements.set(songId, arrangement?.entries || null);
+          // An outdated arrangement (the song's sections changed since) prints in the original order.
+          const current = arrangement?.entries && arrangement.sourceSignature === result.sourceSignature;
+          eventArrangements.set(songId, current ? arrangement.entries : null);
         }));
       }
 
