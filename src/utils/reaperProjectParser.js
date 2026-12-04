@@ -1,4 +1,5 @@
-import { getReaperDraftMarkers, readReaperSession, REAPER_INSTRUCTION_PATTERN } from './reaperPreparation.js';
+import { getReaperDraftMarkers, readReaperSession } from './reaperPreparation.js';
+import { instructionMarkerCue, isInstructionMarkerName } from './reaperMarkerKind.ts';
 
 const NUMBER = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?';
 const decodeReaperString = (value = '') => String(value || '').replace(/\\([\\"])/g, '$1');
@@ -71,8 +72,9 @@ export function parseReaperProject(source = '') {
     if ((flags & 1) || !name) continue;
     if (!Number.isFinite(position) || position < 0) { invalidMarkerCount++; continue; }
     // Instruction markers are spoken cues only: kept apart so they never start or move a section.
-    if (REAPER_INSTRUCTION_PATTERN.test(name)) {
-      const cue = name.replace(REAPER_INSTRUCTION_PATTERN, '').trim();
+    // A marker named like an instruction (Baja intensidad 2, Hits…) is one too, even without the prefix.
+    if (isInstructionMarkerName(name)) {
+      const cue = instructionMarkerCue(name);
       if (cue) instructions.push({ id: Number(match[1]), name: cue, timeSeconds: position });
       continue;
     }

@@ -26,7 +26,7 @@ import { useLiveDirectorDynamicGuide } from './useLiveDirectorDynamicGuide';
 import { useLiveDirectorSectionJump } from './useLiveDirectorSectionJump';
 import { useLiveDirectorArrangement } from './useLiveDirectorArrangement';
 import { fetchEventArrangement } from '../utils/liveDirectorEventArrangement';
-import { resolveArrangement } from '../utils/liveDirectorArrangement';
+import { repairArrangementWithoutInstructions, resolveArrangement } from '../utils/liveDirectorArrangement';
 
 // Full multitrack sequence inside the classic rehearsal view: everything the
 // sequence player needs beyond the transport the view already has. The view
@@ -354,8 +354,11 @@ export function useRehearsalSequence({
   }, [enabled, eventId, songId]);
   const arrangedTimeline = useMemo(() => {
     if (!arrangementEntries || timeline.length === 0) return null;
-    try { return resolveArrangement(timeline, arrangementEntries); } catch { return null; }
-  }, [arrangementEntries, timeline]);
+    // Entries for «Baja intensidad»/«Hits» saved as sections are dropped when the previous section covers them.
+    const repaired = repairArrangementWithoutInstructions(timeline, arrangementEntries, session?.instructionMarkers, sectionOffset);
+    if (!repaired) return null;
+    try { return resolveArrangement(timeline, repaired); } catch { return null; }
+  }, [arrangementEntries, timeline, session?.instructionMarkers, sectionOffset]);
   const arrangementCursor = useRef(0);
   const arrangementManualNavigation = useRef(false);
   arrangementManualNavigation.current = Boolean(sectionJump.armed || sectionJump.repeat);

@@ -27,7 +27,6 @@ local SECTION_TYPES = {
   {label='Solo', cue='solo', numbered=false},
   {label='Rap', cue='rap', numbered=false},
   {label='Vamp', cue='vamp', numbered=false},
-  {label='Baja intensidad', cue='baja-intensidad', numbered=false},
   {label='Estribillo', cue='refrain', numbered=false},
   {label='Exhortación', cue='exhortation', numbered=false},
   {label='Tag', cue='repetir', numbered=true},
@@ -37,6 +36,7 @@ local SECTION_TYPES = {
 }
 local INSTRUCTION_TYPES = {
   {label='Sube intensidad', cue='build', numbered=false},
+  {label='Baja intensidad', cue='baja-intensidad', numbered=false},
   {label='Pausa', cue='break', numbered=false},
   {label='Hits', cue='hits', numbered=false},
   {label='Entra batería', cue='drums-in', numbered=false},

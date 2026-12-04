@@ -73,7 +73,7 @@ pick=6;assistant.rename();assert(markers[2].name=='[BORRADOR] Puente 1' and mark
 pick=4;assistant.rename();assert(markers[2].name=='[BORRADOR] Coro 4','Renamed marker is not counted against itself')
 -- Instructions: their own dropdown and marker prefix; they never count as sections.
 local section_count=#assistant.sections()
-pick=3;assistant.choose_cue();assert(options()[3]=='Hits' and #options()==#assistant.cues,'Instruction dropdown lists only instructions')
+pick=4;assistant.choose_cue();assert(options()[4]=='Hits' and #options()==#assistant.cues,'Instruction dropdown lists only instructions')
 cursor=36;assistant.add_cue();local hits=markers[#markers]
 assert(hits.name=='[INSTRUCCIÓN] Hits' and hits.pos==36 and hits.color%0x1000000==150,'Instruction marker is prefixed and violet')
 assert(#assistant.sections()==section_count and #assistant.instructions()==1,'An instruction never becomes a section')
@@ -87,7 +87,7 @@ assert(#assistant.instructions()==3 and #assistant.sections()==section_count+1,'
 table.remove(markers);table.remove(markers);table.remove(markers)
 assistant.select_cue(hits.id);assert(cursor==36,'Selecting an instruction moves the cursor');assistant.remove_cue()
 assert(#assistant.instructions()==0,'Remove the selected instruction')
-cursor=36;pick=3;assistant.choose_cue();assistant.add_cue()
+cursor=36;pick=4;assistant.choose_cue();assistant.add_cue()
 for _=1,5 do assistant.go(-1) end;assistant.go(1)
 -- Steps and summary mirror what the upload review in Alabanza will ask for.
 local info=assistant.summary()

@@ -8,6 +8,8 @@ import { join } from 'node:path';
 // About -60 dB at the edges, keeping 40 ms of natural decay like the existing voices.
 const RATE = 24000, PEAK = 0.75, SILENCE = 0.001, TAIL = 0.04;
 // Instruction voices: library key, label and the source file name in «Guide Cues».
+// Voices from the section library that are band instructions, not song sections.
+export const INSTRUCTION_SECTION_VOICES = ['baja-intensidad'];
 export const GUIDE_INSTRUCTIONS = [
   ['build', 'Build', 'Spanish - Build (Sube Intensidad).wav'],
   ['break', 'Break', 'Spanish - Break (Pausa).wav'],
@@ -63,7 +65,7 @@ if (process.argv[1]?.endsWith('prepare-guide-cues.mjs')) {
     }
   }
   if (!process.argv.includes('--check')) {
-    for (const asset of manifest) asset.kind = GUIDE_INSTRUCTIONS.some(([key]) => key === asset.key) ? 'instruction' : /^\d+$/.test(asset.key) ? 'count' : 'section';
+    for (const asset of manifest) asset.kind = GUIDE_INSTRUCTIONS.some(([key]) => key === asset.key) || INSTRUCTION_SECTION_VOICES.includes(asset.key) ? 'instruction' : /^\d+$/.test(asset.key) ? 'count' : 'section';
     await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     console.log(`Manifest: ${manifest.length} voces.`);
   }

@@ -44,3 +44,29 @@ export function arrangementSourceAt(sections: LiveDirectorSectionVisual[], time:
   }
   return null;
 }
+
+/**
+ * An event arrangement saved while an instruction (Baja intensidad, Hits…) still counted as a
+ * section keeps working: that entry is dropped when the section right before it in the
+ * arrangement now covers it (the instruction's time was absorbed by it). Any other missing
+ * section returns null: the arrangement really needs to be rebuilt.
+ */
+export function repairArrangementWithoutInstructions(
+  sections: Array<{ id: string; startTime: number; endTime: number }>,
+  entries: ArrangementEntry[] | null,
+  instructions: ReadonlyArray<{ id: string; startSec: number }> | null | undefined,
+  offsetSeconds = 0,
+): ArrangementEntry[] | null {
+  if (!entries) return null;
+  const byId = new Map(sections.map(section => [section.id, section]));
+  if (entries.every(entry => byId.has(entry.sectionId))) return entries;
+  const repaired: ArrangementEntry[] = [];
+  for (const entry of entries) {
+    if (byId.has(entry.sectionId)) { repaired.push(entry); continue; }
+    const instruction = instructions?.find(item => item.id === entry.sectionId);
+    const previous = repaired.length ? byId.get(repaired[repaired.length - 1].sectionId) : null;
+    const time = instruction ? instruction.startSec + offsetSeconds : NaN;
+    if (!previous || !(time >= previous.startTime - 0.05 && time <= previous.endTime + 0.05)) return null;
+  }
+  return repaired.length ? repaired : null;
+}
