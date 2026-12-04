@@ -37,6 +37,7 @@ import {
 } from '../../services/NativeLiveDirectorEnginePlugin';
 import { shouldRunLiveDirectorFullFileWebPrewarm } from '../../utils/liveDirectorPreloadPolicy';
 import { parseChordProMetadata } from '../../utils/chordProAuthoring.js';
+import { sheetSectionIndexAtTime } from '../../utils/sheetSectionAlignment';
 import {
   buildLiveDirectorFallbackTempoConfig,
   createLiveDirectorManualSong,
@@ -944,6 +945,17 @@ export default function ModoEnsayoDirector({
     };
   }, [ensayoSongs, safeActiveSongIndex, sessionOverrides]);
 
+  const liveSheetSectionAtRef = useRef(() => -1);
+  liveSheetSectionAtRef.current = (songId, time) => {
+    const song = ensayoSongs.find(item => String(resolveSongId(item)) === String(songId));
+    const sheetNames = (Array.isArray(song?.sections) ? song.sections : []).map(section => section?.name || '');
+    if (!song || !sheetNames.length) return -1;
+    const session = resolveSongSession(song, sessionOverrides[songId] || null);
+    const markers = Array.isArray(session?.sectionMarkers) && session.sectionMarkers.length
+      ? session.sectionMarkers
+      : song.sectionMarkers;
+    return sheetSectionIndexAtTime(Array.isArray(markers) ? markers : [], sheetNames, Number(time) || 0);
+  };
   useEffect(() => {
     if (!isBroadcasting || !activePersistedSongId) {
       return;
@@ -955,9 +967,13 @@ export default function ModoEnsayoDirector({
         return;
       }
 
+      // Musicians read the lyric sheet: announce its section (same kind + order rule as
+      // Ensayo), never the REAPER marker number, which counts halves and extra verses.
+      const sheetSectionIndex = liveSheetSectionAtRef.current(snapshot.songId, snapshot.currentTime);
       sendSectionChange({
         songId: snapshot.songId,
-        sectionIndex: snapshot.sectionIndex,
+        sectionIndex: sheetSectionIndex >= 0 ? sheetSectionIndex : snapshot.sectionIndex,
+        sheetAligned: sheetSectionIndex >= 0,
         currentTime: snapshot.currentTime,
         currentTimeRaw: snapshot.currentTimeRaw,
         sectionOffsetSeconds: snapshot.sectionOffsetSeconds || 0,

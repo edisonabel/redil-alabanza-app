@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const { outputFiles } = buildSync({
   stdin: {
     contents: `
-      export { alignMarkersToSheetSections } from './src/utils/sheetSectionAlignment.ts';
+      export { alignMarkersToSheetSections, sheetSectionIndexAtTime } from './src/utils/sheetSectionAlignment.ts';
       export { resolveSectionMarkersByIdentity } from './src/utils/sectionMarkerIdentity.ts';
       export { mapTimelineToSheetSections } from './src/utils/rehearsalSequenceMix.js';
       export { applyChordProEventArrangement } from './src/utils/applyChordProEventArrangement.ts';
@@ -19,7 +19,7 @@ const { outputFiles } = buildSync({
 });
 const scope = { module: { exports: {} }, exports: {} };
 vm.runInNewContext(outputFiles[0].text, scope);
-const { alignMarkersToSheetSections, resolveSectionMarkersByIdentity, mapTimelineToSheetSections, applyChordProEventArrangement } = scope.module.exports;
+const { alignMarkersToSheetSections, sheetSectionIndexAtTime, resolveSectionMarkersByIdentity, mapTimelineToSheetSections, applyChordProEventArrangement } = scope.module.exports;
 
 // «Solo en Cristo»: the sheet as written, and the REAPER markers as imported.
 const sheet = ['Verso 1', 'Pre-Coro 1', 'Coro 1', 'Verso 2', 'Pre-Coro 2', 'Coro 2', 'Interludio', 'Pre-Coro 3', 'Pre-Coro 4', 'Coro 3', 'Outro'];
@@ -81,5 +81,13 @@ const arranged = applyChordProEventArrangement(chordPro, arrangementMarkers, ['r
 const titles = arranged.split('\n').filter((line) => line.startsWith('['));
 assert.equal(titles.length, 3, arranged);
 assert.ok(arranged.indexOf('Primera linea') < arranged.indexOf('Linea del coro') && arranged.indexOf('Linea del coro') < arranged.indexOf('Segunda letra'), arranged);
+
+// LIVE: the director announces the sheet section by time, not REAPER's marker number.
+assert.equal(sheetSectionIndexAtTime(reaper, sheet, 0), 0, 'count-in shows the first section');
+assert.equal(sheetSectionIndexAtTime(reaper, sheet, 20), 0, 'REAPER "Verso 2" is still the sheet Verso 1');
+assert.equal(sheetSectionIndexAtTime(reaper, sheet, 70), 2, 'REAPER "Coro 2" is the second half of Coro 1');
+assert.equal(sheetSectionIndexAtTime(reaper, sheet, 100), 3, 'REAPER "Verso 4" is the sheet Verso 2');
+assert.equal(sheetSectionIndexAtTime(reaper, sheet, 170), 6, 'Instrumental stays on Interludio');
+assert.equal(sheetSectionIndexAtTime(reaper.slice().reverse(), sheet, 290), 10, 'unsorted markers still work');
 
 console.log('sheet section alignment: REAPER halves and renumbering follow the sheet without jumping back: ok');
