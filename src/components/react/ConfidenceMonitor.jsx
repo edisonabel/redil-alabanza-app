@@ -7,6 +7,7 @@ import { useEventKeys } from '../../hooks/useEventKeys';
 import { useChordSpelling } from '../../hooks/useChordSpelling';
 import { CHORD_SPELLINGS, spellChord, spellChordProLine } from '../../utils/chordSpelling';
 import { toRgba } from '../../utils/sectionVisuals';
+import { liveAnnouncedSectionIndex } from '../../utils/liveSectionLead.js';
 import {
   REHEARSAL_PERSONAL_SETTINGS_TOAST_MS,
   formatRehearsalSongSettingsSummary,
@@ -731,12 +732,13 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
 
     let nextCueIndex = Math.max(0, Math.min(cueIndex, Math.max(track.cues.length - 1, 0)));
     const announced = announcedSectionRef.current;
+    const announcedIndex = liveAnnouncedSectionIndex(announced);
     const announcedFresh = Date.now() - lastHeartbeatAtRef.current < 5000;
-    const announcedSection = announcedFresh && announced.songId === String(track.songId) ? track.sections[announced.sectionIndex] : null;
+    const announcedSection = announcedFresh && announced.songId === String(track.songId) ? track.sections[announcedIndex] : null;
     const timedSection = track.cues[nextCueIndex]?.sectionIndex;
-    if (announcedSection && Number.isInteger(announcedSection.startCueIndex) && timedSection !== announced.sectionIndex) {
-      const lastCue = Math.max(announcedSection.startCueIndex, announcedSection.startCueIndex + (announcedSection.cueCount ?? track.cues.filter(item => item?.sectionIndex === announced.sectionIndex).length) - 1);
-      nextCueIndex = Number(timedSection) > announced.sectionIndex ? lastCue : announcedSection.startCueIndex;
+    if (announcedSection && Number.isInteger(announcedSection.startCueIndex) && timedSection !== announcedIndex) {
+      const lastCue = Math.max(announcedSection.startCueIndex, announcedSection.startCueIndex + (announcedSection.cueCount ?? track.cues.filter(item => item?.sectionIndex === announcedIndex).length) - 1);
+      nextCueIndex = Number(timedSection) > announcedIndex ? lastCue : announcedSection.startCueIndex;
     }
     const cue = track.cues[nextCueIndex] || null;
     const nextSectionIndex = cue?.sectionIndex ?? fallbackSectionIndex;
@@ -817,8 +819,13 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
         const timedCueIndex = findCueAtTime(nextDisplayTime, track);
         const timedSection = track.cues[timedCueIndex]?.sectionIndex;
         const announced = announcedSectionRef.current;
-        const sectionOverridden = Date.now() - lastHeartbeatAtRef.current < 5000 && announced.songId === String(track.songId) && announced.sectionIndex >= 0 && timedSection !== announced.sectionIndex;
-        if (timedCueIndex !== activeCueIndexRef.current && !(sectionOverridden && activeSectionIndexRef.current === announced.sectionIndex)) {
+        // The director's lyric section wins over the local cue timing; it moves to the next
+        // section a little early (LIVE_SECTION_LEAD_SEC) by counting down on this clock.
+        const announcedIndex = liveAnnouncedSectionIndex(announced);
+        const sectionOverridden = Date.now() - lastHeartbeatAtRef.current < 5000 && announced.songId === String(track.songId) && announcedIndex >= 0 && timedSection !== announcedIndex;
+        if (sectionOverridden
+          ? activeSectionIndexRef.current !== announcedIndex
+          : timedCueIndex !== activeCueIndexRef.current) {
           syncDisplayState(trackIndex, timedCueIndex, timedSection ?? 0);
         }
         const nextCueIndex = activeCueIndexRef.current;
@@ -879,7 +886,7 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
         const nextSongId = String(payload.songId);
         announceEventKey(nextSongId, payload.eventKeyTarget);
         announcedSectionRef.current = payload.sheetAligned === true && Number.isInteger(payload.sectionIndex)
-          ? { songId: nextSongId, sectionIndex: payload.sectionIndex }
+          ? { ...payload, songId: nextSongId, receivedAt: performance.now() }
           : { songId: '', sectionIndex: -1 };
         const songChanged = nextSongId !== String(lastPayloadSongIdRef.current);
         const receiveTimestamp = performance.now();

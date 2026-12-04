@@ -38,6 +38,7 @@ import {
 } from '../../utils/sectionVisuals';
 import { alignMarkersToSheetSections } from '../../utils/sheetSectionAlignment';
 import { readLiveBrowserCapabilities } from '../../utils/liveDiagnostics';
+import { liveSectionSwitchDelayMs } from '../../utils/liveSectionLead.js';
 import {
   VoiceFollower,
   isVoiceFollowerAvailable,
@@ -1594,6 +1595,21 @@ export default function ModoEnsayoCompacto({
   const isFullSequenceSelected = fullSequenceAvailable && selectedPlaybackSourceId === FULL_SEQUENCE_SOURCE_ID;
   const [syncRole, setSyncRole] = useState(globalSyncMode ? 'musico' : 'local');
   const [remotePayload, setRemotePayload] = useState(null);
+  // LIVE lead: the next lyric section lights up a little before the director gets there,
+  // counted on this device's clock from the director's last message (liveSectionLead).
+  const [remoteLeadSection, setRemoteLeadSection] = useState(null);
+  useEffect(() => {
+    if (syncRole !== 'musico' || !remotePayload) return undefined;
+    const delayMs = liveSectionSwitchDelayMs(remotePayload);
+    if (delayMs === null) return undefined;
+    const timer = window.setTimeout(() => {
+      setRemoteLeadSection({ payload: remotePayload, sectionIndex: remotePayload.nextSectionIndex });
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [remotePayload, syncRole]);
+  const remoteAnnouncedSectionIndex = remotePayload && remoteLeadSection?.payload === remotePayload
+    ? remoteLeadSection.sectionIndex
+    : remotePayload?.sectionIndex;
   const [panValue, setPanValue] = useState(0);
   const [guideCueEnabled, setGuideCueEnabled] = useState(true);
   const [guideCueVolume, setGuideCueVolume] = useState(0.72);
@@ -2312,10 +2328,10 @@ export default function ModoEnsayoCompacto({
   const remoteSheetSectionIndex = syncRole === 'musico'
     && remotePayload?.sheetAligned === true
     && String(remotePayload.songId) === String(currentSongKey)
-    && Number.isInteger(remotePayload.sectionIndex)
-    && remotePayload.sectionIndex >= 0
-    && remotePayload.sectionIndex < currentSections.length
-    ? remotePayload.sectionIndex
+    && Number.isInteger(remoteAnnouncedSectionIndex)
+    && remoteAnnouncedSectionIndex >= 0
+    && remoteAnnouncedSectionIndex < currentSections.length
+    ? remoteAnnouncedSectionIndex
     : -1;
   const activeSectionByAudioIndex = remoteSheetSectionIndex >= 0
     ? remoteSheetSectionIndex
@@ -3914,7 +3930,7 @@ export default function ModoEnsayoCompacto({
     });
     channel.on('broadcast', { event: 'SECTION_CHANGE' }, (payload) => {
       if (payload.payload) {
-        setRemotePayload(payload.payload);
+        setRemotePayload({ ...payload.payload, receivedAt: performance.now() });
         onEventKeyAnnounced?.(String(payload.payload.songId || ''), payload.payload.eventKeyTarget);
       }
     }).subscribe((status) => {
@@ -3967,7 +3983,6 @@ export default function ModoEnsayoCompacto({
 
     const {
       songId,
-      sectionIndex,
       currentTime,
       currentTimeRaw,
       sectionOffsetSeconds,
@@ -3985,15 +4000,21 @@ export default function ModoEnsayoCompacto({
       if (typeof directorTime === 'number') {
         setAudioCurrentTime(directorTime);
       }
-      // Scroll a la sección solo si cambió
-      if (activeSectionManualIndex !== sectionIndex) {
-        setActiveSectionManualIndex(sectionIndex);
-        setTimeout(() => {
-          scrollToSectionIndex(sectionIndex, 'smooth');
-        }, 150);
-      }
     }
   }, [remotePayload, currentSongKey, syncRole]);
+  // Scroll to the director's section as soon as it changes, including the early switch
+  // counted on this device (remoteAnnouncedSectionIndex), not only when a message arrives.
+  useEffect(() => {
+    if (syncRole !== 'musico' || !remotePayload || String(remotePayload.songId) !== String(currentSongKey)) return undefined;
+    const sectionIndex = remoteAnnouncedSectionIndex;
+    if (!Number.isInteger(sectionIndex) || sectionIndex < 0 || activeSectionManualIndex === sectionIndex) return undefined;
+    setActiveSectionManualIndex(sectionIndex);
+    window.requestAnimationFrame(() => {
+      scrollToSectionIndex(sectionIndex, 'smooth');
+    });
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remoteAnnouncedSectionIndex, remotePayload, currentSongKey, syncRole]);
 
   const selectSection = (index, {
     seekAudio = true,
