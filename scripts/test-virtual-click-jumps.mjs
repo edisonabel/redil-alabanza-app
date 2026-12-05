@@ -53,4 +53,14 @@ const gaps=list=>list.slice(1).map((x,i)=>+(x-list[i]).toFixed(3));
 // 5. Cancelar el cambio antes de tiempo deja la canción con su metrónomo.
 {const p=await make();p.configure(settings(120,0,4));p.prepareSwitch({boundary:20,target:0,settings:settings(90,1,3)});run(p,100,105,c=>10+(c-100));
  p.prepareSwitch(null);run(p,105.025,112,c=>10+(c-100));const list=heard().filter(x=>x>=109);assert.ok(gaps(list).every(g=>Math.abs(g-.5)<.002)&&near(list,110),'sigue el de la canción');}
+// 6. Conteo de entrada en pausa (la canción no suena): marca cada tiempo con la voz; acento en el 1 de cada compás.
+{const p=await make();p.configure({...settings(68,5.3,3),levels:[1,0,1,0,0]});run(p,100,100.5,()=>0,()=>{});
+ const step=60/68,beats=Array.from({length:6},(_,i)=>({at:101+i*step,downbeat:i%3===0}));starts.length=0;
+ const stop=p.countIn(beats,context);assert.ok(stop,'hay metrónomo digital');
+ const list=heard();assert.equal(list.filter(x=>x>=101).length,8,'6 tiempos + 2 acentos');assert.ok(beats.every(b=>near(list,+b.at.toFixed(4))));
+ // Sigue en pausa: el metrónomo de la canción no lo calla.
+ run(p,100.525,101.5,()=>0);assert.equal(heard().length,8);
+ stop();assert.equal(heard().filter(x=>x>101.5).length,0,'cancelar el conteo calla lo que falta');
+ // Otro reloj, o sin metrónomo elegido: no marca.
+ assert.equal(p.countIn(beats,{}),null);p.configure(null);assert.equal(p.countIn(beats,context),null);}
 console.log('virtual click: arrangement jumps, prepared song switch and handoff keep the pulse without gaps: ok');

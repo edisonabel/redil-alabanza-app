@@ -17,8 +17,13 @@ type Options = {
    */
   getCountOverride?:()=>'play'|{beats:number;beatSeconds:number;startFrom:number}|null;
   seekTo?:(time:number)=>Promise<unknown>;
+  /**
+   * Metrónomo digital durante el conteo en pausa (la canción todavía no suena, y su click tampoco): marca cada
+   * tiempo en `at` (reloj de `context`). Devuelve cómo callarlo, o null si no hay metrónomo digital.
+   */
+  countClick?:(beats:{at:number;downbeat:boolean}[],context:BaseAudioContext)=>(()=>void)|null;
 };
-type Pending = {reject:(error:Error)=>void; timer:ReturnType<typeof setInterval>; sources:AudioBufferSourceNode[]; gains:AudioNode[]};
+type Pending = {reject:(error:Error)=>void; timer:ReturnType<typeof setInterval>; sources:AudioBufferSourceNode[]; gains:AudioNode[]; stopClick?:(()=>void)|null};
 const abort = () => new DOMException('Conteo cancelado','AbortError');
 export function useLiveDirectorEntryCount(options:Options) {
   const latest=useRef(options);latest.current=options;
@@ -30,7 +35,7 @@ export function useLiveDirectorEntryCount(options:Options) {
     const wasPending=preparing.current||!!job.current;
     generation.current++;preparing.current=false;
     const old=job.current;job.current=null;
-    if(old){clearInterval(old.timer);old.sources.forEach(source=>{try{source.stop()}catch{}source.disconnect()});old.gains.forEach(node=>node.disconnect());old.reject(abort());}
+    if(old){clearInterval(old.timer);old.stopClick?.();old.sources.forEach(source=>{try{source.stop()}catch{}source.disconnect()});old.gains.forEach(node=>node.disconnect());old.reject(abort());}
     if(wasPending&&pendingIdentity.current===latest.current.identity)latest.current.pause();
     setPending(false);setBeat(null);return wasPending;
   },[]);
@@ -148,6 +153,11 @@ export function useLiveDirectorEntryCount(options:Options) {
         const source=graph.context.createBufferSource();source.buffer=buffer;source.connect(gain);source.start(startAt+step.beat*plan.beatSeconds);sources.push(source);
       }
     }
+    // El click: cada tiempo de la cuenta hasta que arranca la canción (desde ahí lo marca el metrónomo de la canción).
+    const songAt=endAt-playLead,clickBeats=Array.from({length:plan.beats},(_,i)=>({at:startAt+i*plan.beatSeconds,downbeat:i%Math.max(1,plan.barBeats)===0}))
+      .filter(beat=>beat.at<songAt-.02);
+    let stopClick:(()=>void)|null=null;
+    if(context&&clickBeats.length){try{stopClick=o.countClick?.(clickBeats,context)??null;}catch{stopClick=null;}}
     let playing:Promise<void>|null=null;
     await new Promise<void>((resolve,reject)=>{
       const tick=()=>{
@@ -161,7 +171,7 @@ export function useLiveDirectorEntryCount(options:Options) {
         }
         const next=countLabelAt(plan,elapsed);setBeat(previous=>previous===next?previous:next);
       };
-      job.current={reject,timer:setInterval(tick,10),sources,gains};tick();
+      job.current={reject,timer:setInterval(tick,10),sources,gains,stopClick};tick();
     });
   },[cancel,load]);
   return {beat,pending,notice,cancel,start,schedule,needsCount:()=>{const o=latest.current;return o.enabled&&(!!o.getCountOverride?.()||!!entryCountPlan(o.bpm,o.meter,o.unoSeconds,o.bars))&&o.getTime()<.1;}};

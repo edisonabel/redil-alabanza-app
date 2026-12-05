@@ -4015,6 +4015,7 @@ export function LiveDirectorView({
     getLeadCue: () => entryLeadCueRef.current(),
     getCountOverride: () => entryCountOverrideRef.current(),
     seekTo: time => seekTo(time, { forceFreshStart: true }),
+    countClick: (beats, context) => virtualClickWanted ? ensureVirtualClickPlayer()?.countIn(beats, context) ?? null : null,
   });
   entryCountCancelRef.current = entryCount.cancel;
   entryCountStartRef.current = entryCountEnabled ? entryCount.start : null;

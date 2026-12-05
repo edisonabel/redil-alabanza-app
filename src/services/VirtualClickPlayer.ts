@@ -55,6 +55,8 @@ export class VirtualClickPlayer {
   private scheduled = new Map<string, Scheduled>();
   // Pulsos del destino de un salto agendado (después del salto), en la grilla del destino.
   private nextScheduled = new Map<string, Scheduled>();
+  // Conteo de entrada en pausa: la canción todavía no suena, así que estos pulsos no siguen su tiempo.
+  private countScheduled = new Map<string, Scheduled>();
   private songSwitch: VirtualClickJump | null = null;
   private jump: VirtualClickJump | null = null;
   private handoffUntil = 0;
@@ -136,6 +138,38 @@ export class VirtualClickPlayer {
     if (next === this.songSwitch) this.songSwitch = null; else this.jump = null;
     this.anchor = anchor; this.drift = 0; this.crossing = false;
   }
+  /**
+   * Conteo de entrada en pausa («1 2 3 1 2 3»): el metrónomo marca cada tiempo junto a la voz, con su volumen,
+   * su salida y sus capas (negras en cada tiempo, acento en el primero de cada compás). `at` va en el reloj de
+   * `context`; si no es el reloj de este metrónomo, o no hay metrónomo elegido, no marca. Devuelve cómo callarlo.
+   */
+  countIn(beats: { at: number; downbeat: boolean }[], context: BaseAudioContext) {
+    this.silence(this.countScheduled);
+    const settings = this.settings, samples = this.samples, levels = settings?.levels;
+    if (context !== this.graph.context || !settings || !samples || !levels || !beats.length) return null;
+    this.syncMix();
+    // Las negras; si el panel las tiene apagadas, la capa de pulso más fuerte que esté sonando.
+    const samplesByLayer = [0, 1, 1, 2, 3];
+    const pulse = levels[2] > 0 ? 2 : [1, 3, 4].reduce((best, index) => levels[index] > levels[best] ? index : best, 1);
+    const accent = settings.accentConfirmed && levels[0] > 0;
+    if (!(levels[pulse] > 0) && !accent) return null;
+    const map = this.countScheduled;
+    const play = (layer: number, at: number, key: string) => {
+      if (at < this.graph.context.currentTime) return;
+      const source = this.graph.context.createBufferSource();
+      source.buffer = samples[samplesByLayer[layer]];
+      source.connect(this.layerGains[layer]);
+      const entry = { source, at };
+      source.onended = () => { source.disconnect(); if (map.get(key) === entry) map.delete(key); };
+      source.start(at);
+      map.set(key, entry);
+    };
+    beats.forEach((beat, index) => {
+      if (levels[pulse] > 0) play(pulse, beat.at, `pulse:${index}`);
+      if (accent && beat.downbeat) play(0, beat.at, `accent:${index}`);
+    });
+    return () => { if (this.countScheduled === map) this.silence(map); };
+  }
   /** Agenda los pulsos de `settings` entre `from` y `to` (segundos de esa grilla), sonando en `base + segundo`. */
   private schedule(settings: GeneratedClickSettings, samples: AudioBuffer[], map: Map<string, Scheduled>, from: number, to: number, base: number) {
     if (!(to >= from)) return;
@@ -202,5 +236,5 @@ export class VirtualClickPlayer {
       if (settings) this.schedule(settings, samples, this.nextScheduled, next.target, next.target + (horizon - next.boundary), anchor + next.boundary - next.target);
     }
   }
-  dispose() { this.stop(); this.songSwitch = null; this.jump = null; this.layerGains.forEach(layer => layer.disconnect()); this.merger.disconnect(); this.gain.disconnect(); }
+  dispose() { this.stop(); this.silence(this.countScheduled); this.songSwitch = null; this.jump = null; this.layerGains.forEach(layer => layer.disconnect()); this.merger.disconnect(); this.gain.disconnect(); }
 }
