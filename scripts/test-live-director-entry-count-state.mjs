@@ -18,5 +18,18 @@ await page.evaluate(()=>window.count.update({unoSeconds:0,playing:false,meter:{n
 await page.evaluate(()=>{window.clock=20;window.job=window.count.start().catch(e=>window.failure=e.name)});await tick();
 for(let n=1;n<=3;n++){await page.evaluate(n=>window.clock=20.1+(n-1)*.5+.001,n);await tick();assert.equal(await page.evaluate(()=>window.count.beat),n);assert.equal(await page.evaluate(()=>window.plays),2);}
 await page.evaluate(()=>window.clock=21.601);await tick();assert.equal(await page.evaluate(()=>window.plays),3);assert.equal(await page.evaluate(()=>window.count.pending),false);
+// Guía digital: la entrada se cuenta en dos compases. 3/4: «1 2 3 1 2 3».
+await page.evaluate(()=>window.count.update({bars:2,unoSeconds:0,playing:false,meter:{numerator:3,denominator:4}}));await tick();
+await page.evaluate(()=>{window.clock=30;window.job=window.count.start().catch(e=>window.failure=e.name)});await tick();
+for(const [i,n] of [1,2,3,1,2,3].entries()){await page.evaluate(i=>window.clock=30.1+i*.5+.001,i);await tick();assert.equal(await page.evaluate(()=>window.count.beat),n,'3/4: 1 2 3 1 2 3');assert.equal(await page.evaluate(()=>window.plays),3);}
+await page.evaluate(()=>window.clock=33.101);await tick();assert.equal(await page.evaluate(()=>window.plays),4,'entra después de dos compases');
+// 4/4: «1 · 2 · 1 2 3 4». Lo que suena antes del 1 (4,2 s) dura más que la cuenta (4 s): la canción arranca
+// primero y la cuenta espera, así su 1 cae en el «entra» (tiempo agregado, sin adelantar nada).
+await page.evaluate(()=>window.count.update({bars:2,unoSeconds:4.2,playing:false,meter:{numerator:4,denominator:4}}));await tick();
+await page.evaluate(()=>{window.clock=40;window.job=window.count.start().catch(e=>window.failure=e.name)});await tick();
+await page.evaluate(()=>window.clock=40.101);await tick();assert.equal(await page.evaluate(()=>window.plays),5,'la canción arranca 4,2 s antes del entra');
+assert.equal(await page.evaluate(()=>window.count.beat),null);
+for(const [t,n] of [[0,1],[.5,1],[1,2],[2,1],[2.5,2],[3,3],[3.5,4]]){await page.evaluate(t=>window.clock=40.3+t+.001,t);await tick();assert.equal(await page.evaluate(()=>window.count.beat),n,`4/4 en ${t}`);}
+await page.evaluate(()=>window.clock=44.301);await tick();assert.equal(await page.evaluate(()=>window.plays),5);assert.equal(await page.evaluate(()=>window.count.pending),false);
 console.log('Counted pre-roll waits a full bar, cancels safely, rejects stale song starts and preserves recorded entry: ok');
 }finally{await browser.close();}

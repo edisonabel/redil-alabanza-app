@@ -1,4 +1,5 @@
-export type GuideCuePlan = { id: string; boundary: number; name: string; countIn?: boolean };
+/** countBars: compases de la cuenta (2 en la entrada de la canción con guía digital; si no, 1). */
+export type GuideCuePlan = { id: string; boundary: number; name: string; countIn?: boolean; countBars?: number };
 // «Coro2» se lee como «Coro 2»: el número pegado no cambia la sección.
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/([a-z])(\d)/g, '$1 $2').replace(/[^a-z0-9]+/g, ' ').trim();
 const aliases: Record<string, string> = {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import {buildSync} from 'esbuild';import vm from 'node:vm';
 const {outputFiles}=buildSync({entryPoints:['src/utils/liveDirectorEntryCount.ts'],bundle:true,write:false,format:'cjs',platform:'node'});const scope={module:{exports:{}},exports:{}};vm.runInNewContext(outputFiles[0].text,scope);
-const {entryCountPlan:plan,entryCountAt:at,scheduledCountTimes:times,queueNumberFromKey:key,queueNumberShortcut:shortcut}=scope.module.exports;
+const {entryCountPlan:plan,entryCountAt:at,scheduledCountTimes:times,countSteps:steps,countLabelAt:labelAt,queueNumberFromKey:key,queueNumberShortcut:shortcut}=scope.module.exports;
 const meter={numerator:4,denominator:4},uno=6.31578947368421,p=plan(76,meter,uno),step=60/76;
 assert.equal(p.recorded,true);assert.equal(at(p,0),null);
 for(let i=0;i<4;i++)assert.equal(at(p,uno-(4-i)*step+.001),i+1);
@@ -35,3 +35,21 @@ assert.ok(Math.abs(times(100,6,count,1).leadAt-(t.startAt-2*beat))<1e-9,'Un nomb
 assert.equal(times(100,3*beat+.5,count,.7).leadAt,null,'Sin lugar para el nombre: solo los números');
 assert.equal(times(100,3*beat,count,null),null,'Si el compás ya no cabe, no se cuenta a medias');
 assert.equal(times(100,0,count,null),null);assert.equal(times(100,6,{beats:0,beatSeconds:beat}),null);}
+
+// Guía digital: la entrada en dos compases. 4/4 «1 · 2 · 1 2 3 4», 3/4 «1 2 3 1 2 3», 6/8 «1 · · 2 · · 1 2 3 1 2 3».
+{const flat=list=>list.map(step=>`${step.beat}:${step.label}`).join(' ');
+assert.equal(flat(steps(4,4,2)),'0:1 2:2 4:1 5:2 6:3 7:4');
+assert.equal(flat(steps(3,3,2)),'0:1 1:2 2:3 3:1 4:2 5:3');
+assert.equal(flat(steps(6,3,2)),'0:1 3:2 6:1 7:2 8:3 9:1 10:2 11:3');
+assert.equal(flat(steps(2,2,2)),'0:1 1:2 2:1 3:2');assert.equal(flat(steps(4,4)),'0:1 1:2 2:3 3:4','las secciones siguen con un compás');
+// «Ante el trono» (68, 3/4, 1 en 5,30 s): dos compases no caben sonando antes del 1, se cuentan en la pausa.
+const ante=plan(68,{numerator:3,denominator:4},5.30128,2);assert.equal(ante.beats,6);assert.equal(ante.recorded,false);
+assert.equal(plan(68,{numerator:3,denominator:4},5.30128).recorded,true,'con un compás sí cabía');
+const long=plan(60,{numerator:4,denominator:4},9,2);assert.equal(long.recorded,true);
+assert.deepEqual([0,.5,1,2,3,4.5,5,7.9].map(t=>at(long,1+t+.001)),[1,1,1,2,2,1,2,4],'en pantalla, el último número dicho');assert.equal(at(long,9),'ENTRA');
+assert.equal(labelAt({steps:steps(4,4,2),beatSeconds:1},-.1),null);
+// Sobre el final de la anterior (Sobreponer, Cruzada): si los dos compases no caben, se cuenta el último.
+const beat=60/68,count={beats:6,beatSeconds:beat,steps:steps(3,3,2),barLength:3};
+assert.equal(times(100,7,count,null).steps.length,6);
+const short=times(100,4,count,null);assert.equal(short.steps.map(s=>s.label).join(''),'123');assert.ok(Math.abs(short.startAt-(104-3*beat))<1e-9);
+assert.equal(times(100,2,count,null),null);}
