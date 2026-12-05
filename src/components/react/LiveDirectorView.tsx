@@ -5,7 +5,7 @@ import {entryCountPlan} from '../../utils/liveDirectorEntryCount';
 import {queueNumberFromKey} from '../../utils/liveDirectorEntryCount';
 import { useLiveDirectorEventAdvance, type EventPlaybackRequest, type QueueSelectionOptions } from '../../hooks/useLiveDirectorEventAdvance';
 import { useLiveDirectorSongLevel } from '../../hooks/useLiveDirectorSongLevel';
-import { VirtualClickPlayer } from '../../services/VirtualClickPlayer';
+import { VirtualClickPlayer, type VirtualClickJump } from '../../services/VirtualClickPlayer';
 import { fetchEventSongTransitions, saveEventSongTransitions } from '../../utils/liveDirectorEventTransitions';
 import { LiveDirectorSongLevel } from './live-director/LiveDirectorSongLevel';
 import { useLiveDirectorEventArrangement } from '../../hooks/useLiveDirectorEventArrangement';
@@ -56,7 +56,7 @@ import type { MultitrackEngineLoadWarning, SongStructure, TrackData } from '../.
 import type { SharedStreamingTelemetry } from '../../services/StreamingMultitrackEngine';
 import { LiveDirectorGroupMixer, type SavedMixGroups } from './live-director/LiveDirectorGroupMixer';
 import { LiveDirectorClickMixer } from './live-director/LiveDirectorClickMixer';
-import type { GeneratedClickSettings } from '../../utils/liveDirectorGeneratedClick';
+import { normalizeGeneratedClick, type GeneratedClickSettings } from '../../utils/liveDirectorGeneratedClick';
 import { ChannelStrip, FaderThumb, PrecisionFaderSurface } from './live-director/ChannelStrip';
 import PadPlayerPanel from './live-director/PadPlayerPanel';
 import type { KeyChangeControl } from './live-director/KeyChangePanel';
@@ -327,6 +327,23 @@ const readVirtualLevels = (): VirtualLevels => {
 };
 const isGuideLikeTrack = (track: { id?: string; name?: string }) => /\b(guide|guia)\b/i.test(`${track.id} ${track.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
 const isClickLikeTrack = (track: { id?: string; name?: string }) => /\b(click|metronomo|metronome)\b/i.test(`${track.id} ${track.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+// El metrónomo digital que el panel de la canción va a usar (mismo tempo, compás, origen y capas), para que en
+// un cambio preparado entre en su primer pulso. null si no se sabe sin abrirla (sin REAPER ni metrónomo guardado).
+const preparedVirtualClick = (
+  songId: string, session: LiveDirectorPersistedSession, timing: ReturnType<typeof resolveLiveDirectorReaperTransportTiming>,
+): GeneratedClickSettings | null => {
+  const saved = newestClickPreference(session.clickPreference, readDeviceClickPreference(songId));
+  const reaper = timing?.timeSignature && timing.clickGrid ? { grid: timing.clickGrid, meter: timing.timeSignature } : null;
+  const grid = reaper ? null : saved;
+  const bpm = reaper?.grid.bpm ?? grid?.bpm, originSeconds = reaper?.grid.originSeconds ?? grid?.originSeconds;
+  if (!bpm || typeof originSeconds !== 'number') return null;
+  return normalizeGeneratedClick({
+    bpm, originSeconds,
+    numerator: reaper?.meter.numerator ?? grid?.numerator ?? 4, denominator: reaper?.meter.denominator ?? grid?.denominator ?? 4,
+    accentConfirmed: reaper ? true : Boolean(grid?.accentConfirmed),
+    levels: (saved?.levels ?? [.65, 0, .7, .35, 0]) as GeneratedClickSettings['levels'],
+  });
+};
 const DEFAULT_DEVICE_PAD_KIT = findPadKit(null).id;
 const MANUAL_CLICK_TRACK_ID = '__manual-click__';
 const DISABLE_BACKWARD_SEEK_WHILE_PLAYING = true;
@@ -3922,7 +3939,8 @@ export function LiveDirectorView({
   const clickTrack = activeEngineTracks.find(isClickLikeTrack);
   const canUseGeneratedClick = experimentalTools && !isManualTempoMode && Boolean(clickTrack) && diagnostics?.engineRoute === 'streaming-worker';
   // Click (la canción no trae pista Click): el metrónomo digital de siempre, con su panel (tempo, compás y capas),
-  // por fuera del motor. Con un arreglo editado no suena (su reloj es otro).
+  // por fuera del motor. También suena con arreglo: el motor sigue en el tiempo de la canción y salta entre
+  // secciones; cada salto agendado (arreglo, salto o repetición) se le avisa para que el pulso siga sin hueco.
   const virtualClickPlayerRef = useRef<VirtualClickPlayer | null>(null);
   const ensureVirtualClickPlayer = () => {
     if (!virtualClickPlayerRef.current) {
@@ -3931,12 +3949,32 @@ export function LiveDirectorView({
     }
     return virtualClickPlayerRef.current;
   };
-  const virtualClickPlayingRef = useRef(false); virtualClickPlayingRef.current = isPlaying && !isSectionSeekBusy && !arrangementEntries;
+  const virtualClickPlayingRef = useRef(false); virtualClickPlayingRef.current = isPlaying && !isSectionSeekBusy;
+  const virtualClickJumpRef = useRef<(time: number) => VirtualClickJump | null>(() => null);
+  virtualClickJumpRef.current = time => {
+    const armed = sectionJump.armed, repeat = sectionJump.repeat;
+    if (sectionJump.preparation !== 'preparing') {
+      if (armed) return { boundary: armed.boundary, target: armed.section.startTime };
+      if (repeat && !repeat.exitRequested) return { boundary: repeat.section.endTime, target: repeat.section.startTime };
+    }
+    if (!arrangementEntries) return null;
+    const index = arrangementCursor.current, current = resolvedSections[index], next = resolvedSections[index + 1];
+    // Solo mientras suena esa sección: justo después de un salto la pantalla todavía puede tener la anterior.
+    if (!current || !next || time < current.startTime - .05 || time >= current.endTime) return null;
+    return Math.abs(next.startTime - current.endTime) > .01 ? { boundary: current.endTime, target: next.startTime } : null;
+  };
+  // Vive entre canciones: en un cambio preparado (AutoLink, Sobreponer, Cruzada) el metrónomo de la nueva entra
+  // en su primer pulso, aunque la anterior traiga pista Click.
   useEffect(() => {
-    if (!virtualClickWanted || !isReady) return undefined;
-    const timer = setInterval(() => ensureVirtualClickPlayer()?.update(selectedMultitrackEngine.getCurrentTimeSnapshot(), virtualClickPlayingRef.current), 25);
+    if (!digitalChannelsAvailable || !isReady) return undefined;
+    const timer = setInterval(() => {
+      const player = ensureVirtualClickPlayer(), time = selectedMultitrackEngine.getCurrentTimeSnapshot();
+      if (!player) return;
+      player.setJump(virtualClickJumpRef.current(time));
+      player.update(time, virtualClickPlayingRef.current);
+    }, 25);
     return () => { clearInterval(timer); virtualClickPlayerRef.current?.dispose(); virtualClickPlayerRef.current = null; };
-  }, [virtualClickWanted, isReady, selectedMultitrackEngine.getVirtualGuideAudioGraph, selectedMultitrackEngine.getCurrentTimeSnapshot, trackSignature, reloadKey]);
+  }, [digitalChannelsAvailable, isReady, selectedMultitrackEngine.getVirtualGuideAudioGraph, selectedMultitrackEngine.getCurrentTimeSnapshot, reloadKey]);
   const loadVirtualClickSamples = useCallback(async () => {
     const player = ensureVirtualClickPlayer();
     if (!player) throw new Error('El motor de audio todavía no está listo.');
@@ -4145,6 +4183,8 @@ export function LiveDirectorView({
     }
   }, [hasPlayableSession, isCongregationFading, isPlaying, primeSectionVisuals, seekTo, arrangementEntries, resolvedSections, sourceSections, arrangement.focus]);
 
+  // Lo que el metrónomo digital necesita del cambio preparado: dónde entra la nueva y su metrónomo (null: trae Click).
+  const preparedClickSwitchRef = useRef<Omit<VirtualClickJump, 'boundary'> | null>(null);
   const musicalNavigation = useLiveDirectorMusicalNavigation({
     enabled: experimentalTools && !isManualTempoMode && diagnostics?.engineRoute === 'streaming-worker',
     identity: `${transportIdentity}:${reloadKey}`, playing:isPlaying, ready:currentSessionPrepared,
@@ -4167,12 +4207,22 @@ export function LiveDirectorView({
       const count=plan?{beats:plan.beats,beatSeconds:plan.beatSeconds,barBeats:plan.barBeats,
         entryOffset:!arranged&&typeof uno==='number'&&uno>startSeconds?uno-startSeconds:0,
         leadName:(arranged??source)?.find(section=>section.endTime>Math.max(startSeconds,arranged?0:uno??0)+.01)?.name}:null;
-      return {tracks:session.tracks.filter(track=>track.enabled!==false),startSeconds,count,recordedEntry:!timing || !arranged && !!entryCountPlan(timing?.bpm??bpm,timing?.timeSignature??shownMeter,uno)?.recorded};
+      const tracks=session.tracks.filter(track=>track.enabled!==false);
+      preparedClickSwitchRef.current={target:startSeconds,settings:tracks.some(isClickLikeTrack)?null:preparedVirtualClick(id,session,timing)};
+      return {tracks,startSeconds,count,recordedEntry:!timing || !arranged && !!entryCountPlan(timing?.bpm??bpm,timing?.timeSignature??shownMeter,uno)?.recorded};
     }:undefined,
     scheduleCount:(untilSeconds,count)=>entryCount.schedule(untilSeconds+(count.entryOffset??0),count,count.leadName?dynamicGuide.cueBuffer(count.leadName):null),
-    prepareAudio:selectedMultitrackEngine.prepareSongChange, prepareRestart:pause=>selectedMultitrackEngine.prepareRestart!(pause,arrangementEntries?resolvedSections[0]?.startTime??0:0),
+    prepareAudio:selectedMultitrackEngine.prepareSongChange, prepareRestart:pause=>{
+      const start=arrangementEntries?resolvedSections[0]?.startTime??0:0;preparedClickSwitchRef.current={target:start};
+      return selectedMultitrackEngine.prepareRestart!(pause,start);
+    },
     afterRestart:()=>{selectedMultitrackEngine.refreshTransport?.();if(arrangementEntries&&resolvedSections[0])arrangement.focus(resolvedSections[0].id);},
-    schedule:selectedMultitrackEngine.schedulePreparedSongChange, cancelAudio:selectedMultitrackEngine.cancelSectionJump,
+    // El metrónomo digital sabe dónde y a qué canción salta: el de la nueva entra justo en el cambio.
+    schedule:selectedMultitrackEngine.schedulePreparedSongChange?(serial,boundary,blend)=>{
+      selectedMultitrackEngine.schedulePreparedSongChange!(serial,boundary,blend);
+      const prepared=preparedClickSwitchRef.current;if(prepared)virtualClickPlayerRef.current?.prepareSwitch({boundary,...prepared});
+    }:undefined,
+    cancelAudio:()=>{preparedClickSwitchRef.current=null;virtualClickPlayerRef.current?.prepareSwitch(null);selectedMultitrackEngine.cancelSectionJump?.();},
     beforeArm:()=>{eventAdvanceRef.current?.cancel();entryCount.cancel();sectionJump.cancel();arrangement.cancel();musicalNavigationPendingRef.current=true;manualArrangementNavigation.current=true;},
     select:(id,recorded)=>{eventMixFlushRef.current();onSelectQueueSong?.(id,{autoPlay:!recorded});},
     startCount:entryCount.start,
