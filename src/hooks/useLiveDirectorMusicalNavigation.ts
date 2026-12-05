@@ -1,9 +1,11 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {TrackData} from '../services/MultitrackEngine';
 import type {SongBlend} from '../services/StreamingMultitrackEngine';
+import type {CountStep} from '../utils/liveDirectorEntryCount';
 type Prepared={serial:number;completion:Promise<boolean>};
 /** Un compás de conteo al tempo de la canción nueva; `leadName`: la sección con la que entra («Intro»). */
-export type TransitionCount={beats:number;beatSeconds:number;barBeats:number;leadName?:string;
+/** steps: los números de la cuenta (dos compases con guía digital); barLength: tiempos del último compás. */
+export type TransitionCount={beats:number;beatSeconds:number;barBeats:number;leadName?:string;steps?:CountStep[];barLength?:number;
   /** Segundos desde que entra la canción nueva hasta su «1» (lo que suena antes del compás). */
   entryOffset?:number};
 type Pending={kind:'restart'|'song';id:string;title:string;phase:'preparing'|'ready';boundary:number|null};

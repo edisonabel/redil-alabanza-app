@@ -1,4 +1,4 @@
-import {entryCountLabel, entryCountPlan} from '../utils/liveDirectorEntryCount';
+import {entryCountPlan} from '../utils/liveDirectorEntryCount';
 import { guideVoiceLead, resolveGuideCue, type GuideCuePlan, type GuideInstructionCue } from '../utils/liveDirectorGuideCues';
 import type { TrackOutputRoute } from '../utils/liveDirectorTrackRouting';
 import { loadCueBuffer } from '../utils/cueAudioLibrary';
@@ -206,18 +206,20 @@ export class DynamicGuidePlayer {
       this.stopSource(); this.planKey = ''; this.played.clear();
     }
     this.lastTime = songTime; this.lastWall = wall;
-    const key = plan ? `${plan.id}:${plan.boundary}:${plan.name}:${plan.countIn?`${bpm}:${meter?.numerator??4}/${meter?.denominator??4}:${this.counts.length}`:'voice'}` : '';
+    const key = plan ? `${plan.id}:${plan.boundary}:${plan.name}:${plan.countIn?`${plan.countBars??1}:${bpm}:${meter?.numerator??4}/${meter?.denominator??4}:${this.counts.length}`:'voice'}` : '';
     if (key !== this.planKey) { this.stopSource(); this.planKey = key; }
     if (!plan || this.played.has(key)) return;
     const cueKey=resolveGuideCue(plan.name,this.available),buffer=cueKey?this.buffers.get(cueKey):undefined;
     const context=this.graph.context,boundaryAudioTime=context.currentTime+plan.boundary-songTime;
     // Donde contaba la guía grabada, en esos mismos tiempos; si no, un compás al pulso con que ella cuenta
     // (o al tempo). Cada número suena entero, a su velocidad, con el ataque sobre el tiempo.
-    const count=plan.countIn?entryCountPlan(bpm,meter,null):null,detected=plan.countIn?guideCountForBoundary(this.counts,plan.boundary):null;
+    // La entrada de la canción cuenta dos compases («1 · 2 · 1 2 3 4», «1 2 3 1 2 3»), al pulso de la guía.
+    const bars=plan.countBars===2?2:1;
+    const count=plan.countIn?entryCountPlan(bpm,meter,null,bars):null,detected=plan.countIn&&bars===1?guideCountForBoundary(this.counts,plan.boundary):null;
     const step=guideCountPulse(this.counts)??count?.beatSeconds;
-    const countTimes=detected?detected.onsets:count&&step?Array.from({length:count.beats},(_,i)=>plan.boundary-(count.beats-i)*step):null;
+    const countTimes=detected?detected.onsets:count&&step?count.steps.map(item=>plan.boundary-(count.beats-item.beat)*step):null;
     // A recorded count keeps its own numbers; an added 6/8 count restarts at 1 each bar.
-    const label=(i:number)=>String(!detected&&count?entryCountLabel(count,i):i+1);
+    const label=(i:number)=>String(!detected&&count?count.steps[i].label:i+1);
     const canCount=countTimes&&countTimes.every((_,i)=>this.buffers.has(label(i)));
     const voices:Array<{key:string;buffer:AudioBuffer;when:number;rate:number}>=[];
     if(canCount&&countTimes){

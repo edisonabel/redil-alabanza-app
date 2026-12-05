@@ -1,7 +1,7 @@
 import {readEventArrangementForRehearsal} from '../../utils/rehearsalDeviceData';
 import {useLiveDirectorEntryCount} from '../../hooks/useLiveDirectorEntryCount';
 import {useLiveDirectorMusicalNavigation} from '../../hooks/useLiveDirectorMusicalNavigation';
-import {entryCountPlan} from '../../utils/liveDirectorEntryCount';
+import {ENTRY_COUNT_BARS, entryCountPlan} from '../../utils/liveDirectorEntryCount';
 import {queueNumberFromKey} from '../../utils/liveDirectorEntryCount';
 import { useLiveDirectorEventAdvance, type EventPlaybackRequest, type QueueSelectionOptions } from '../../hooks/useLiveDirectorEventAdvance';
 import { useLiveDirectorSongLevel } from '../../hooks/useLiveDirectorSongLevel';
@@ -4001,10 +4001,13 @@ export function LiveDirectorView({
   const entryFallbackSeconds = !reaperTransport && !arrangementEntries && guideDynamic && sourceSections[0] && sourceSections[0].startTime > .05
     ? sourceSections[0].startTime : null;
   const entryUnoSeconds = arrangementEntries ? null : reaperTransport?.clickGrid?.originSeconds ?? entryFallbackSeconds;
+  // Con la guía digital la entrada se cuenta en dos compases («1 · 2 · 1 2 3 4», «1 2 3 1 2 3»): no entra de golpe.
+  // La guía grabada trae su propia cuenta.
+  const entryCountBars = guideDynamic ? ENTRY_COUNT_BARS : 1;
   const entryCount = useLiveDirectorEntryCount({
     enabled: entryCountEnabled,
     identity: `${transportIdentity}:${reloadKey}`, ready: currentSessionPrepared, playing: isPlaying,
-    bpm, meter: shownMeter, unoSeconds: entryUnoSeconds,
+    bpm, meter: shownMeter, unoSeconds: entryUnoSeconds, bars: entryCountBars,
     getTime: selectedMultitrackEngine.getCurrentTimeSnapshot,
     getGraph: () => (guideTrack || clickTrack) ? selectedMultitrackEngine.getGuideAudioGraph?.((guideTrack || clickTrack)!.id) ?? null
       : selectedMultitrackEngine.getVirtualGuideAudioGraph?.(readVirtualState('guide')) ?? null,
@@ -4089,8 +4092,8 @@ export function LiveDirectorView({
   const nextSectionCuePlan = (time: number) => {
     const first = resolvedSections[0];
     // Si la cuenta de entrada va en la pausa (no cabe sonando), la voz no la repite al arrancar.
-    if (first && time < first.startTime) return entryCountEnabled && !entryCountPlan(bpm, shownMeter, entryUnoSeconds)?.recorded ? null
-      : { id: `entry:${first.id}`, boundary: first.startTime, name: first.name, countIn: true };
+    if (first && time < first.startTime) return entryCountEnabled && !entryCountPlan(bpm, shownMeter, entryUnoSeconds, entryCountBars)?.recorded ? null
+      : { id: `entry:${first.id}`, boundary: first.startTime, name: first.name, countIn: true, countBars: entryCountBars };
     const next = resolvedSections[getSectionIndexAtTime(time) + 1];
     return next && next.startTime > time ? { id: `next:${next.id}`, boundary: next.startTime, name: next.name, countIn: true } : null;
   };
@@ -4191,7 +4194,7 @@ export function LiveDirectorView({
     busy:isTransportCueBusy || isCongregationFading || showArrangementEditor,
     getTime:selectedMultitrackEngine.getCurrentTimeSnapshot,
     sectionEnd:time=>{const section=resolvedSections[getSectionIndexAtTime(time)];return section&&section.endTime>time?section.endTime:resolvedSections.find(item=>item.endTime>time)?.endTime??null;},
-    recordedEntry:!reaperTransport || (!arrangementEntries && !!entryCountPlan(bpm,shownMeter,reaperTransport.clickGrid?.originSeconds)?.recorded),
+    recordedEntry:!reaperTransport || (!arrangementEntries && !!entryCountPlan(bpm,shownMeter,reaperTransport.clickGrid?.originSeconds,entryCountBars)?.recorded),
     prepareSong:onPrepareQueueSong ? async id=>{
       const session=await onPrepareQueueSong(id);
       const timing=resolveLiveDirectorReaperTransportTiming(session);
@@ -4202,14 +4205,16 @@ export function LiveDirectorView({
         ?repairArrangementWithoutInstructions(source??[],saved.arrangement.entries,session.instructionMarkers,Number(session.sectionOffsetSeconds)||0):null;
       const arranged=savedEntries?resolveArrangement(source??[],savedEntries):null;
       const startSeconds=arranged?.[0]?.startTime??0,uno=timing?.clickGrid?.originSeconds;
-      const plan=timing?entryCountPlan(timing.bpm,timing.timeSignature??shownMeter,null):null;
+      const tracks=session.tracks.filter(track=>track.enabled!==false);
+      // La nueva cuenta dos compases si su guía es digital (sin pista Guide, o elegida digital).
+      const bars=experimentalTools&&(!tracks.some(isGuideLikeTrack)||session.guideMode==='dynamic')?ENTRY_COUNT_BARS:1;
+      const meter=timing?.timeSignature??shownMeter,plan=timing?entryCountPlan(timing.bpm,meter,null,bars):null;
       // Sobreponer / Cruzada: el compás de conteo termina en el «1» de la canción nueva (con arreglo, su primera sección).
-      const count=plan?{beats:plan.beats,beatSeconds:plan.beatSeconds,barBeats:plan.barBeats,
+      const count=plan?{beats:plan.beats,beatSeconds:plan.beatSeconds,barBeats:plan.barBeats,steps:plan.steps,barLength:meter?.numerator??4,
         entryOffset:!arranged&&typeof uno==='number'&&uno>startSeconds?uno-startSeconds:0,
         leadName:(arranged??source)?.find(section=>section.endTime>Math.max(startSeconds,arranged?0:uno??0)+.01)?.name}:null;
-      const tracks=session.tracks.filter(track=>track.enabled!==false);
       preparedClickSwitchRef.current={target:startSeconds,settings:tracks.some(isClickLikeTrack)?null:preparedVirtualClick(id,session,timing)};
-      return {tracks,startSeconds,count,recordedEntry:!timing || !arranged && !!entryCountPlan(timing?.bpm??bpm,timing?.timeSignature??shownMeter,uno)?.recorded};
+      return {tracks,startSeconds,count,recordedEntry:!timing || !arranged && !!entryCountPlan(timing?.bpm??bpm,meter,uno,bars)?.recorded};
     }:undefined,
     scheduleCount:(untilSeconds,count)=>entryCount.schedule(untilSeconds+(count.entryOffset??0),count,count.leadName?dynamicGuide.cueBuffer(count.leadName):null),
     prepareAudio:selectedMultitrackEngine.prepareSongChange, prepareRestart:pause=>{

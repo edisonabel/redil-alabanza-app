@@ -1,10 +1,12 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {entryCountAt, entryCountLabel, entryCountPlan, scheduledCountTimes} from '../utils/liveDirectorEntryCount';
+import {countLabelAt, countSteps, entryCountAt, entryCountPlan, scheduledCountTimes, type CountStep} from '../utils/liveDirectorEntryCount';
 import type {GuideAudioGraph} from '../services/DynamicGuidePlayer';
 import {loadCueBuffer} from '../utils/cueAudioLibrary';
 type Options = {
   enabled: boolean; identity: string; ready: boolean; playing: boolean; bpm: number;
   meter?: {numerator:number;denominator:number} | null; unoSeconds?: number | null;
+  /** Compases de la cuenta de entrada: 2 con la guía digital («1 · 2 · 1 2 3 4», «1 2 3 1 2 3»). */
+  bars?: number;
   getTime:()=>number; getGraph:()=>GuideAudioGraph|null; play:()=>Promise<void>; pause:()=>void;
   /** Guía dinámica: nombre de la primera sección («Intro») en el primer tiempo; los números siguen después. */
   getLeadCue?:()=>AudioBuffer|null;
@@ -45,25 +47,26 @@ export function useLiveDirectorEntryCount(options:Options) {
   // Warm only small count samples when this song actually needs an added count.
   useEffect(()=>{
     if(!options.enabled||!options.ready)return;
-    const plan=entryCountPlan(options.bpm,options.meter,options.unoSeconds),graph=latest.current.getGraph();
+    const plan=entryCountPlan(options.bpm,options.meter,options.unoSeconds,options.bars),graph=latest.current.getGraph();
     if(plan&&!plan.recorded&&graph)void load(graph).catch(()=>{assets.current=null;});
-  },[options.enabled,options.ready,options.identity,options.bpm,options.meter?.numerator,options.meter?.denominator,options.unoSeconds,load]);
+  },[options.enabled,options.ready,options.identity,options.bpm,options.meter?.numerator,options.meter?.denominator,options.unoSeconds,options.bars,load]);
   useEffect(()=>{cancel();setNotice('');return()=>{cancel();};},[options.identity,cancel]);
   // Conteo agendado sobre la canción que suena (Sobreponer / Transición cruzada): va aparte del conteo en
   // pausa, así cancelarlo nunca pausa la canción.
   const scheduled=useRef<{cancel:()=>void}|null>(null);
   useEffect(()=>()=>{scheduled.current?.cancel();},[]);
   /**
-   * Cuenta un compás («1, 2, 3») que termina justo en `untilSeconds` (desde ahora), donde entra la canción
-   * nueva; con `leadCue`, antes dice la sección («Intro»). Si no cabe, no cuenta. Devuelve cómo cancelarlo.
+   * Cuenta la entrada («1, 2, 3») que termina justo en `untilSeconds` (desde ahora), donde entra la canción
+   * nueva; con `leadCue`, antes dice la sección («Intro»). Si no cabe entera, cuenta su último compás; si ni
+   * ese cabe, no cuenta. Devuelve cómo cancelarlo.
    */
-  const schedule=useCallback((untilSeconds:number,count:{beats:number;beatSeconds:number;barBeats:number},leadCue?:AudioBuffer|null)=>{
+  const schedule=useCallback((untilSeconds:number,count:{beats:number;beatSeconds:number;barBeats:number;steps?:CountStep[];barLength?:number},leadCue?:AudioBuffer|null)=>{
     scheduled.current?.cancel();scheduled.current=null;
     const graph=latest.current.getGraph(),context=graph?.context;
     const clock=()=>context?context.currentTime:performance.now()/1000;
     const times=scheduledCountTimes(clock(),untilSeconds,count,leadCue?.duration);
     if(!times)return null;
-    const {startAt,endAt,leadAt}=times,lead=leadAt!==null?leadCue:null;
+    const {startAt,endAt,leadAt,steps}=times,lead=leadAt!==null?leadCue:null,timing={steps,beatSeconds:count.beatSeconds};
     const sources:AudioBufferSourceNode[]=[],nodes:AudioNode[]=[];let gain:GainNode|undefined,left:GainNode|undefined,right:GainNode|undefined;
     let cancelled=false,timer:ReturnType<typeof setInterval>|null=null;
     const release=()=>{sources.forEach(source=>source.disconnect());nodes.forEach(node=>node.disconnect());};
@@ -80,14 +83,14 @@ export function useLiveDirectorEntryCount(options:Options) {
       gain.connect(left).connect(merger,0,0);gain.connect(right).connect(merger,0,1);merger.connect(graph.destination);nodes.push(gain,left,right,merger);
       const at=(buffer:AudioBuffer,time:number)=>{const source=graph.context.createBufferSource();source.buffer=buffer;source.connect(gain!);source.start(time);sources.push(source);};
       if(lead&&leadAt!==null&&clock()<leadAt-.02)at(lead,leadAt);
-      for(let i=0;i<count.beats;i++){const buffer=buffers.get(entryCountLabel(count,i))??buffers.get(0);if(buffer)at(buffer,startAt+i*count.beatSeconds);}
+      for(const step of steps){const buffer=buffers.get(step.label)??buffers.get(0);if(buffer)at(buffer,startAt+step.beat*count.beatSeconds);}
     }).catch(()=>{/* sin voz: queda el conteo en pantalla */});
     const tick=()=>{
       if(cancelled)return;
       if(graph&&gain&&left&&right){const state=graph.readState();gain.gain.setTargetAtTime(Math.max(0,Math.min(2,state.gain)),graph.context.currentTime,.005);left.gain.value=state.route==='right'?0:1;right.gain.value=state.route==='right'?1:0;}
       const time=clock();
       if(time>=endAt+Math.min(.45,count.beatSeconds*.7)){finish();setBeat(null);setTimeout(release,1500);return;}
-      const next=time>=endAt?'ENTRA':time>=startAt?entryCountLabel(count,Math.min(count.beats-1,Math.floor((time-startAt)/count.beatSeconds))):null;
+      const next=time>=endAt?'ENTRA':time>=startAt?countLabelAt(timing,time-startAt):null;
       setBeat(previous=>previous===next?previous:next);
     };
     timer=setInterval(tick,10);
@@ -96,15 +99,17 @@ export function useLiveDirectorEntryCount(options:Options) {
   useEffect(()=>{
     const timer=setInterval(()=>{
       const o=latest.current;if(job.current||preparing.current||scheduled.current)return;
-      const plan=entryCountPlan(o.bpm,o.meter,o.unoSeconds);
+      const plan=entryCountPlan(o.bpm,o.meter,o.unoSeconds,o.bars);
       const next=o.enabled&&o.ready&&o.playing&&plan ? entryCountAt(plan,o.getTime()) : null;
       setBeat(previous=>previous===next?previous:next);
     },25);return()=>clearInterval(timer);
   },[]);
   const start=useCallback(async()=>{
     cancel();const token=generation.current,o=latest.current,override=o.getCountOverride?.()??null;
-    const plan=override==='play'?{beats:0,beatSeconds:0,entrySeconds:null,recorded:true,barBeats:1}
-      :override?{beats:override.beats,beatSeconds:override.beatSeconds,entrySeconds:null,recorded:false,barBeats:override.beats}:entryCountPlan(o.bpm,o.meter,o.unoSeconds);
+    const bars=o.bars===2?2:1;
+    const plan=override==='play'?{beats:0,beatSeconds:0,entrySeconds:null,recorded:true,barBeats:1,steps:[]}
+      :override?{beats:override.beats*bars,beatSeconds:override.beatSeconds,entrySeconds:null,recorded:false,barBeats:override.beats,steps:countSteps(override.beats,override.beats,bars)}
+      :entryCountPlan(o.bpm,o.meter,o.unoSeconds,bars);
     setNotice(''); pendingIdentity.current=o.identity;
     if(!plan)throw new Error('Configura el tempo para dar la entrada.');
     if(plan.recorded){
@@ -119,8 +124,9 @@ export function useLiveDirectorEntryCount(options:Options) {
       if(generation.current!==token)throw abort();
     }
     // El «1» de la canción cae sobre el «entra»: si la canción tiene algo antes del 1 (un compás corto, una
-    // anacrusa), empieza a sonar durante la cuenta, justo a tiempo, sin recortar nada.
-    const playLead=override?0:Math.max(0,Math.min(plan.beats*plan.beatSeconds,o.unoSeconds??0));
+    // anacrusa, el compás de cuenta de la guía), empieza a sonar durante la cuenta, justo a tiempo, sin
+    // recortar nada; si eso dura más que la cuenta, la cuenta espera (tiempo agregado) en vez de adelantar el 1.
+    const playLead=override?0:Math.max(0,o.unoSeconds??0);
     const graph=o.getGraph();let buffers:Map<number,AudioBuffer>|null=null;
     if(graph){
       try{await graph.context.resume();buffers=await load(graph);}catch{setNotice('Conteo visual; guía no disponible.');}
@@ -129,16 +135,17 @@ export function useLiveDirectorEntryCount(options:Options) {
     const context=graph?.context,clock=()=>context?context.currentTime:performance.now()/1000;
     // Guía dinámica: primero el nombre de la sección («Intro») y, en tiempo, el «1, 2, 3, 4» completo.
     const lead=graph&&buffers?o.getLeadCue?.()??null:null;
-    const leadAt=clock()+.1,leadSeconds=lead?Math.ceil((lead.duration+.1)/plan.beatSeconds)*plan.beatSeconds:0;
-    const startAt=leadAt+leadSeconds,endAt=startAt+plan.beats*plan.beatSeconds,sources:AudioBufferSourceNode[]=[],gains:AudioNode[]=[];
+    const leadSeconds=lead?Math.ceil((lead.duration+.1)/plan.beatSeconds)*plan.beatSeconds:0,countSeconds=plan.beats*plan.beatSeconds;
+    const base=clock()+.1,endAt=base+Math.max(leadSeconds+countSeconds,playLead),startAt=endAt-countSeconds,leadAt=startAt-leadSeconds;
+    const sources:AudioBufferSourceNode[]=[],gains:AudioNode[]=[];
     let left:GainNode|undefined,right:GainNode|undefined,gain:GainNode|undefined;
     if(graph&&buffers){
       gain=graph.context.createGain();left=graph.context.createGain();right=graph.context.createGain();const merger=graph.context.createChannelMerger(2);
       gain.connect(left).connect(merger,0,0);gain.connect(right).connect(merger,0,1);merger.connect(graph.destination);gains.push(gain,left,right,merger);
       if(lead){const source=graph.context.createBufferSource();source.buffer=lead;source.connect(gain);source.start(leadAt);sources.push(source);}
-      for(let i=0;i<plan.beats;i++){
-        const buffer=buffers.get(entryCountLabel(plan,i))??buffers.get(0);if(!buffer)continue;
-        const source=graph.context.createBufferSource();source.buffer=buffer;source.connect(gain);source.start(startAt+i*plan.beatSeconds);sources.push(source);
+      for(const step of plan.steps){
+        const buffer=buffers.get(step.label)??buffers.get(0);if(!buffer)continue;
+        const source=graph.context.createBufferSource();source.buffer=buffer;source.connect(gain);source.start(startAt+step.beat*plan.beatSeconds);sources.push(source);
       }
     }
     let playing:Promise<void>|null=null;
@@ -146,16 +153,16 @@ export function useLiveDirectorEntryCount(options:Options) {
       const tick=()=>{
         if(generation.current!==token)return;
         if(graph&&gain&&left&&right){const state=graph.readState();gain.gain.setTargetAtTime(Math.max(0,Math.min(2,state.gain)),graph.context.currentTime,.005);left.gain.value=state.route==='right'?0:1;right.gain.value=state.route==='right'?1:0;}
-        const elapsed=clock()-startAt;if(elapsed<0)return;
         if(!playing&&clock()>=endAt-playLead)playing=latest.current.play();
+        const elapsed=clock()-startAt;if(elapsed<0)return;
         if(clock()>=endAt){
           const current=job.current;job.current=null;if(current)clearInterval(current.timer);sources.forEach(source=>source.disconnect());gains.forEach(node=>node.disconnect());setBeat('ENTRA');
           void (playing??latest.current.play()).then(()=>{if(generation.current!==token){if(latest.current.identity===o.identity)o.pause();reject(abort());return;}preparing.current=false;setPending(false);setBeat(null);resolve();}).catch(error=>{if(generation.current===token){preparing.current=false;setPending(false);setBeat(null);}reject(error);});return;
         }
-        const next=entryCountLabel(plan,Math.min(plan.beats,Math.floor(elapsed/plan.beatSeconds)+1)-1);setBeat(previous=>previous===next?previous:next);
+        const next=countLabelAt(plan,elapsed);setBeat(previous=>previous===next?previous:next);
       };
       job.current={reject,timer:setInterval(tick,10),sources,gains};tick();
     });
   },[cancel,load]);
-  return {beat,pending,notice,cancel,start,schedule,needsCount:()=>{const o=latest.current;return o.enabled&&(!!o.getCountOverride?.()||!!entryCountPlan(o.bpm,o.meter,o.unoSeconds))&&o.getTime()<.1;}};
+  return {beat,pending,notice,cancel,start,schedule,needsCount:()=>{const o=latest.current;return o.enabled&&(!!o.getCountOverride?.()||!!entryCountPlan(o.bpm,o.meter,o.unoSeconds,o.bars))&&o.getTime()<.1;}};
 }
