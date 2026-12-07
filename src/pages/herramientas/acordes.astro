@@ -1,0 +1,22 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import ChordLibraryTool from '../../components/react/ChordLibraryTool.jsx';
+---
+
+<Layout>
+ <div class="max-w-5xl mx-auto px-4 mt-4 md:mt-8 pb-12">
+  <a href="/herramientas" class="inline-flex items-center text-content-muted hover:text-content transition-colors mb-6 pb-2 border-b border-transparent hover:border-content-muted">
+   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 mr-2"><path d="m15 18-6-6 6-6"/></svg>
+   Volver a Herramientas
+  </a>
+
+  <header class="mb-6">
+   <h1 class="text-3xl md:text-5xl font-extrabold tracking-tight text-content mb-3">Biblioteca de acordes</h1>
+   <p class="text-content-muted text-sm md:text-lg max-w-2xl">
+    Cualquier acorde en guitarra o piano: elige nota, tipo y bajo, o escríbelo (D/F#, Gmaj9, A2…). Son las mismas digitaciones de Ensayar.
+   </p>
+  </header>
+
+  <ChordLibraryTool client:load />
+ </div>
+</Layout>
