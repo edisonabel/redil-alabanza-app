@@ -1,3 +1,4 @@
+import type {GuideAudioGraph} from '../services/DynamicGuidePlayer';
 /** Un número del conteo: `beat` tiempos después de que empieza la cuenta. */
 export type CountStep = { beat: number; label: number };
 /**
@@ -75,3 +76,13 @@ export function queueNumberFromKey(key: string): number | null {
   return /^[0-9]$/.test(key) ? key === '0' ? 10 : Number(key) : null;
 }
 export const queueNumberShortcut = (number: number): string | undefined => number >= 1 && number <= 9 ? String(number) : number === 10 ? '0' : undefined;
+export type GuideLevel = ReturnType<GuideAudioGraph['readState']>;
+/**
+ * Nivel y lado de la voz del conteo. En Sobreponer / Cruzada la cuenta sigue después de que entra la canción
+ * nueva, y ahí la pista Guide de la anterior ya no existe: la voz pasa al nivel de la guía de la nueva y, si
+ * todavía no está, conserva el último que tuvo. Nunca se calla porque una pista desapareció.
+ */
+export const readGuideLevel=(graphs:(GuideAudioGraph|null|undefined)[],last:GuideLevel|null)=>{
+  for(const graph of graphs){if(!graph)continue;try{const state=graph.readState();if(!state.missing)return state;}catch{/* el siguiente */}}
+  return last;
+};

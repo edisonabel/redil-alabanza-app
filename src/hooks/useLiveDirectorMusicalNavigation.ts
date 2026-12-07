@@ -7,11 +7,15 @@ type Prepared={serial:number;completion:Promise<boolean>};
 /** steps: los números de la cuenta (dos compases con guía digital); barLength: tiempos del último compás. */
 export type TransitionCount={beats:number;beatSeconds:number;barBeats:number;leadName?:string;steps?:CountStep[];barLength?:number;
   /** Segundos desde que entra la canción nueva hasta su «1» (lo que suena antes del compás). */
-  entryOffset?:number};
+  entryOffset?:number;
+  /** La canción nueva: su voz no repite la entrada que ya se contó desde la anterior. */
+  songId?:string};
 type Pending={kind:'restart'|'song';id:string;title:string;phase:'preparing'|'ready';boundary:number|null};
 type Options={enabled:boolean;identity:string;playing:boolean;ready:boolean;busy:boolean;getTime:()=>number;
   sectionEnd:(time:number)=>number|null;recordedEntry:boolean;
-  prepareSong?:(id:string)=>Promise<{tracks:TrackData[];recordedEntry:boolean;startSeconds?:number;firstSectionSeconds?:number;count?:TransitionCount|null}>;
+  prepareSong?:(id:string)=>Promise<{tracks:TrackData[];recordedEntry:boolean;startSeconds?:number;firstSectionSeconds?:number;count?:TransitionCount|null;
+    /** La nueva tiene guía digital: su voz nace recién después del cambio. */
+    digitalEntry?:boolean}>;
   /** Cuenta sobre la canción que suena y termina en `untilSeconds` (desde ahora); devuelve cómo cancelarlo. */
   scheduleCount?:(untilSeconds:number,count:TransitionCount)=>(()=>void)|null;
   prepareAudio?:(tracks:TrackData[],pauseAtTarget?:boolean,startSeconds?:number)=>Promise<Prepared>;
@@ -64,7 +68,10 @@ export function useLiveDirectorMusicalNavigation(options:Options){
    latest.current.schedule?.(prepared.serial,switchAt,blend);
    // En la mezcla la canción nueva entra sonando: si no trae su propio conteo (con arreglo empieza en su
    // primera sección, después del conteo de su guía), se cuenta su compás sobre el final de esta.
-   if(blend&&destination?.count&&!destination.recordedEntry)countCancel.current=latest.current.scheduleCount?.(switchAt-latest.current.getTime(),destination.count)??null;
+   // Con guía digital, aunque la nueva cuente sobre su propia intro, también se cuenta desde aquí: la voz de
+   // la nueva arranca después del cambio (carga y se ubica) y en un cambio rápido llegaba tarde a los primeros números.
+   const countHere=!!destination?.count&&(blend&&!destination.recordedEntry||destination.recordedEntry&&!!destination.digitalEntry);
+   if(countHere&&destination?.count)countCancel.current=latest.current.scheduleCount?.(switchAt-latest.current.getTime(),destination.count)??null;
    const armed={...initial,phase:'ready' as const,boundary:switchAt};job.current=armed;setPending(armed);
    const done=await prepared.completion;if(generation.current!==token)return false;
    if(!done)throw new Error('El audio no estuvo listo para el cierre. La canción continúa.');

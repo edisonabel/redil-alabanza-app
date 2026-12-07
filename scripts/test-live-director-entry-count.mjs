@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import {buildSync} from 'esbuild';import vm from 'node:vm';
 const {outputFiles}=buildSync({entryPoints:['src/utils/liveDirectorEntryCount.ts'],bundle:true,write:false,format:'cjs',platform:'node'});const scope={module:{exports:{}},exports:{}};vm.runInNewContext(outputFiles[0].text,scope);
-const {entryCountPlan:plan,entryCountAt:at,scheduledCountTimes:times,countSteps:steps,countLabelAt:labelAt,queueNumberFromKey:key,queueNumberShortcut:shortcut}=scope.module.exports;
+const {entryCountPlan:plan,entryCountAt:at,scheduledCountTimes:times,countSteps:steps,countLabelAt:labelAt,queueNumberFromKey:key,queueNumberShortcut:shortcut,readGuideLevel:level}=scope.module.exports;
 const meter={numerator:4,denominator:4},uno=6.31578947368421,p=plan(76,meter,uno),step=60/76;
 assert.equal(p.recorded,true);assert.equal(at(p,0),null);
 for(let i=0;i<4;i++)assert.equal(at(p,uno-(4-i)*step+.001),i+1);
@@ -53,3 +53,13 @@ const beat=60/68,count={beats:6,beatSeconds:beat,steps:steps(3,3,2),barLength:3}
 assert.equal(times(100,7,count,null).steps.length,6);
 const short=times(100,4,count,null);assert.equal(short.steps.map(s=>s.label).join(''),'123');assert.ok(Math.abs(short.startAt-(104-3*beat))<1e-9);
 assert.equal(times(100,2,count,null),null);}
+// En vivo: en Sobreponer / Cruzada la pista Guide de la canción que se va deja de existir al entrar la nueva y
+// el conteo se callaba después del «1». La voz pasa a la guía de la nueva o conserva su último nivel.
+{const old={state:{gain:.8,route:'right'},readState(){return this.state;}};
+ const first=level([old],null);assert.deepEqual(first,{gain:.8,route:'right'});
+ old.state={gain:0,route:'left',missing:true};
+ assert.deepEqual(level([null,old],first),{gain:.8,route:'right'},'sin la pista vieja, sigue el último nivel');
+ const fresh={readState:()=>({gain:.6,route:'left'})};assert.deepEqual(level([fresh,old],first),{gain:.6,route:'left'},'con la guía de la nueva, su nivel');
+ const muted={readState:()=>({gain:0,route:'left'})};assert.equal(level([muted],first).gain,0,'silenciada a propósito sigue silenciada');
+ assert.deepEqual(level([{readState(){throw new Error('x');}},old],first),first);
+ console.log('Guide level survives the outgoing song\'s Guide track disappearing: ok');}

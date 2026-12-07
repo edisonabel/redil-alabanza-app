@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {countLabelAt, countSteps, entryCountAt, entryCountPlan, scheduledCountTimes, type CountStep} from '../utils/liveDirectorEntryCount';
+import {countLabelAt, countSteps, entryCountAt, entryCountPlan, readGuideLevel as readLevel, scheduledCountTimes, type CountStep, type GuideLevel as Level} from '../utils/liveDirectorEntryCount';
 import type {GuideAudioGraph} from '../services/DynamicGuidePlayer';
 import {loadCueBuffer} from '../utils/cueAudioLibrary';
 type Options = {
@@ -90,9 +90,10 @@ export function useLiveDirectorEntryCount(options:Options) {
       if(lead&&leadAt!==null&&clock()<leadAt-.02)at(lead,leadAt);
       for(const step of steps){const buffer=buffers.get(step.label)??buffers.get(0);if(buffer)at(buffer,startAt+step.beat*count.beatSeconds);}
     }).catch(()=>{/* sin voz: queda el conteo en pantalla */});
+    let level:Level|null=graph?readLevel([graph],null):null;
     const tick=()=>{
       if(cancelled)return;
-      if(graph&&gain&&left&&right){const state=graph.readState();gain.gain.setTargetAtTime(Math.max(0,Math.min(2,state.gain)),graph.context.currentTime,.005);left.gain.value=state.route==='right'?0:1;right.gain.value=state.route==='right'?1:0;}
+      if(graph&&gain&&left&&right){const state=level=readLevel([latest.current.getGraph(),graph],level);if(state){gain.gain.setTargetAtTime(Math.max(0,Math.min(2,state.gain)),graph.context.currentTime,.005);left.gain.value=state.route==='right'?0:1;right.gain.value=state.route==='right'?1:0;}}
       const time=clock();
       if(time>=endAt+Math.min(.45,count.beatSeconds*.7)){finish();setBeat(null);setTimeout(release,1500);return;}
       const next=time>=endAt?'ENTRA':time>=startAt?countLabelAt(timing,time-startAt):null;
@@ -158,11 +159,11 @@ export function useLiveDirectorEntryCount(options:Options) {
       .filter(beat=>beat.at<songAt-.02);
     let stopClick:(()=>void)|null=null;
     if(context&&clickBeats.length){try{stopClick=o.countClick?.(clickBeats,context)??null;}catch{stopClick=null;}}
-    let playing:Promise<void>|null=null;
+    let playing:Promise<void>|null=null,level:Level|null=graph?readLevel([graph],null):null;
     await new Promise<void>((resolve,reject)=>{
       const tick=()=>{
         if(generation.current!==token)return;
-        if(graph&&gain&&left&&right){const state=graph.readState();gain.gain.setTargetAtTime(Math.max(0,Math.min(2,state.gain)),graph.context.currentTime,.005);left.gain.value=state.route==='right'?0:1;right.gain.value=state.route==='right'?1:0;}
+        if(graph&&gain&&left&&right){const state=level=readLevel([graph],level);if(state){gain.gain.setTargetAtTime(Math.max(0,Math.min(2,state.gain)),graph.context.currentTime,.005);left.gain.value=state.route==='right'?0:1;right.gain.value=state.route==='right'?1:0;}}
         if(!playing&&clock()>=endAt-playLead)playing=latest.current.play();
         const elapsed=clock()-startAt;if(elapsed<0)return;
         if(clock()>=endAt){
