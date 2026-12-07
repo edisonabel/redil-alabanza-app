@@ -21,6 +21,8 @@ import {
   CHORD_PRO_PERSONAL_PREFERENCES_TABLE,
   sanitizeChordProPersonalPreferences,
 } from '../../utils/chordProPersonalPreferences.js';
+import { transposeChordToken } from '../../utils/chordTranspose.js';
+import { deliverPhonePdf, fetchPdf, isPhonePrintDevice, preparePhonePdf, releasePhonePdf, type PhonePdf } from '../../utils/phonePdf';
 
 type PdfEngine = 'v1' | 'v2';
 
@@ -152,23 +154,8 @@ const normalizeCapo = (value: string | number | null | undefined) => {
   return Math.max(0, Math.min(7, Math.round(numeric)));
 };
 
-const transposeChord = (chord: string, steps: number) => {
-  const match = chord.match(/^([A-G][#b]?)(.*)$/);
-  if (!match) return chord;
-
-  let root = match[1];
-  const modifier = match[2];
-
-  if (FLAT_TO_SHARP[root]) root = FLAT_TO_SHARP[root];
-
-  const currentIndex = getNoteIndex(root);
-  if (currentIndex === -1) return chord;
-
-  let nextIndex = (currentIndex + steps) % 12;
-  if (nextIndex < 0) nextIndex += 12;
-
-  return `${NOTES[nextIndex]}${modifier}`;
-};
+// Igual que en Ensayar: también el bajo de los acordes con barra (D/F# → C/E).
+const transposeChord = (chord: string, steps: number) => transposeChordToken(chord, steps);
 
 const isTransposableChordToken = (value: string) => {
   const safeValue = String(value || '').trim();
@@ -320,6 +307,10 @@ export default function ChordProPrintWorkspace({
   const [previewPageCount, setPreviewPageCount] = useState(1);
   const [previewFontSize, setPreviewFontSize] = useState(16);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  // Teléfono: el PDF generado espera aquí un toque para abrir el menú Compartir (Guardar en Archivos, Imprimir…).
+  const [phonePdf, setPhonePdf] = useState<PhonePdf | null>(null);
+  const [phonePdfMessage, setPhonePdfMessage] = useState('');
+  useEffect(() => () => releasePhonePdf(phonePdf), [phonePdf]);
   const [proPresenterLinesPerSlide, setProPresenterLinesPerSlide] = useState<ProPresenterLinesPerSlide>(4);
   const pdfFeedbackTimeoutRef = useRef<number | null>(null);
   const pdfObjectUrlsRef = useRef<string[]>([]);
@@ -347,8 +338,11 @@ export default function ChordProPrintWorkspace({
       if (localValue) {
         const restored = sanitizeChordProPersonalPreferences(JSON.parse(localValue));
         setPersonalNotes(restored.personalNotes);
-        if (restored.targetTone) setTargetTone(restored.targetTone);
-        setSelectedCapo(restored.capoFret);
+        // Desde un evento, el tono y el capo son los del evento (como en Ensayar), no los recordados en este equipo.
+        if (!eventId) {
+          if (restored.targetTone) setTargetTone(restored.targetTone);
+          setSelectedCapo(restored.capoFret);
+        }
         setSheetOptions((current) => ({
           ...current,
           renderMode: restored.renderMode,
@@ -366,7 +360,7 @@ export default function ChordProPrintWorkspace({
     } finally {
       setPersonalPreferencesHydrated(true);
     }
-  }, [personalPreferencesLoadedFromRemote, personalPreferencesStorageKey]);
+  }, [eventId, personalPreferencesLoadedFromRemote, personalPreferencesStorageKey]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !userId || !songId || !personalPreferencesHydrated) return;
@@ -547,7 +541,7 @@ export default function ChordProPrintWorkspace({
 
   const handlePrint = async () => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    if (eventId && eventArrangementState !== 'ready') return;
+    if (eventId && eventArrangementState === 'loading') return;
 
     const payload = {
       chordProText: transposedChordProText,
@@ -563,6 +557,27 @@ export default function ChordProPrintWorkspace({
       sheetOptions,
       fileName: `${buildChordProPdfFileName(title, artist)}.pdf`,
     };
+
+    if (isPhonePrintDevice()) {
+      setIsGeneratingPdf(true);
+      setPhonePdfMessage('');
+      setPhonePdf(null);
+      try {
+        const blob = await fetchPdf(pdfEngine === 'v2' ? '/api/chordpro-print-pdf-v2' : '/api/chordpro-print-pdf', payload);
+        const pdf = preparePhonePdf(blob, payload.fileName);
+        setPhonePdf(pdf);
+        // Si el teléfono todavía acepta este toque, el menú Compartir sale de una vez.
+        const result = await deliverPhonePdf(pdf, { fromTap: false });
+        if (result === 'needs-tap') setPhonePdfMessage('PDF listo. Toca «Guardar o compartir PDF».');
+        else if (result === 'downloaded') setPhonePdfMessage('PDF descargado. Búscalo en Descargas o Archivos.');
+      } catch (error) {
+        console.error('ChordPro phone PDF failed:', error);
+        setPhonePdfMessage(error instanceof Error ? error.message : 'No se pudo generar el PDF. Intenta otra vez.');
+      } finally {
+        setIsGeneratingPdf(false);
+      }
+      return;
+    }
 
     const targetName = 'chordpro-pdf-preview';
     const previewWindow = window.open('', targetName);
@@ -660,7 +675,7 @@ export default function ChordProPrintWorkspace({
 
   const handleExportProPresenterText = () => {
     if (typeof window === 'undefined') return;
-    if (eventId && eventArrangementState !== 'ready') return;
+    if (eventId && eventArrangementState === 'loading') return;
     const text = buildProPresenterText(
       parseChordProSemantic(transposedChordProText),
       proPresenterLinesPerSlide,
@@ -974,13 +989,13 @@ export default function ChordProPrintWorkspace({
         )}
         {eventId && eventArrangementState === 'error' && (
           <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs leading-5 text-amber-700 dark:text-amber-200" role="alert">
-            {eventArrangementError}
+            {eventArrangementError} Se imprime en el orden original de la canción.
           </p>
         )}
         <button
           type="button"
           onClick={handlePrint}
-          disabled={isGeneratingPdf || Boolean(eventId && eventArrangementState !== 'ready')}
+          disabled={isGeneratingPdf || Boolean(eventId && eventArrangementState === 'loading')}
           className={[
             'inline-flex w-full items-center justify-center rounded-2xl px-4 py-3 text-sm font-black transition',
             isDarkTheme
@@ -991,6 +1006,18 @@ export default function ChordProPrintWorkspace({
         >
           {isGeneratingPdf ? 'Generando PDF...' : 'Imprimir PDF'}
         </button>
+        {phonePdf && !isGeneratingPdf ? (
+          <button
+            type="button"
+            onClick={() => { void deliverPhonePdf(phonePdf).then(result => setPhonePdfMessage(result === 'downloaded' ? 'PDF descargado. Búscalo en Descargas o Archivos.' : '')); }}
+            className="mt-2 inline-flex w-full items-center justify-center rounded-2xl border border-sky-500/40 bg-sky-500/10 px-4 py-3 text-sm font-black text-sky-700 transition hover:bg-sky-500/15 dark:text-sky-200"
+          >
+            Guardar o compartir PDF
+          </button>
+        ) : null}
+        {phonePdfMessage ? (
+          <p className={['mt-2 text-center text-xs leading-5', sectionBodyClasses].join(' ')} aria-live="polite">{phonePdfMessage}</p>
+        ) : null}
         <details className={['group mt-2 rounded-2xl border p-3', structurePanelClasses].join(' ')}>
           <summary className={['flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg outline-none [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-sky-400', sectionTitleClasses].join(' ')}>
             <span className="text-xs font-black uppercase tracking-[0.16em]">ProPresenter</span>
@@ -1003,7 +1030,7 @@ export default function ChordProPrintWorkspace({
             <button
               type="button"
               onClick={handleExportProPresenterText}
-              disabled={Boolean(eventId && eventArrangementState !== 'ready')}
+              disabled={Boolean(eventId && eventArrangementState === 'loading')}
               className={[
                 'inline-flex w-full items-center justify-center rounded-2xl border px-4 py-3 text-sm font-bold transition',
                 isDarkTheme

@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { getLiveDirectorEventAccess } from '../../lib/server/live-director-event-permissions.js';
 import { ApiSecurityError, assertRequestBodySize, requireAuthenticatedUser, securityErrorResponse, serviceRoleClient } from '../../lib/server/api-security.js';
@@ -7,6 +7,7 @@ import { getServerAuthTokens } from '../../lib/server/auth-cookies.js';
 import { createSupabaseUserClient } from '../../lib/server/supabase-user-client.js';
 import { readEnv } from '../../lib/server/supabase-env.js';
 import { EVENT_KEY_MP3_ID, EVENT_KEY_PREFIX, isEventKeyCopy, isEventKeyFresh } from '../../utils/liveDirectorEventKey';
+import { eventKeysStorage as r2, readEventKeys } from '../../lib/server/live-director-event-keys';
 
 export const prerender = false;
 
@@ -16,11 +17,6 @@ const PREFIX = EVENT_KEY_PREFIX.slice(0, -1);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TRACK_ID = /^[\w.-]{1,160}$/;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
-const r2 = () => {
-  const endpoint = readEnv('R2_ENDPOINT'), accessKeyId = readEnv('R2_ACCESS_KEY_ID'), secretAccessKey = readEnv('R2_SECRET_ACCESS_KEY'), bucket = readEnv('R2_BUCKET_NAME');
-  if (!endpoint || !accessKeyId || !secretAccessKey || !bucket) throw new ApiSecurityError('Almacenamiento no configurado.', 503);
-  return { bucket, client: new S3Client({ region: 'auto', endpoint, credentials: { accessKeyId, secretAccessKey } }) };
-};
 const publicBase = () => String(readEnv('R2_URL') || 'https://stems.alabanzaredilestadio.com').replace(/\/+$/, '');
 const context = (source: { get?: (k: string) => string | null } | Record<string, unknown>) => {
   const read = (key: string) => String(typeof (source as any).get === 'function' ? (source as any).get(key) || '' : (source as any)[key] || '').trim();
@@ -52,26 +48,7 @@ const removeCopies = async (folder: string, keep: (key: string) => boolean = () 
   } while (token);
 };
 
-// Sin canción: los tonos de todo el evento, para la lista de canciones. El tono no es privado: lo ve
-// cualquier persona con sesión que abra el evento, también quien no está asignado.
-const readEventKeys = async (eventId: string) => {
-  const { bucket, client } = r2();
-  const page = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: `${PREFIX}/${eventId}/`, Delimiter: '/' }));
-  const songIds = (page.CommonPrefixes || []).map(item => item.Prefix!.split('/').at(-2)!).filter(id => UUID.test(id));
-  if (!songIds.length || !serviceRoleClient) return {};
-  const { data } = await serviceRoleClient.from('canciones').select('id,multitrack_session').in('id', songIds);
-  const keys: Record<string, unknown> = {};
-  await Promise.all(songIds.map(async songId => {
-    const stored = await client.send(new GetObjectCommand({ Bucket: bucket, Key: `${PREFIX}/${eventId}/${songId}/key.json` })).catch(() => null);
-    if (!stored) return;
-    const key = JSON.parse(await stored.Body!.transformToString());
-    // Si se volvió a subir la secuencia la copia ya no suena: la lista no puede anunciar ese tono.
-    if (isEventKeyFresh(data?.find(song => song.id === songId)?.multitrack_session, key)) {
-      keys[songId] = { semitones: key.semitones, targetKey: key.targetKey, originalKey: key.originalKey, mp3: key.mp3 };
-    }
-  }));
-  return keys;
-};
+
 
 export const GET: APIRoute = async ({ cookies, url }) => {
   try {

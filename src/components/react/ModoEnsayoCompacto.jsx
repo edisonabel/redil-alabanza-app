@@ -54,6 +54,7 @@ import {
   hasVoiceTransitionConsensus,
   normalizeVoiceToken,
 } from '../../utils/voiceLyricFollower';
+import { buildGuitarShapes, buildPianoShapes, buildPianoVoicing } from '../../utils/chordShapes.js';
 const FONT_PRESETS = {
   grande: {
     section: 'text-[0.78rem] sm:text-[0.82rem] tracking-[0.3em]',
@@ -109,55 +110,6 @@ const OPEN_SHAPE_ROOTS = new Set(['C', 'D', 'E', 'G', 'A']);
 const OPEN_MINOR_ROOTS = new Set(['A', 'D', 'E']);
 const GUITAR_TUNING = ['E', 'A', 'D', 'G', 'B', 'E'];
 const PIANO_WHITE_NOTES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
-const NOTE_INDEX = SHARP_NOTES.reduce((acc, note, index) => {
-  acc[note] = index;
-  return acc;
-}, {});
-const CHORD_QUALITY_INTERVALS = {
-  major: [0, 4, 7],
-  minor: [0, 3, 7],
-  dom7: [0, 4, 7, 10],
-  dom9: [0, 4, 7, 10, 14],
-  maj7: [0, 4, 7, 11],
-  maj9: [0, 4, 7, 11, 14],
-  min7: [0, 3, 7, 10],
-  min9: [0, 3, 7, 10, 14],
-  sus4: [0, 5, 7],
-  sus2: [0, 2, 7],
-  dim: [0, 3, 6],
-  aug: [0, 4, 8],
-  add9: [0, 4, 7, 14],
-  power: [0, 7],
-};
-const OPEN_GUITAR_SHAPES = {
-  A: { label: 'Abierto', frets: ['x', 0, 2, 2, 2, 0], fingers: ['', '', '1', '2', '3', ''] },
-  Am: { label: 'Abierto', frets: ['x', 0, 2, 2, 1, 0], fingers: ['', '', '2', '3', '1', ''] },
-  A7: { label: 'Abierto', frets: ['x', 0, 2, 0, 2, 0], fingers: ['', '', '2', '', '3', ''] },
-  Am7: { label: 'Abierto', frets: ['x', 0, 2, 0, 1, 0], fingers: ['', '', '2', '', '1', ''] },
-  Asus2: { label: 'Abierto', frets: ['x', 0, 2, 2, 0, 0], fingers: ['', '', '1', '2', '', ''] },
-  Asus4: { label: 'Abierto', frets: ['x', 0, 2, 2, 3, 0], fingers: ['', '', '1', '2', '3', ''] },
-  B: { label: 'Cejilla A', frets: ['x', 2, 4, 4, 4, 2], fingers: ['', '1', '3', '3', '3', '1'] },
-  Bm: { label: 'Cejilla A', frets: ['x', 2, 4, 4, 3, 2], fingers: ['', '1', '3', '4', '2', '1'] },
-  B7: { label: 'Abierto', frets: ['x', 2, 1, 2, 0, 2], fingers: ['', '2', '1', '3', '', '4'] },
-  C: { label: 'Abierto', frets: ['x', 3, 2, 0, 1, 0], fingers: ['', '3', '2', '', '1', ''] },
-  Cmaj7: { label: 'Abierto', frets: ['x', 3, 2, 0, 0, 0], fingers: ['', '3', '2', '', '', ''] },
-  C7: { label: 'Abierto', frets: ['x', 3, 2, 3, 1, 0], fingers: ['', '3', '2', '4', '1', ''] },
-  D: { label: 'Abierto', frets: ['x', 'x', 0, 2, 3, 2], fingers: ['', '', '', '1', '3', '2'] },
-  Dm: { label: 'Abierto', frets: ['x', 'x', 0, 2, 3, 1], fingers: ['', '', '', '2', '3', '1'] },
-  D7: { label: 'Abierto', frets: ['x', 'x', 0, 2, 1, 2], fingers: ['', '', '', '2', '1', '3'] },
-  Dm7: { label: 'Abierto', frets: ['x', 'x', 0, 2, 1, 1], fingers: ['', '', '', '2', '1', '1'] },
-  Dsus2: { label: 'Abierto', frets: ['x', 'x', 0, 2, 3, 0], fingers: ['', '', '', '1', '3', ''] },
-  Dsus4: { label: 'Abierto', frets: ['x', 'x', 0, 2, 3, 3], fingers: ['', '', '', '1', '2', '3'] },
-  E: { label: 'Abierto', frets: [0, 2, 2, 1, 0, 0], fingers: ['', '2', '3', '1', '', ''] },
-  Em: { label: 'Abierto', frets: [0, 2, 2, 0, 0, 0], fingers: ['', '2', '3', '', '', ''] },
-  E7: { label: 'Abierto', frets: [0, 2, 0, 1, 0, 0], fingers: ['', '2', '', '1', '', ''] },
-  Em7: { label: 'Abierto', frets: [0, 2, 0, 0, 0, 0], fingers: ['', '2', '', '', '', ''] },
-  Esus4: { label: 'Abierto', frets: [0, 2, 2, 2, 0, 0], fingers: ['', '1', '2', '3', '', ''] },
-  F: { label: 'Cejilla E', frets: [1, 3, 3, 2, 1, 1], fingers: ['1', '3', '4', '2', '1', '1'] },
-  Fm: { label: 'Cejilla E', frets: [1, 3, 3, 1, 1, 1], fingers: ['1', '3', '4', '1', '1', '1'] },
-  G: { label: 'Abierto', frets: [3, 2, 0, 0, 0, 3], fingers: ['3', '2', '', '', '', '4'] },
-  G7: { label: 'Abierto', frets: [3, 2, 0, 0, 0, 1], fingers: ['3', '2', '', '', '', '1'] },
-};
 const TRACK_DEFAULT_GAIN = 1;
 const TRACK_DUCKED_GAIN = 0.38;
 const TRACK_DUCK_IN_DURATION_MS = 3200;
@@ -627,35 +579,6 @@ const parseChordSymbol = (value = '') => {
     bass: bassRoot ? normalizeChordRoot(bassRoot, bassAccidental) : '',
   };
 };
-const getChordQuality = (suffix = '') => {
-  const normalized = String(suffix || '').toLowerCase();
-  if (normalized.includes('sus4') || normalized === 'sus') return 'sus4';
-  if (normalized.includes('sus2')) return 'sus2';
-  if (normalized.includes('dim') || normalized.includes('\u00B0')) return 'dim';
-  if (normalized.includes('aug') || normalized.includes('+')) return 'aug';
-  if (normalized.includes('maj9') || normalized.includes('ma9') || normalized.includes('\u03949')) return 'maj9';
-  if (normalized.includes('maj7') || normalized.includes('ma7') || normalized.includes('\u03947')) return 'maj7';
-  if (normalized.includes('m9') || normalized.includes('min9') || normalized.includes('-9')) return 'min9';
-  if (normalized.includes('m7') || normalized.includes('min7') || normalized.includes('-7')) return 'min7';
-  if (normalized.includes('add9')) return 'add9';
-  if (normalized.includes('9')) return 'dom9';
-  if (normalized.includes('7')) return 'dom7';
-  if (normalized === '5') return 'power';
-  if (normalized.startsWith('m') || normalized.startsWith('min') || normalized.startsWith('-')) return 'minor';
-  return 'major';
-};
-const getChordOpenShapeKey = (parsedChord) => {
-  if (!parsedChord) return '';
-  const quality = getChordQuality(parsedChord.suffix);
-  if (quality === 'major') return parsedChord.root;
-  if (quality === 'minor') return `${parsedChord.root}m`;
-  if (quality === 'dom7') return `${parsedChord.root}7`;
-  if (quality === 'maj7') return `${parsedChord.root}maj7`;
-  if (quality === 'min7') return `${parsedChord.root}m7`;
-  if (quality === 'sus2') return `${parsedChord.root}sus2`;
-  if (quality === 'sus4') return `${parsedChord.root}sus4`;
-  return `${parsedChord.root}${parsedChord.suffix}`;
-};
 const normalizeFrets = (frets = []) => {
   const numericFrets = frets.filter((fret) => Number.isFinite(Number(fret))).map(Number);
   const fretted = numericFrets.filter((fret) => fret > 0);
@@ -679,137 +602,11 @@ const normalizeFrets = (frets = []) => {
     )),
   };
 };
-const getBarreFretFromRoot = (root = '', stringRoot = 'E') => {
-  const rootIndex = SHARP_NOTES.indexOf(root);
-  const stringIndex = SHARP_NOTES.indexOf(stringRoot);
-  if (rootIndex < 0 || stringIndex < 0) return 1;
-  const fret = (rootIndex - stringIndex + 12) % 12;
-  return fret === 0 ? 12 : fret;
-};
-const buildEBarreShape = (parsedChord) => {
-  const quality = getChordQuality(parsedChord?.suffix);
-  const fret = getBarreFretFromRoot(parsedChord?.root, 'E');
-  const shapeMap = {
-    major: [fret, fret + 2, fret + 2, fret + 1, fret, fret],
-    minor: [fret, fret + 2, fret + 2, fret, fret, fret],
-    dom7: [fret, fret + 2, fret, fret + 1, fret, fret],
-    maj7: [fret, fret + 2, fret + 1, fret + 1, fret, fret],
-    min7: [fret, fret + 2, fret, fret, fret, fret],
-    sus4: [fret, fret + 2, fret + 2, fret + 2, fret, fret],
-    sus2: [fret, fret + 2, fret + 2, fret, fret, fret],
-    power: [fret, fret + 2, fret + 2, 'x', 'x', 'x'],
-  };
-  return {
-    label: quality === 'power' ? 'Power' : 'Cejilla E',
-    frets: shapeMap[quality] || shapeMap.major,
-    fingers: ['1', '3', '4', '2', '1', '1'],
-  };
-};
-const buildABarreShape = (parsedChord) => {
-  const quality = getChordQuality(parsedChord?.suffix);
-  const fret = getBarreFretFromRoot(parsedChord?.root, 'A');
-  const shapeMap = {
-    major: ['x', fret, fret + 2, fret + 2, fret + 2, fret],
-    minor: ['x', fret, fret + 2, fret + 2, fret + 1, fret],
-    dom7: ['x', fret, fret + 2, fret, fret + 2, fret],
-    maj7: ['x', fret, fret + 2, fret + 1, fret + 2, fret],
-    min7: ['x', fret, fret + 2, fret, fret + 1, fret],
-    sus4: ['x', fret, fret + 2, fret + 2, fret + 3, fret],
-    sus2: ['x', fret, fret + 2, fret + 2, fret, fret],
-    power: ['x', fret, fret + 2, fret + 2, 'x', 'x'],
-  };
-  return {
-    label: quality === 'power' ? 'Power A' : 'Cejilla A',
-    frets: shapeMap[quality] || shapeMap.major,
-    fingers: ['', '1', '3', '4', '4', '1'],
-  };
-};
-const shapeSignature = (shape) => JSON.stringify(shape?.frets || []);
-const buildGuitarVariations = (chord = '') => {
-  const parsed = parseChordSymbol(chord);
-  if (!parsed) return [];
-  const candidates = [];
-  const openShape = OPEN_GUITAR_SHAPES[getChordOpenShapeKey(parsed)];
-  if (openShape) candidates.push(openShape);
-  candidates.push(buildEBarreShape(parsed), buildABarreShape(parsed));
-  const seen = new Set();
-  return candidates
-    .filter(Boolean)
-    .filter((shape) => {
-      const signature = shapeSignature(shape);
-      if (seen.has(signature)) return false;
-      seen.add(signature);
-      return true;
-    })
-    .slice(0, 4);
-};
-const getChordNoteNames = (chord = '') => {
-  const parsed = parseChordSymbol(chord);
-  if (!parsed) return [];
-  const rootIndex = NOTE_INDEX[parsed.root];
-  if (rootIndex < 0) return [];
-  const intervals = CHORD_QUALITY_INTERVALS[getChordQuality(parsed.suffix)] || CHORD_QUALITY_INTERVALS.major;
-  return intervals.map((interval) => SHARP_NOTES[(rootIndex + interval) % 12]);
-};
-const midiToNoteName = (midi = 60) => (
-  SHARP_NOTES[((Number(midi) % 12) + 12) % 12]
-);
-const noteToMidi = (note = 'C', octave = 4) => {
-  const noteIndex = NOTE_INDEX[note];
-  if (!Number.isFinite(noteIndex)) return 60;
-  return (Number(octave) + 1) * 12 + noteIndex;
-};
-const getRootMidi = (root = 'C') => {
-  const noteIndex = NOTE_INDEX[root];
-  if (!Number.isFinite(noteIndex)) return 60;
-  return noteToMidi(root, noteIndex >= NOTE_INDEX.A ? 3 : 4);
-};
-const buildPianoVoicing = (chord = '', rotation = 0) => {
-  const parsed = parseChordSymbol(chord);
-  if (!parsed) return { midiNotes: [], noteNames: [] };
-  const rootMidi = getRootMidi(parsed.root);
-  const intervals = CHORD_QUALITY_INTERVALS[getChordQuality(parsed.suffix)] || CHORD_QUALITY_INTERVALS.major;
-  const chordTones = intervals.map((interval) => rootMidi + interval);
-  const safeRotation = Math.max(0, Math.min(Number(rotation) || 0, Math.max(chordTones.length - 1, 0)));
-  const rotatedTones = [
-    ...chordTones.slice(safeRotation),
-    ...chordTones.slice(0, safeRotation).map((midi) => midi + 12),
-  ];
-  const upperTones = parsed.bass
-    ? rotatedTones.filter((midi) => midiToNoteName(midi) !== parsed.bass)
-    : rotatedTones;
-  const midiNotes = [...upperTones];
-
-  if (parsed.bass) {
-    let bassMidi = getRootMidi(parsed.bass);
-    const firstUpperTone = upperTones[0] || rotatedTones[0] || rootMidi;
-    while (bassMidi >= firstUpperTone) {
-      bassMidi -= 12;
-    }
-    while (firstUpperTone - bassMidi > 12) {
-      bassMidi += 12;
-    }
-    midiNotes.unshift(bassMidi);
-  }
-
-  const dedupedMidiNotes = midiNotes.filter((midi, index, source) => (
-    source.findIndex((candidate) => candidate === midi) === index
-  ));
-
-  return {
-    midiNotes: dedupedMidiNotes,
-    noteNames: dedupedMidiNotes.map(midiToNoteName),
-  };
-};
-const buildPianoVariations = (chord = '') => {
-  const notes = getChordNoteNames(chord);
-  if (notes.length === 0) return [];
-  const rotations = [0, 1, 2].filter((rotation) => rotation < notes.length);
-  return rotations.map((rotation) => ({
-    label: rotation === 0 ? 'Triada' : `Inversión ${rotation}`,
-    ...buildPianoVoicing(chord, rotation),
-  }));
-};
+// Digitaciones de guitarra y voces de piano: src/utils/chordShapes.js (revisado nota por nota en
+// scripts/test-chord-shapes.mjs). Antes vivían aquí como una tabla que solo entendía triadas y 7.as.
+const buildGuitarVariations = (chord = '') => buildGuitarShapes(chord);
+const buildPianoVariations = (chord = '') => buildPianoShapes(chord);
+const midiToNoteName = (midi = 60) => SHARP_NOTES[((Number(midi) % 12) + 12) % 12];
 const buildChordLibrary = (chords = []) => {
   const seen = new Set();
   return chords

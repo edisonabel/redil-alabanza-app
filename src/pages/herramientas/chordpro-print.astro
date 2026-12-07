@@ -12,6 +12,7 @@ import {
   DEFAULT_CHORD_PRO_PERSONAL_PREFERENCES,
   sanitizeChordProPersonalPreferences,
 } from '../../utils/chordProPersonalPreferences.js';
+import { readEventKeys } from '../../lib/server/live-director-event-keys';
 
 const requestedSongId = Astro.url.searchParams.get('song')?.trim() || '';
 const requestedEventId = Astro.url.searchParams.get('event')?.trim() || '';
@@ -168,8 +169,20 @@ if (requestedSongId) {
         }));
       }
 
+      // Igual que en Ensayar: el tono del evento es la base y el ajuste personal se suma encima.
+      let eventSemitones = 0;
+      if (requestedEventId) {
+        try {
+          const eventKey = (await readEventKeys(requestedEventId))[String(songRow.id ?? requestedSongId)];
+          eventSemitones = Number.isInteger(eventKey?.semitones) ? Number(eventKey!.semitones) : 0;
+        } catch (error) {
+          console.error('ChordPro print: event key unavailable:', error);
+        }
+      }
       const originalTone = normalizeKeyToAmerican(songRow.tonalidad || '');
-      const targetTone = transposeTone(originalTone, personalSettings.transposeSteps);
+      const targetTone = transposeTone(originalTone, eventSemitones + personalSettings.transposeSteps);
+      // Desde un evento manda el tono de ese evento (lo que se ve en Ensayar), no el último guardado en esta hoja.
+      const useEventTone = Boolean(requestedEventId);
       initialSong = {
         id: String(songRow.id ?? requestedSongId),
         titulo: String(songRow.titulo || ''),
@@ -185,10 +198,12 @@ if (requestedSongId) {
         eventId: requestedEventId,
         chartPreferences: {
           ...chartPreferences,
-          targetTone: chartPreferences.targetTone || targetTone,
-          capoFret: chartPreferences.targetTone || chartPreferences.capoFret > 0
-            ? chartPreferences.capoFret
-            : personalSettings.capoFret,
+          targetTone: useEventTone ? targetTone : chartPreferences.targetTone || targetTone,
+          capoFret: useEventTone
+            ? personalSettings.capoFret
+            : chartPreferences.targetTone || chartPreferences.capoFret > 0
+              ? chartPreferences.capoFret
+              : personalSettings.capoFret,
         },
         chartPreferencesRemoteAvailable,
         chartPreferencesLoadedFromRemote,
