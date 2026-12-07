@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { deliverPhonePdf, fetchPdf, isPhonePrintDevice, preparePhonePdf, releasePhonePdf } from '../../utils/phonePdf';
 import { ArrowLeft, CalendarDays, ChevronDown, ChevronRight, ChevronUp, Clock3, ExternalLink, FileText, GripVertical, ListMusic, Loader2, Mic2, Play, Plus, Printer, RadioReceiver, Share2, X, Zap } from 'lucide-react';
 import ModoEnsayoCompacto from './ModoEnsayoCompacto.jsx';
 import { useEventKeys } from '../../hooks/useEventKeys';
@@ -711,6 +712,10 @@ export default function EnsayoHub({
   const [setlistRenderMode, setSetlistRenderMode] = useState('chords-lyrics');
   const [personalSongSettings, setPersonalSongSettings] = useState({});
   const [isGeneratingSetlistPdf, setIsGeneratingSetlistPdf] = useState(false);
+  // Teléfono: el PDF del setlist espera un toque para abrir el menú Compartir (Guardar en Archivos, Imprimir…).
+  const [setlistPhonePdf, setSetlistPhonePdf] = useState(null);
+  const [setlistPhoneMessage, setSetlistPhoneMessage] = useState('');
+  useEffect(() => () => releasePhonePdf(setlistPhonePdf), [setlistPhonePdf]);
   const [setlistPrintError, setSetlistPrintError] = useState('');
 
   const queueSongsRef = useRef([]);
@@ -1378,8 +1383,11 @@ export default function EnsayoHub({
     setIsGeneratingSetlistPdf(true);
     setSetlistPrintError('');
 
+    const onPhone = isPhonePrintDevice();
+    setSetlistPhoneMessage('');
+    setSetlistPhonePdf(null);
     let previewWindow = null;
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && !onPhone) {
       previewWindow = window.open('', 'redil-setlist-pdf-v2');
       const writableDocument = /** @type {{ write?: (html: string) => void }} */ (previewWindow?.document);
       writableDocument?.write?.('<!doctype html><title>Generando PDF</title><body style="font-family:system-ui;margin:32px;color:#18181b">Generando PDF del setlist...</body>');
@@ -1479,8 +1487,18 @@ export default function EnsayoHub({
         }),
       };
 
-      if (isMobilePrintDevice()) {
-        openBrowserPrintFallback(payload);
+      if (onPhone) {
+        // Con la app instalada el teléfono no imprime desde la página: se genera el PDF y se comparte.
+        try {
+          const pdf = preparePhonePdf(await fetchPdf('/api/chordpro-print-setlist-pdf-v2', payload), fileName);
+          setSetlistPhonePdf(pdf);
+          const result = await deliverPhonePdf(pdf, { fromTap: false });
+          if (result === 'needs-tap') setSetlistPhoneMessage('PDF listo. Toca «Guardar o compartir PDF».');
+          else if (result === 'downloaded') setSetlistPhoneMessage('PDF descargado. Búscalo en Descargas o Archivos.');
+        } catch (phoneError) {
+          console.error('EnsayoHub setlist phone PDF failed:', phoneError);
+          setSetlistPrintError(phoneError?.message || 'No se pudo generar el PDF del setlist. Intenta otra vez.');
+        }
         return;
       }
 
@@ -2320,6 +2338,19 @@ export default function EnsayoHub({
                   {isGeneratingSetlistPdf ? 'Generando' : 'Generar PDF'}
                 </button>
               </div>
+              {setlistPhonePdf && !isGeneratingSetlistPdf && (
+                <button
+                  type="button"
+                  onClick={() => { void deliverPhonePdf(setlistPhonePdf).then((result) => setSetlistPhoneMessage(result === 'downloaded' ? 'PDF descargado. Búscalo en Descargas o Archivos.' : '')); }}
+                  className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-brand/30 bg-brand/10 px-4 text-sm font-black text-brand transition-colors hover:bg-brand/15"
+                >
+                  <Share2 className="h-4 w-4" />
+                  Guardar o compartir PDF
+                </button>
+              )}
+              {setlistPhoneMessage && (
+                <p className="mt-2 text-center text-xs font-semibold text-zinc-500 dark:text-zinc-400" aria-live="polite">{setlistPhoneMessage}</p>
+              )}
             </div>
           </div>
         </div>
