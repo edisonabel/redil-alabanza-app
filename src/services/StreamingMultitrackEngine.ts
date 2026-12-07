@@ -3519,7 +3519,7 @@ export class StreamingMultitrackEngine {
       },
       readState: () => {
         const index = this.trackIndexById.get(trackId), track = index === undefined ? undefined : this.trackStates[index];
-        if (!track) return { gain: 0, route: 'left' };
+        if (!track) return { gain: 0, route: 'left', missing: true };
         const silent = track.muted || (this.soloTrackIds.size > 0 && !this.soloTrackIds.has(trackId));
         return { gain: silent ? 0 : track.volume * (this.groupGains.get(trackId) ?? 1), route: track.outputRoute };
       },

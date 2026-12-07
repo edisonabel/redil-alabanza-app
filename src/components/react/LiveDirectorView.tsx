@@ -4090,8 +4090,15 @@ export function LiveDirectorView({
   }, [songPadKey]);
   // Guía dinámica al tocar de corrido: nombre de la siguiente sección y «1, 2, 3, 4» en el compás anterior.
   // Antes de la primera sección (la entrada de la canción) anuncia esa misma, también con conteo.
+  // Canción cuya entrada ya contó la anterior en un cambio preparado (ver scheduleCount).
+  const switchEntryCountRef = useRef<string | null>(null);
   const nextSectionCuePlan = (time: number) => {
     const first = resolvedSections[0];
+    // La entrada de esta canción ya se contó desde la anterior (cambio preparado): la voz no la repite.
+    if (switchEntryCountRef.current === songId) {
+      if (first && time < first.startTime) return null;
+      switchEntryCountRef.current = null;
+    }
     // Si la cuenta de entrada va en la pausa (no cabe sonando), la voz no la repite al arrancar.
     if (first && time < first.startTime) return entryCountEnabled && !entryCountPlan(bpm, shownMeter, entryUnoSeconds, entryCountBars)?.recorded ? null
       : { id: `entry:${first.id}`, boundary: first.startTime, name: first.name, countIn: true, countBars: entryCountBars };
@@ -4213,11 +4220,15 @@ export function LiveDirectorView({
       // Sobreponer / Cruzada: el compás de conteo termina en el «1» de la canción nueva (con arreglo, su primera sección).
       const count=plan?{beats:plan.beats,beatSeconds:plan.beatSeconds,barBeats:plan.barBeats,steps:plan.steps,barLength:meter?.numerator??4,
         entryOffset:!arranged&&typeof uno==='number'&&uno>startSeconds?uno-startSeconds:0,
-        leadName:(arranged??source)?.find(section=>section.endTime>Math.max(startSeconds,arranged?0:uno??0)+.01)?.name}:null;
+        leadName:(arranged??source)?.find(section=>section.endTime>Math.max(startSeconds,arranged?0:uno??0)+.01)?.name,songId:id}:null;
       preparedClickSwitchRef.current={target:startSeconds,settings:tracks.some(isClickLikeTrack)?null:preparedVirtualClick(id,session,timing)};
-      return {tracks,startSeconds,count,recordedEntry:!timing || !arranged && !!entryCountPlan(timing?.bpm??bpm,meter,uno,bars)?.recorded};
+      return {tracks,startSeconds,count,digitalEntry:bars===ENTRY_COUNT_BARS,recordedEntry:!timing || !arranged && !!entryCountPlan(timing?.bpm??bpm,meter,uno,bars)?.recorded};
     }:undefined,
-    scheduleCount:(untilSeconds,count)=>entryCount.schedule(untilSeconds+(count.entryOffset??0),count,count.leadName?dynamicGuide.cueBuffer(count.leadName):null),
+    scheduleCount:(untilSeconds,count)=>{
+      const stop=entryCount.schedule(untilSeconds+(count.entryOffset??0),count,count.leadName?dynamicGuide.cueBuffer(count.leadName):null);
+      switchEntryCountRef.current=stop&&count.songId?count.songId:null;
+      return stop?()=>{if(switchEntryCountRef.current===count.songId)switchEntryCountRef.current=null;stop();}:null;
+    },
     prepareAudio:selectedMultitrackEngine.prepareSongChange, prepareRestart:pause=>{
       const start=arrangementEntries?resolvedSections[0]?.startTime??0:0;preparedClickSwitchRef.current={target:start};
       return selectedMultitrackEngine.prepareRestart!(pause,start);

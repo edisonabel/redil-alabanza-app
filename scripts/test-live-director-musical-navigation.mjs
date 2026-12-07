@@ -27,6 +27,12 @@ await page.evaluate(c=>{window.clock=7;window.dest={recordedEntry:true,count:c};
 assert.equal(await page.evaluate(()=>window.scheduledCounts.length),2,'La canción que cuenta en su audio no lleva conteo agregado');await page.evaluate(()=>window.ctrl.cancel());
 await page.evaluate(c=>{window.clock=7;window.dest={recordedEntry:false,count:c};window.job=window.ctrl.arm('song','link','Link')},count);await tick();await page.evaluate(()=>window.loaded());await tick();
 assert.equal(await page.evaluate(()=>window.scheduledCounts.length),2,'AutoLink sigue contando en la pausa');await page.evaluate(()=>window.ctrl.cancel());
+// Guía digital: aunque la nueva cuente sobre su intro, se cuenta desde la anterior (su voz nace tarde).
+await page.evaluate(c=>{window.clock=7;window.dest={recordedEntry:true,digitalEntry:true,count:c};window.job=window.ctrl.arm('song','fast','Fast',{mode:'overlap',seconds:5})},count);await tick();await page.evaluate(()=>window.loaded());await tick();
+assert.equal(await page.evaluate(()=>window.scheduledCounts.length),3,'Sobreponer con guía digital: conteo agendado');await page.evaluate(()=>window.ctrl.cancel());
+await page.evaluate(c=>{window.clock=7;window.dest={recordedEntry:true,digitalEntry:true,count:c};window.job=window.ctrl.arm('song','auto','Auto')},count);await tick();await page.evaluate(()=>window.loaded());await tick();
+assert.equal(await page.evaluate(()=>window.scheduledCounts.length),4,'AutoLink con guía digital que cuenta en su intro: conteo agendado');
+await page.evaluate(()=>window.completed(true));await tick();assert.deepEqual(await page.evaluate(()=>window.selected.at(-1)),{id:'auto',recorded:true},'sigue sonando, sin pausa');
 console.log('Sobreponer / Cruzada count the new song over the old one\'s end: ok');
 console.log('Musical navigation waits for ready PCM, selects a future bar, restarts at section end and cancels stale loads: ok');
 }finally{await browser.close();}

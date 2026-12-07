@@ -5,7 +5,8 @@ import { loadCueBuffer } from '../utils/cueAudioLibrary';
 import { guideCountForBoundary, guideCountPulse, type GuideCountSeries } from '../utils/liveDirectorGuideCounts';
 export type GuideAudioGraph = {
   context: AudioContext; destination: AudioNode;
-  readState: () => { gain: number; route: TrackOutputRoute };
+  /** `missing`: la pista Guide ya no está en el motor (entró otra canción); no dice nada de su nivel. */
+  readState: () => { gain: number; route: TrackOutputRoute; missing?: boolean };
   setOverride: (enabled: boolean) => void;
   scheduleRecordedGuideDuck: (startAudioTime: number, endAudioTime: number, boundarySeconds?: number, voiceEndAudioTime?: number) => Promise<void>;
   clearRecordedGuideDuck: () => void;
@@ -88,6 +89,8 @@ export class DynamicGuidePlayer {
   }
   syncMix() {
     const { context } = this.graph, state = this.graph.readState();
+    // Al entrar otra canción la pista de esta deja de existir: la voz no se calla por eso (sigue su último nivel).
+    if (state.missing) return;
     const gain = Math.max(0, Math.min(2, state.gain));
     if (!Number.isFinite(this.previousGain) || Math.abs(gain - this.previousGain) > .0001) {
       if (gain === 0) {
