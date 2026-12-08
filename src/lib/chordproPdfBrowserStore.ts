@@ -6,6 +6,9 @@ const MAX_ITEM_AGE_MS = 1000 * 60 * 20;
 
 const getStorageKey = (token: string) => `${STORAGE_PREFIX}${token}`;
 
+// The server PDF route hands the payload to its headless browser under this key.
+export const getChordProPdfBrowserStorageKey = getStorageKey;
+
 const getStorage = () => {
   if (typeof window === 'undefined') return null;
   try {
