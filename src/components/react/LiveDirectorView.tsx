@@ -134,6 +134,15 @@ import { getManualPulseBpm } from '../../utils/liveDirectorManualSongs';
 import { clamp, formatClock, formatCompact } from '../../utils/liveDirectorTimeFormat';
 import { isCongregationCueTrack, mixerRoleRank, stemPriorityRank } from '../../utils/liveDirectorStemPriority';
 import { MIXER_TRACKS, buildMixerTrackMeta, type MixerTrackMeta } from '../../utils/liveDirectorMixerTrackMeta';
+import {
+  INSTRUCTION_KEYS,
+  INSTRUCTION_SHIFT_KEYS,
+  INSTRUCTION_SHORTCUT_LABELS,
+  pressLiveDirectorControl,
+  shouldIgnoreDragScrollTarget,
+  shouldIgnoreKeyboardShortcutTarget,
+  shouldIgnoreSectionKeyboardTarget,
+} from '../../utils/liveDirectorKeyboard';
 
 type SectionVisual = SongStructure & {
   id: string;
@@ -349,27 +358,6 @@ const MASTER_VOLUME_STORAGE_KEY = 'redil:live-director:master-volume:v1';
 // Preparar la siguiente canción toma unos segundos: si la última sección es más corta (un «Final» de 2
 // compases), se prepara desde la sección anterior. El cambio igual cae al final de la canción.
 const CHAIN_LEAD_SECONDS = 12;
-// Instrucciones «se dicen ahora»: toda la fila de encima del espacio (posición física, sirve igual en
-// teclado español e inglés). Lógica: Z baja / X sube (con Shift, el tono), C A capella, V última Vez,
-// B entra Batería, M Mantener; los instrumentos van juntos con Shift (B N M ,).
-const INSTRUCTION_KEYS: Record<string, string> = {
-  KeyZ: 'softly', KeyX: 'build', KeyC: 'a-capella', KeyV: 'last-time', KeyB: 'drums-in', KeyN: 'all-in', KeyM: 'hold',
-  Comma: 'break', Period: 'hits', Slash: 'big-ending',
-};
-const INSTRUCTION_SHIFT_KEYS: Record<string, string> = {
-  KeyZ: 'key-change-down', KeyX: 'key-change-up', KeyC: 'swell', KeyB: 'drums', KeyN: 'bass', KeyM: 'keys', Comma: 'guitar',
-};
-const keyCodeLabel = (code: string) => code === 'Comma' ? ',' : code === 'Period' ? '.' : code === 'Slash' ? '-' : code.replace(/^Key/, '');
-const INSTRUCTION_SHORTCUT_LABELS: Record<string, string> = Object.fromEntries([
-  ...Object.entries(INSTRUCTION_KEYS).map(([code, key]) => [key, keyCodeLabel(code)]),
-  ...Object.entries(INSTRUCTION_SHIFT_KEYS).map(([code, key]) => [key, `⇧${keyCodeLabel(code)}`]),
-]);
-// Pulsa el botón de la pantalla: mismo comportamiento que con el ratón, incluido cuando está deshabilitado.
-const pressLiveDirectorControl = (selector: string) => {
-  const control = document.querySelector<HTMLButtonElement>(selector);
-  if (!control || control.disabled) return false;
-  control.click(); return true;
-};
 // The internal pad masters are intentionally lush, but their raw gain is too hot
 // for live control. Apply a fixed -8 dB trim before the pad reaches either engine.
 const INTERNAL_PAD_GAIN_TRIM = Math.pow(10, -8 / 20);
@@ -482,33 +470,6 @@ const readStableStreamingTelemetryTime = (telemetry: SharedStreamingTelemetry) =
   }
 
   return currentTime;
-};
-
-const shouldIgnoreDragScrollTarget = (target: EventTarget | null) => {
-  return target instanceof Element &&
-    Boolean(
-      target.closest(
-        'button, input, a, label, textarea, select, [role="button"], [role="slider"], [data-no-drag-scroll="true"]',
-      ),
-    );
-};
-
-const shouldIgnoreKeyboardShortcutTarget = (target: EventTarget | null) => {
-  return target instanceof Element &&
-    Boolean(
-      target.closest(
-        'input, textarea, select, button, a, [contenteditable="true"], [role="textbox"], [data-live-director-shortcuts="off"]',
-      ),
-    );
-};
-
-const shouldIgnoreSectionKeyboardTarget = (target: EventTarget | null) => {
-  return target instanceof Element &&
-    Boolean(
-      target.closest(
-        'input, textarea, select, [contenteditable="true"], [role="textbox"], [role="slider"], [data-live-director-shortcuts="off"]',
-      ),
-    );
 };
 
 const buildTrackOutputRouteMap = (
