@@ -21,6 +21,8 @@
     "local:start": "node scripts/start-local-server.mjs",
     "local:url": "node scripts/print-lan-url.mjs",
     "check": "astro check --minimumFailingSeverity error",
+    "test:ci": "node scripts/run-ci-tests.mjs",
+    "test:chord-shapes": "node scripts/test-chord-shapes.mjs",
     "test:authorization": "node scripts/test-authorization-boundaries.mjs",
     "test:team-leadership": "node scripts/test-team-leadership-permissions.mjs",
     "test:auth-session": "node scripts/test-auth-session-bridge.mjs",

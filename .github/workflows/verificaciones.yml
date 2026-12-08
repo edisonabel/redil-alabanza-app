@@ -1,0 +1,41 @@
+# Verificaciones automáticas: en cada PR y en cada cambio a main, GitHub corre las pruebas que no
+# necesitan claves ni navegador (npm run test:ci) y confirma que la app compila (npm run build).
+# No despliega nada ni toca Netlify, Supabase ni R2: solo lee el código.
+name: Verificaciones
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verificaciones-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Pruebas y compilación
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+
+      - name: Pruebas (sin claves ni navegador)
+        run: npm run test:ci
+
+      - name: Compilar la app
+        run: npm run build
