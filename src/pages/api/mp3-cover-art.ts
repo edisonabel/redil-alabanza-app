@@ -22,8 +22,7 @@ const isAllowedCoverHost = (hostname: string) => {
   const host = hostname.toLowerCase();
   return (
     DRIVE_HOSTS.has(host) ||
-    host === 'stems.alabanzaredilestadio.com' ||
-    host.endsWith('.r2.dev')
+    host === 'stems.alabanzaredilestadio.com'
   );
 };
 
