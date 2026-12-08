@@ -28,7 +28,7 @@ const isAllowedDriveHost = (hostname: string) => {
 
 const isAllowedR2Host = (hostname: string) => {
   const host = (hostname || '').toLowerCase();
-  return host === R2_AUDIO_HOST || host.endsWith('.r2.dev');
+  return host === R2_AUDIO_HOST;
 };
 
 const isAllowedAudioProxyHost = (hostname: string) => (

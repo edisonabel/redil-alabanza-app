@@ -1,43 +1,64 @@
-# Astro Starter Kit: Minimal
+# Redil Alabanza
 
-```sh
-npm create astro@latest -- --template minimal
-```
+App del ministerio de alabanza: programación y equipos, repertorio con ChordPro, ensayo con
+multipistas, director en vivo (LIVE), monitor, impresión de hojas y herramientas como la biblioteca
+de acordes. Se usa en vivo en los servicios, así que **main siempre tiene que estar sano**.
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+- **Astro 7** (SSR) con islas de **React 19** y **Tailwind CSS v4**
+- **Supabase**: sesión, base de datos con RLS y funciones
+- **Netlify**: hosting y funciones del servidor; publica solo cada cambio en `main`
+- **Cloudflare R2** (`stems.alabanzaredilestadio.com`): audio y stems
+- PWA con notificaciones push; envoltura iOS con Capacitor (`ios/`)
 
-## 🚀 Project Structure
+El mapa detallado del código está en [MAPA_CODEBASE_ALABANZA.md](MAPA_CODEBASE_ALABANZA.md).
 
-Inside of your Astro project, you'll see the following folders and files:
+## Empezar
 
-```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
-```
+1. Node 24 (el mismo que usan las verificaciones de GitHub).
+2. `npm ci` (agrega `PUPPETEER_SKIP_DOWNLOAD=true` si no vas a generar PDFs en local).
+3. Copia `.env.example` a `.env` y completa los valores. **Nunca subas `.env`.**
+   `SUPABASE_SERVICE_ROLE_KEY` es la clave de servicio de la base real: no la uses para pruebas.
+4. `npm run dev` y abre la dirección que muestra la terminal.
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+Para usar una Mac como servidor dentro de la misma red Wi-Fi, mira
+[docs/local-mac-server.md](docs/local-mac-server.md).
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+## Comandos
 
-Any static assets, like images, can be placed in the `public/` directory.
+| Comando | Qué hace |
+| --- | --- |
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` | Compila la app como en Netlify (revisa además que no se cuelen archivos privados) |
+| `npm run test:ci` | Todas las pruebas que no necesitan claves, servidor ni navegador |
+| `npm run test:<nombre>` | Una prueba suelta; la lista está en `package.json` |
+| `npm run check` | Revisión de tipos (hoy tiene errores viejos, todavía no bloquea) |
 
-## 🧞 Commands
+Las pruebas `*-browser` abren un navegador contra el servidor local y necesitan una sesión iniciada:
+se corren a mano. `npm run test:authorization` usa la base real con la clave de servicio: no la
+corras sin saber exactamente qué hace.
 
-All commands are run from the root of the project, from a terminal:
+## Verificaciones automáticas
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+En cada PR y en cada cambio a `main`, GitHub corre `npm run test:ci` y `npm run build`
+([.github/workflows/verificaciones.yml](.github/workflows/verificaciones.yml)). No despliega nada ni
+toca Netlify, Supabase o R2. Una prueba nueva `test:*` entra sola; para dejar una fuera hay que
+anotarla con su motivo en [scripts/run-ci-tests.mjs](scripts/run-ci-tests.mjs).
 
-## 👀 Want to learn more?
+## Publicar
 
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+1. Trabaja en una rama y abre un PR hacia `main`.
+2. Espera las verificaciones en verde y la vista previa de Netlify.
+3. Al unir el PR a `main`, Netlify publica la app en unos minutos.
+
+Evita publicar cambios grandes del director en vivo, el ensayo o el audio la semana de un servicio.
+
+## Base de datos
+
+Las migraciones están en [migrations/](migrations/) y se aplican a mano en Supabase. La base es
+compartida con la app en vivo: **ninguna migración se aplica sin revisarla y aprobarla antes.**
+
+## Más documentación
+
+- [docs/chordpro-importar.md](docs/chordpro-importar.md) y
+  [docs/chordpro-print-invariants.md](docs/chordpro-print-invariants.md): ChordPro e impresión
+- [docs/reaper/LEEME.md](docs/reaper/LEEME.md): mapear secciones desde REAPER
