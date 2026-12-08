@@ -131,6 +131,8 @@ import type {
   LiveDirectorManualTempo,
 } from '../../utils/liveDirectorManualSongs';
 import { getManualPulseBpm } from '../../utils/liveDirectorManualSongs';
+import { clamp, formatClock, formatCompact } from '../../utils/liveDirectorTimeFormat';
+import { isCongregationCueTrack, mixerRoleRank, stemPriorityRank } from '../../utils/liveDirectorStemPriority';
 
 type MixerTrackMeta = {
   id: string;
@@ -381,44 +383,6 @@ const INTERNAL_PAD_GAIN_TRIM = Math.pow(10, -8 / 20);
 const INTERNAL_PAD_CROSSFADE_SECONDS = 6;
 const INTERNAL_PAD_CROSSFADE_MS = INTERNAL_PAD_CROSSFADE_SECONDS * 1000;
 
-// Priority buckets for auto-disabling extras when a session has more
-// enabled stems than the platform can run. Lower number = more important
-// (kept in the mix). Names are matched case-insensitively; anything not
-// matched falls into the generic bucket and loses ties to recognized
-// roles. The list mirrors the roles that are essential for live worship:
-// click → guide → rhythm section → voices → harmonic → colour.
-const STEM_PRIORITY_RULES: Array<{ rank: number; pattern: RegExp }> = [
-  { rank: 0, pattern: /\b(click|clic|clcik|tempo|metro|metronom[oe]?)\b/i },
-  { rank: 1, pattern: /\b(gu[ií]a|guide|cue|count[- ]?in|count)\b/i },
-  { rank: 2, pattern: /\b(bater[ií]a|drum|kick|snare|toms?|overhead|cymbal|hi-?hat|hat|percu)/i },
-  { rank: 3, pattern: /\b(bajo|bass)\b/i },
-  { rank: 4, pattern: /\b(voz|lead|vocal|voice|singer)\b/i },
-  { rank: 5, pattern: /\b(coros?|backing|bv|harmon[ií]a|harmony)\b/i },
-  { rank: 6, pattern: /\b(piano|keys?|rhodes|organ[oa]?|synth|wurl)\b/i },
-  { rank: 7, pattern: /\b(guit(arra)?|gtr|ac[uú]stica|el[eé]ctrica)\b/i },
-  { rank: 8, pattern: /\b(pad|strings?|cuerda|orchestr|viol)/i },
-  { rank: 9, pattern: /\b(fx|sfx|efecto|effect)/i },
-];
-
-function stemPriorityRank(track: { name?: string; label?: string; id?: string }): number {
-  const haystack = `${track.label ?? ''} ${track.name ?? ''} ${track.id ?? ''}`.toLowerCase();
-  for (const rule of STEM_PRIORITY_RULES) {
-    if (rule.pattern.test(haystack)) return rule.rank;
-  }
-  return 10;
-}
-
-function isCongregationCueTrack(track: { name?: string; label?: string; id?: string }): boolean {
-  return stemPriorityRank(track) <= 1;
-}
-
-function mixerRoleRank(track: { name?: string; label?: string; id?: string }): number {
-  const priority = stemPriorityRank(track);
-  if (priority === 0) return 0;
-  if (priority === 1) return 1;
-  return 2;
-}
-
 type MixerTrackView = MixerTrackMeta & {
   volume: number;
   level: number;
@@ -530,22 +494,6 @@ const GENERIC_TRACK_ACCENTS = ['#81ddf5', '#7ed8e7', '#9f7cff', '#43c477', '#c98
 const TRACK_META_BY_ID = new Map(MIXER_TRACKS.map((track) => [track.id, track]));
 const PASSIVE_LIVE_SYNC_SNAPSHOT_INTERVAL_MS = 250;
 const PASSIVE_TELEMETRY_UI_INTERVAL_MS = 1000 / 24;
-
-const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
-
-const formatClock = (timeInSeconds: number) => {
-  const safeValue = Math.max(0, Math.floor(timeInSeconds));
-  const minutes = Math.floor(safeValue / 60);
-  const seconds = safeValue % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-};
-
-const formatCompact = (timeInSeconds: number) => {
-  const safeValue = Math.max(0, Math.floor(timeInSeconds));
-  const minutes = Math.floor(safeValue / 60);
-  const seconds = safeValue % 60;
-  return `${minutes}:${String(seconds).padStart(2, '0')}`;
-};
 
 const readStableStreamingTelemetryTime = (telemetry: SharedStreamingTelemetry) => {
   let before = 0;
