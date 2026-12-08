@@ -2349,9 +2349,6 @@ export default function EnsayoHub({
                   {isGeneratingSetlistPdf ? 'Generando' : 'Generar PDF'}
                 </button>
               </div>
-              <p className="mt-2 text-center text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                Crea un solo PDF con todo el setlist; después lo puedes imprimir, guardar o compartir.
-              </p>
             </div>
           </div>
         </div>
