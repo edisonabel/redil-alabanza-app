@@ -56,7 +56,19 @@ import type { MultitrackEngineLoadWarning, SongStructure, TrackData } from '../.
 import type { SharedStreamingTelemetry } from '../../services/StreamingMultitrackEngine';
 import { LiveDirectorGroupMixer, type SavedMixGroups } from './live-director/LiveDirectorGroupMixer';
 import { LiveDirectorClickMixer } from './live-director/LiveDirectorClickMixer';
-import { normalizeGeneratedClick, type GeneratedClickSettings } from '../../utils/liveDirectorGeneratedClick';
+import { type GeneratedClickSettings } from '../../utils/liveDirectorGeneratedClick';
+import {
+  DEFAULT_VIRTUAL_LEVELS,
+  VIRTUAL_CLICK_TRACK_ID,
+  VIRTUAL_GUIDE_TRACK_ID,
+  VIRTUAL_LEVELS_STORAGE_KEY,
+  isClickLikeTrack,
+  isGuideLikeTrack,
+  preparedVirtualClick,
+  readVirtualLevels,
+  type VirtualLevel,
+  type VirtualLevels,
+} from '../../utils/liveDirectorVirtualChannels';
 import { ChannelStrip, FaderThumb, PrecisionFaderSurface } from './live-director/ChannelStrip';
 import PadPlayerPanel from './live-director/PadPlayerPanel';
 import type { KeyChangeControl } from './live-director/KeyChangePanel';
@@ -311,43 +323,6 @@ const IOS_SAFARI_WEB_MAX_ACTIVE_TRACKS = 4;
 const SAFARI_WEB_MAX_ACTIVE_TRACKS = 9;
 const WEB_ENGINE_MAX_ACTIVE_TRACKS = 11;
 const INTERNAL_PAD_TRACK_ID = '__internal-pad__';
-// Canales digitales: aparecen cuando la canción no trae pista Guide o Click. Su nivel se recuerda en el equipo.
-const VIRTUAL_GUIDE_TRACK_ID = '__virtual-guide__';
-const VIRTUAL_CLICK_TRACK_ID = '__virtual-click__';
-const VIRTUAL_LEVELS_STORAGE_KEY = 'redil:live-director:virtual-levels:v1';
-type VirtualLevel = { volume: number; muted: boolean };
-type VirtualLevels = { guide: VirtualLevel; click: VirtualLevel };
-const DEFAULT_VIRTUAL_LEVELS: VirtualLevels = { guide: { volume: 0.85, muted: false }, click: { volume: 0.5, muted: false } };
-const readVirtualLevels = (): VirtualLevels => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(VIRTUAL_LEVELS_STORAGE_KEY) || 'null');
-    const level = (value: unknown, fallback: VirtualLevel): VirtualLevel => {
-      const raw = value as Partial<VirtualLevel> | null;
-      const volume = Number(raw?.volume);
-      return { volume: Number.isFinite(volume) && volume >= 0 && volume <= 1 ? volume : fallback.volume, muted: raw?.muted === true };
-    };
-    return { guide: level(saved?.guide, DEFAULT_VIRTUAL_LEVELS.guide), click: level(saved?.click, DEFAULT_VIRTUAL_LEVELS.click) };
-  } catch { return DEFAULT_VIRTUAL_LEVELS; }
-};
-const isGuideLikeTrack = (track: { id?: string; name?: string }) => /\b(guide|guia)\b/i.test(`${track.id} ${track.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
-const isClickLikeTrack = (track: { id?: string; name?: string }) => /\b(click|metronomo|metronome)\b/i.test(`${track.id} ${track.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
-// El metrónomo digital que el panel de la canción va a usar (mismo tempo, compás, origen y capas), para que en
-// un cambio preparado entre en su primer pulso. null si no se sabe sin abrirla (sin REAPER ni metrónomo guardado).
-const preparedVirtualClick = (
-  songId: string, session: LiveDirectorPersistedSession, timing: ReturnType<typeof resolveLiveDirectorReaperTransportTiming>,
-): GeneratedClickSettings | null => {
-  const saved = newestClickPreference(session.clickPreference, readDeviceClickPreference(songId));
-  const reaper = timing?.timeSignature && timing.clickGrid ? { grid: timing.clickGrid, meter: timing.timeSignature } : null;
-  const grid = reaper ? null : saved;
-  const bpm = reaper?.grid.bpm ?? grid?.bpm, originSeconds = reaper?.grid.originSeconds ?? grid?.originSeconds;
-  if (!bpm || typeof originSeconds !== 'number') return null;
-  return normalizeGeneratedClick({
-    bpm, originSeconds,
-    numerator: reaper?.meter.numerator ?? grid?.numerator ?? 4, denominator: reaper?.meter.denominator ?? grid?.denominator ?? 4,
-    accentConfirmed: reaper ? true : Boolean(grid?.accentConfirmed),
-    levels: (saved?.levels ?? [.65, 0, .7, .35, 0]) as GeneratedClickSettings['levels'],
-  });
-};
 const DEFAULT_DEVICE_PAD_KIT = findPadKit(null).id;
 const MANUAL_CLICK_TRACK_ID = '__manual-click__';
 const DISABLE_BACKWARD_SEEK_WHILE_PLAYING = true;

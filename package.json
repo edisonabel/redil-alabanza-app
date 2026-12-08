@@ -60,6 +60,7 @@
     "test:live-director-keyboard": "node --experimental-strip-types --no-warnings scripts/test-live-director-keyboard.mjs",
     "test:live-director-mixer-track-meta": "node --experimental-strip-types --no-warnings scripts/test-live-director-mixer-track-meta.mjs",
     "test:live-director-pure-helpers": "node --experimental-strip-types --no-warnings scripts/test-live-director-pure-helpers.mjs",
+    "test:live-director-virtual-channels": "node scripts/test-live-director-virtual-channels.mjs",
     "test:live-output-routing": "node --experimental-strip-types scripts/test-live-director-hard-output-routing.mjs",
     "test:live-manual-songs": "node scripts/test-live-director-manual-songs.mjs",
     "test:live-tempo-toggle-browser": "node scripts/test-live-director-tempo-toggle-browser.mjs",
