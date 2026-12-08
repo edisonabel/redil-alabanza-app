@@ -39,13 +39,6 @@ const Badge = ({ tone }: { tone: 'ok' | 'error' }) => (
   </span>
 );
 
-const Option = ({ title, text }: { title: string; text: string }) => (
-  <li className="rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 dark:border-white/10 dark:bg-white/5">
-    <p className="text-sm font-black text-zinc-900 dark:text-zinc-50">{title}</p>
-    <p className="mt-0.5 text-xs leading-5 text-zinc-600 dark:text-zinc-400">{text}</p>
-  </li>
-);
-
 export default function PdfProgressDialog({ status, subject, errorMessage, onShare, onRetry, onClose }: Props) {
   const primaryRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -70,29 +63,21 @@ export default function PdfProgressDialog({ status, subject, errorMessage, onSha
       >
         <div className="flex flex-col items-center text-center" aria-live="polite">
           {busy ? <Spinner /> : <Badge tone={status === 'error' ? 'error' : 'ok'} />}
-          <p className="mt-4 text-[10px] font-black uppercase tracking-[0.22em] text-zinc-500 dark:text-zinc-400">PDF</p>
-          <h2 id="pdf-progress-title" className="mt-1 text-xl font-black tracking-tight">
+          <h2 id="pdf-progress-title" className="mt-4 text-xl font-black tracking-tight">
             {busy && 'Generando tu PDF'}
             {status === 'ready' && 'Tu PDF está listo'}
             {status === 'downloaded' && 'PDF descargado'}
             {status === 'error' && 'No se pudo generar el PDF'}
           </h2>
           {subject ? <p className="mt-1 max-w-full truncate text-sm font-semibold text-zinc-500 dark:text-zinc-400">{subject}</p> : null}
-          <p className="mt-3 text-sm leading-6 text-zinc-600 dark:text-zinc-300">
-            {busy && 'Estamos armando la hoja con el tono y el orden que elegiste. Tarda unos segundos; no cierres esta pantalla.'}
-            {status === 'ready' && 'Toca el botón y elige qué hacer con él en el menú que se abre:'}
-            {status === 'downloaded' && 'Quedó en Descargas (o en la app Archivos). Ábrelo desde ahí y toca Compartir para imprimirlo o enviarlo.'}
-            {status === 'error' && (errorMessage || 'Revisa tu conexión e intenta otra vez.')}
+          <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-300">
+            {busy && 'Tarda unos segundos.'}
+            {status === 'ready' && 'Imprímelo, guárdalo o envíalo.'}
+            {status === 'downloaded' && 'Está en Descargas.'}
+            {status === 'error' && (errorMessage || 'Intenta otra vez.')}
           </p>
         </div>
 
-        {status === 'ready' ? (
-          <ul className="mt-4 grid gap-2 text-left">
-            <Option title="Imprimir" text="Elige la impresora que tengas conectada." />
-            <Option title="Guardar en Archivos" text="Queda guardado en el teléfono para abrirlo cuando quieras." />
-            <Option title="WhatsApp o correo" text="Para mandárselo a alguien del equipo." />
-          </ul>
-        ) : null}
 
         {!busy ? (
           <div className="mt-5 grid gap-2">
@@ -103,7 +88,7 @@ export default function PdfProgressDialog({ status, subject, errorMessage, onSha
                 onClick={onShare}
                 className="inline-flex h-12 w-full items-center justify-center rounded-2xl bg-sky-500 px-4 text-sm font-black text-white shadow-[0_18px_32px_rgba(14,165,233,0.24)] transition hover:bg-sky-600"
               >
-                Imprimir o guardar PDF
+                Abrir PDF
               </button>
             ) : null}
             {status === 'error' && onRetry ? (

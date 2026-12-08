@@ -1001,9 +1001,6 @@ export default function ChordProPrintWorkspace({
         >
           {isGeneratingPdf ? 'Generando PDF…' : 'Generar PDF'}
         </button>
-        <p className={['mt-2 text-center text-xs leading-5', sectionBodyClasses].join(' ')}>
-          Crea el PDF de la hoja; después lo puedes imprimir, guardar o compartir.
-        </p>
         <PdfProgressDialog
           status={pdfDialog}
           subject={title.trim()}
