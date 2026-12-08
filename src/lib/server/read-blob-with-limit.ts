@@ -21,5 +21,5 @@ export const readBlobWithLimit = async (
     }
     chunks.push(value);
   }
-  return new Blob(chunks, { type });
+  return new Blob(chunks as BlobPart[], { type });
 };

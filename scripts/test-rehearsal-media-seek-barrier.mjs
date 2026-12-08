@@ -268,7 +268,7 @@ assert.match(
 );
 assert.match(
   compactPlayerSource,
-  /isPlaybackSeekPending[\s\S]+Alineando pistas/,
+  /disabled=\{!hasAudio \|\| isPlaybackSeekPending[\s\S]+aria-label=\{isPlaybackSeekPending\s*\?\s*'Preparando pistas'/,
   'El mini reproductor debe bloquear Play y comunicar la preparación del salto.',
 );
 assert.match(

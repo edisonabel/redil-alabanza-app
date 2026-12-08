@@ -28,8 +28,8 @@ export const createFetchWithSessionRecovery = ({
   fetchImpl,
   ensureServerSession,
   expireSession,
-  shouldHandle = () => true,
-  isDefinitiveAuthError = () => false,
+  shouldHandle = (/** @type {any} */ _input) => true,
+  isDefinitiveAuthError = (/** @type {any} */ _error) => false,
 }) => async (input, init = {}) => {
   if (!shouldHandle(input)) {
     return fetchImpl(input, init);

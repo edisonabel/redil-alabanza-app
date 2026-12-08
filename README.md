@@ -31,7 +31,7 @@ Para usar una Mac como servidor dentro de la misma red Wi-Fi, mira
 | `npm run build` | Compila la app como en Netlify (revisa además que no se cuelen archivos privados) |
 | `npm run test:ci` | Todas las pruebas que no necesitan claves, servidor ni navegador |
 | `npm run test:<nombre>` | Una prueba suelta; la lista está en `package.json` |
-| `npm run check` | Revisión de tipos (hoy tiene errores viejos, todavía no bloquea) |
+| `npm run check` | Revisión de tipos (GitHub la corre en cada cambio) |
 
 Las pruebas `*-browser` abren un navegador contra el servidor local y necesitan una sesión iniciada:
 se corren a mano. `npm run test:authorization` usa la base real con la clave de servicio: no la

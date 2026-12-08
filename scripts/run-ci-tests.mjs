@@ -10,8 +10,6 @@ import { readFileSync, existsSync } from 'node:fs';
 
 const SKIP = {
   'test:authorization': 'usa la base de datos real con la clave de servicio; nunca en CI',
-  'test:rehearsal-media-sync': 'desactualizada desde antes del 4-dic-2026 (mini reproductor); pendiente de revisar',
-  'test:audio-engine-policy': 'desactualizada desde antes del 4-dic-2026 (caché de bytes de inicio); pendiente de revisar',
 };
 
 const NEEDS_LOCAL_BROWSER = /playwright|puppeteer|chromium\.launch|webkit|\/Users\//;

@@ -649,6 +649,7 @@ function SongArtworkThumb({ song, index }) {
  *   canAssignVoices?: boolean;
  *   userId?: string;
  *   rosterMembers?: any[];
+ *   currentUserRoleCodes?: string[];
  *   initialSongVoiceAssignments?: Record<string, any>;
  *   isCustomSetlist?: boolean;
  *   shareUrl?: string;
