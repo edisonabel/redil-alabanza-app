@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deliverPhonePdf, fetchPdf, isPhonePrintDevice, preparePhonePdf, releasePhonePdf } from '../../utils/phonePdf';
+import { showPdfLoadingPage } from '../../utils/pdfLoadingPage';
+import PdfProgressDialog from './PdfProgressDialog';
 import { ArrowLeft, CalendarDays, ChevronDown, ChevronRight, ChevronUp, Clock3, ExternalLink, FileText, GripVertical, ListMusic, Loader2, Mic2, Play, Plus, Printer, RadioReceiver, Share2, X, Zap } from 'lucide-react';
 import ModoEnsayoCompacto from './ModoEnsayoCompacto.jsx';
 import { useEventKeys } from '../../hooks/useEventKeys';
@@ -714,7 +716,8 @@ export default function EnsayoHub({
   const [isGeneratingSetlistPdf, setIsGeneratingSetlistPdf] = useState(false);
   // Teléfono: el PDF del setlist espera un toque para abrir el menú Compartir (Guardar en Archivos, Imprimir…).
   const [setlistPhonePdf, setSetlistPhonePdf] = useState(null);
-  const [setlistPhoneMessage, setSetlistPhoneMessage] = useState('');
+  const [setlistPdfDialog, setSetlistPdfDialog] = useState(null);
+  const [setlistPdfDialogError, setSetlistPdfDialogError] = useState('');
   useEffect(() => () => releasePhonePdf(setlistPhonePdf), [setlistPhonePdf]);
   const [setlistPrintError, setSetlistPrintError] = useState('');
 
@@ -1384,13 +1387,16 @@ export default function EnsayoHub({
     setSetlistPrintError('');
 
     const onPhone = isPhonePrintDevice();
-    setSetlistPhoneMessage('');
     setSetlistPhonePdf(null);
+    const pdfSubject = `Setlist · ${printableSongs.length} ${printableSongs.length === 1 ? 'canción' : 'canciones'}`;
+    if (onPhone) {
+      setSetlistPdfDialogError('');
+      setSetlistPdfDialog('generating');
+    }
     let previewWindow = null;
     if (typeof window !== 'undefined' && !onPhone) {
       previewWindow = window.open('', 'redil-setlist-pdf-v2');
-      const writableDocument = /** @type {{ write?: (html: string) => void }} */ (previewWindow?.document);
-      writableDocument?.write?.('<!doctype html><title>Generando PDF</title><body style="font-family:system-ui;margin:32px;color:#18181b">Generando PDF del setlist...</body>');
+      showPdfLoadingPage(previewWindow, pdfSubject);
     }
 
     let payload = null;
@@ -1492,12 +1498,13 @@ export default function EnsayoHub({
         try {
           const pdf = preparePhonePdf(await fetchPdf('/api/chordpro-print-setlist-pdf-v2', payload), fileName);
           setSetlistPhonePdf(pdf);
+          setSetlistPdfDialog('ready');
           const result = await deliverPhonePdf(pdf, { fromTap: false });
-          if (result === 'needs-tap') setSetlistPhoneMessage('PDF listo. Toca «Guardar o compartir PDF».');
-          else if (result === 'downloaded') setSetlistPhoneMessage('PDF descargado. Búscalo en Descargas o Archivos.');
+          if (result === 'downloaded') setSetlistPdfDialog('downloaded');
         } catch (phoneError) {
           console.error('EnsayoHub setlist phone PDF failed:', phoneError);
-          setSetlistPrintError(phoneError?.message || 'No se pudo generar el PDF del setlist. Intenta otra vez.');
+          setSetlistPdfDialogError(phoneError?.message || 'No se pudo generar el PDF del setlist. Intenta otra vez.');
+          setSetlistPdfDialog('error');
         }
         return;
       }
@@ -1531,6 +1538,10 @@ export default function EnsayoHub({
       } catch (fallbackError) {
         console.error('EnsayoHub setlist browser fallback failed:', fallbackError);
         setSetlistPrintError(fallbackError?.message || 'No se pudo generar el PDF del setlist.');
+        if (onPhone) {
+          setSetlistPdfDialogError(fallbackError?.message || 'No se pudo generar el PDF del setlist.');
+          setSetlistPdfDialog('error');
+        }
         if (previewWindow && !previewWindow.closed) {
           previewWindow.close();
         }
@@ -2338,23 +2349,22 @@ export default function EnsayoHub({
                   {isGeneratingSetlistPdf ? 'Generando' : 'Generar PDF'}
                 </button>
               </div>
-              {setlistPhonePdf && !isGeneratingSetlistPdf && (
-                <button
-                  type="button"
-                  onClick={() => { void deliverPhonePdf(setlistPhonePdf).then((result) => setSetlistPhoneMessage(result === 'downloaded' ? 'PDF descargado. Búscalo en Descargas o Archivos.' : '')); }}
-                  className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-brand/30 bg-brand/10 px-4 text-sm font-black text-brand transition-colors hover:bg-brand/15"
-                >
-                  <Share2 className="h-4 w-4" />
-                  Guardar o compartir PDF
-                </button>
-              )}
-              {setlistPhoneMessage && (
-                <p className="mt-2 text-center text-xs font-semibold text-zinc-500 dark:text-zinc-400" aria-live="polite">{setlistPhoneMessage}</p>
-              )}
+              <p className="mt-2 text-center text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                Crea un solo PDF con todo el setlist; después lo puedes imprimir, guardar o compartir.
+              </p>
             </div>
           </div>
         </div>
       )}
+
+      <PdfProgressDialog
+        status={setlistPdfDialog}
+        subject={`Setlist · ${printableSongs.length} ${printableSongs.length === 1 ? 'canción' : 'canciones'}`}
+        errorMessage={setlistPdfDialogError}
+        onShare={setlistPhonePdf ? () => { void deliverPhonePdf(setlistPhonePdf).then((result) => { if (result === 'downloaded') setSetlistPdfDialog('downloaded'); }); } : undefined}
+        onRetry={() => { void generateSetlistPdf(); }}
+        onClose={() => setSetlistPdfDialog(null)}
+      />
 
       {showSetlistPrintModal && setlistPicker && setlistPickerSong && (
         <div

@@ -23,6 +23,8 @@ import {
 } from '../../utils/chordProPersonalPreferences.js';
 import { transposeChordToken } from '../../utils/chordTranspose.js';
 import { deliverPhonePdf, fetchPdf, isPhonePrintDevice, preparePhonePdf, releasePhonePdf, type PhonePdf } from '../../utils/phonePdf';
+import { showPdfLoadingPage } from '../../utils/pdfLoadingPage';
+import PdfProgressDialog, { type PdfProgressStatus } from './PdfProgressDialog';
 
 type PdfEngine = 'v1' | 'v2';
 
@@ -309,7 +311,8 @@ export default function ChordProPrintWorkspace({
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   // Teléfono: el PDF generado espera aquí un toque para abrir el menú Compartir (Guardar en Archivos, Imprimir…).
   const [phonePdf, setPhonePdf] = useState<PhonePdf | null>(null);
-  const [phonePdfMessage, setPhonePdfMessage] = useState('');
+  const [pdfDialog, setPdfDialog] = useState<PdfProgressStatus | null>(null);
+  const [pdfDialogError, setPdfDialogError] = useState('');
   useEffect(() => () => releasePhonePdf(phonePdf), [phonePdf]);
   const [proPresenterLinesPerSlide, setProPresenterLinesPerSlide] = useState<ProPresenterLinesPerSlide>(4);
   const pdfFeedbackTimeoutRef = useRef<number | null>(null);
@@ -560,19 +563,22 @@ export default function ChordProPrintWorkspace({
 
     if (isPhonePrintDevice()) {
       setIsGeneratingPdf(true);
-      setPhonePdfMessage('');
+      setPdfDialog('generating');
+      setPdfDialogError('');
       setPhonePdf(null);
       try {
         const blob = await fetchPdf(pdfEngine === 'v2' ? '/api/chordpro-print-pdf-v2' : '/api/chordpro-print-pdf', payload);
         const pdf = preparePhonePdf(blob, payload.fileName);
         setPhonePdf(pdf);
-        // Si el teléfono todavía acepta este toque, el menú Compartir sale de una vez.
+        setPdfDialog('ready');
+        // Si el teléfono todavía acepta este toque, el menú Compartir sale de una vez; si no, la ventana
+        // ya muestra el botón para abrirlo y explica las opciones.
         const result = await deliverPhonePdf(pdf, { fromTap: false });
-        if (result === 'needs-tap') setPhonePdfMessage('PDF listo. Toca «Guardar o compartir PDF».');
-        else if (result === 'downloaded') setPhonePdfMessage('PDF descargado. Búscalo en Descargas o Archivos.');
+        if (result === 'downloaded') setPdfDialog('downloaded');
       } catch (error) {
         console.error('ChordPro phone PDF failed:', error);
-        setPhonePdfMessage(error instanceof Error ? error.message : 'No se pudo generar el PDF. Intenta otra vez.');
+        setPdfDialogError(error instanceof Error ? error.message : 'No se pudo generar el PDF. Intenta otra vez.');
+        setPdfDialog('error');
       } finally {
         setIsGeneratingPdf(false);
       }
@@ -582,18 +588,7 @@ export default function ChordProPrintWorkspace({
     const targetName = 'chordpro-pdf-preview';
     const previewWindow = window.open('', targetName);
 
-    if (previewWindow && !previewWindow.closed) {
-      previewWindow.document.title = 'Generando PDF...';
-      previewWindow.document.body.innerHTML = `
-        <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:Segoe UI,Arial,sans-serif;background:#ffffff;color:#111827;">
-          <div style="text-align:center;max-width:28rem;padding:2rem;">
-            <p style="margin:0 0 0.75rem;font-size:0.8rem;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:#64748b;">ChordPro</p>
-            <h1 style="margin:0 0 0.5rem;font-size:1.5rem;font-weight:900;">Generando PDF</h1>
-            <p style="margin:0;font-size:0.95rem;line-height:1.55;color:#475569;">Estamos preparando el archivo exacto para imprimir.</p>
-          </div>
-        </div>
-      `;
-    }
+    showPdfLoadingPage(previewWindow, title.trim());
 
     setIsGeneratingPdf(true);
     if (pdfFeedbackTimeoutRef.current !== null) {
@@ -1004,20 +999,19 @@ export default function ChordProPrintWorkspace({
             isGeneratingPdf ? 'cursor-wait opacity-90' : '',
           ].join(' ')}
         >
-          {isGeneratingPdf ? 'Generando PDF...' : 'Imprimir PDF'}
+          {isGeneratingPdf ? 'Generando PDF…' : 'Generar PDF'}
         </button>
-        {phonePdf && !isGeneratingPdf ? (
-          <button
-            type="button"
-            onClick={() => { void deliverPhonePdf(phonePdf).then(result => setPhonePdfMessage(result === 'downloaded' ? 'PDF descargado. Búscalo en Descargas o Archivos.' : '')); }}
-            className="mt-2 inline-flex w-full items-center justify-center rounded-2xl border border-sky-500/40 bg-sky-500/10 px-4 py-3 text-sm font-black text-sky-700 transition hover:bg-sky-500/15 dark:text-sky-200"
-          >
-            Guardar o compartir PDF
-          </button>
-        ) : null}
-        {phonePdfMessage ? (
-          <p className={['mt-2 text-center text-xs leading-5', sectionBodyClasses].join(' ')} aria-live="polite">{phonePdfMessage}</p>
-        ) : null}
+        <p className={['mt-2 text-center text-xs leading-5', sectionBodyClasses].join(' ')}>
+          Crea el PDF de la hoja; después lo puedes imprimir, guardar o compartir.
+        </p>
+        <PdfProgressDialog
+          status={pdfDialog}
+          subject={title.trim()}
+          errorMessage={pdfDialogError}
+          onShare={phonePdf ? () => { void deliverPhonePdf(phonePdf).then((result) => { if (result === 'downloaded') setPdfDialog('downloaded'); }); } : undefined}
+          onRetry={() => { void handlePrint(); }}
+          onClose={() => setPdfDialog(null)}
+        />
         <details className={['group mt-2 rounded-2xl border p-3', structurePanelClasses].join(' ')}>
           <summary className={['flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg outline-none [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-sky-400', sectionTitleClasses].join(' ')}>
             <span className="text-xs font-black uppercase tracking-[0.16em]">ProPresenter</span>
