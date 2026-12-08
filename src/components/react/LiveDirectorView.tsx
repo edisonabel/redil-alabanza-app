@@ -133,14 +133,7 @@ import type {
 import { getManualPulseBpm } from '../../utils/liveDirectorManualSongs';
 import { clamp, formatClock, formatCompact } from '../../utils/liveDirectorTimeFormat';
 import { isCongregationCueTrack, mixerRoleRank, stemPriorityRank } from '../../utils/liveDirectorStemPriority';
-
-type MixerTrackMeta = {
-  id: string;
-  label: string;
-  shortLabel: string;
-  accent: string;
-  defaultVolume: number;
-};
+import { MIXER_TRACKS, buildMixerTrackMeta, type MixerTrackMeta } from '../../utils/liveDirectorMixerTrackMeta';
 
 type SectionVisual = SongStructure & {
   id: string;
@@ -396,26 +389,6 @@ type MixerTrackView = MixerTrackMeta & {
   showRouteFlip: boolean;
 };
 
-const MIXER_TRACKS: MixerTrackMeta[] = [
-  { id: 'click', label: 'Click', shortLabel: 'CLK', accent: '#5ccfe6', defaultVolume: 0.34 },
-  { id: 'guide', label: 'Guide', shortLabel: 'GDE', accent: '#73d1f8', defaultVolume: 0.72 },
-  { id: 'cues', label: 'Cues', shortLabel: 'CUE', accent: '#95b7ff', defaultVolume: 0.62 },
-  { id: 'drums', label: 'Drums', shortLabel: 'DRM', accent: '#66d4f0', defaultVolume: 0.83 },
-  { id: 'percussion', label: 'Percussion', shortLabel: 'PRC', accent: '#80d7e6', defaultVolume: 0.72 },
-  { id: 'bass', label: 'Bass', shortLabel: 'BSS', accent: '#7bd8ef', defaultVolume: 0.76 },
-  { id: 'synth-bass', label: 'Synth Bass', shortLabel: 'SB', accent: '#73dfe9', defaultVolume: 0.7 },
-  { id: 'acoustic-gtr', label: 'Acoustic Gtr', shortLabel: 'AG', accent: '#6ed0eb', defaultVolume: 0.69 },
-  { id: 'electric-gtr', label: 'Electric Gtr', shortLabel: 'EG', accent: '#77d9f4', defaultVolume: 0.63 },
-  { id: 'keys', label: 'Keys', shortLabel: 'KEY', accent: '#81ddf5', defaultVolume: 0.74 },
-  { id: 'piano', label: 'Piano', shortLabel: 'PNO', accent: '#8be1fb', defaultVolume: 0.72 },
-  { id: 'organ', label: 'Organ', shortLabel: 'ORG', accent: '#7ed8e7', defaultVolume: 0.68 },
-  { id: 'pad', label: 'Pad', shortLabel: 'PAD', accent: '#99c6ff', defaultVolume: 0.66 },
-  { id: 'strings', label: 'Strings', shortLabel: 'STR', accent: '#a992ff', defaultVolume: 0.66 },
-  { id: 'synth', label: 'Synth', shortLabel: 'SYN', accent: '#8fe1ff', defaultVolume: 0.68 },
-  { id: 'background-vocals', label: 'Background Vocals', shortLabel: 'BGV', accent: '#f29fd3', defaultVolume: 0.78 },
-  { id: 'choir', label: 'Choir', shortLabel: 'CHR', accent: '#ffb2d0', defaultVolume: 0.76 },
-];
-
 const DEFAULT_SECTIONS: SectionVisual[] = [
   { id: 'intro', name: 'Intro', shortLabel: 'I', startTime: 0, endTime: 4, accent: '#7cc7ea', surface: 'rgba(33, 42, 48, 0.9)', border: 'rgba(124, 199, 234, 0.25)' },
   { id: 'verse-1', name: 'Verse 1', shortLabel: 'V1', startTime: 4, endTime: 8, accent: '#a768ea', surface: 'rgba(33, 27, 39, 0.92)', border: 'rgba(167, 104, 234, 0.26)' },
@@ -490,8 +463,6 @@ function CongregationFadeIcon({ muted, fading }: { muted: boolean; fading: boole
   );
 }
 
-const GENERIC_TRACK_ACCENTS = ['#81ddf5', '#7ed8e7', '#9f7cff', '#43c477', '#c98bff', '#73d1f8'];
-const TRACK_META_BY_ID = new Map(MIXER_TRACKS.map((track) => [track.id, track]));
 const PASSIVE_LIVE_SYNC_SNAPSHOT_INTERVAL_MS = 250;
 const PASSIVE_TELEMETRY_UI_INTERVAL_MS = 1000 / 24;
 
@@ -538,52 +509,6 @@ const shouldIgnoreSectionKeyboardTarget = (target: EventTarget | null) => {
         'input, textarea, select, [contenteditable="true"], [role="textbox"], [role="slider"], [data-live-director-shortcuts="off"]',
       ),
     );
-};
-
-const getTrackBaseId = (trackId: string) => trackId.replace(/-\d+$/, '');
-
-const buildShortTrackLabel = (value: string) => {
-  const words = String(value || '')
-    .split(/\s+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-  if (words.length === 0) {
-    return 'TRK';
-  }
-
-  if (words.length === 1) {
-    return words[0].slice(0, 3).toUpperCase();
-  }
-
-  return words
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || '')
-    .join('');
-};
-
-const buildMixerTrackMeta = (
-  track: Pick<TrackData, 'id' | 'name' | 'volume'>,
-  index: number,
-): MixerTrackMeta => {
-  const baseId = getTrackBaseId(track.id);
-  const knownMeta = TRACK_META_BY_ID.get(baseId);
-
-  if (knownMeta) {
-    return {
-      ...knownMeta,
-      id: track.id,
-      label: track.name || knownMeta.label,
-    };
-  }
-
-  return {
-    id: track.id,
-    label: track.name || `Track ${index + 1}`,
-    shortLabel: buildShortTrackLabel(track.name || track.id),
-    accent: GENERIC_TRACK_ACCENTS[index % GENERIC_TRACK_ACCENTS.length],
-    defaultVolume: track.volume,
-  };
 };
 
 const buildTrackOutputRouteMap = (
