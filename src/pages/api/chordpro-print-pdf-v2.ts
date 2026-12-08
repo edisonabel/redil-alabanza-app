@@ -5,10 +5,7 @@ import {
   buildChordProPdfFileName,
   normalizeChordProPdfPayload,
 } from '../../lib/chordproPdfPayload';
-import {
-  createChordProPdfPayloadToken,
-  deleteChordProPdfPayloadToken,
-} from '../../lib/chordproPdfPayloadStore';
+import { getChordProPdfBrowserStorageKey } from '../../lib/chordproPdfBrowserStore';
 import {
   ApiSecurityError,
   protectPdfGenerationRequest,
@@ -16,6 +13,7 @@ import {
 } from '../../lib/server/api-security.js';
 import {
   getPdfBrowserRuntime,
+  seedPdfBrowserPayload,
   setPdfBrowserSession,
   isDevRuntime,
 } from '../../lib/server/pdf-browser-runtime';
@@ -66,7 +64,7 @@ const readIncomingPayload = async (request: Request) => {
 
 const buildRenderUrl = (request: Request, token: string) => {
   const renderUrl = new URL('/render/chordpro-print-pdf-v2', request.url);
-  renderUrl.searchParams.set('token', token);
+  renderUrl.searchParams.set('clientToken', token);
   renderUrl.searchParams.set('pdfExport', '1');
   return renderUrl.toString();
 };
@@ -105,7 +103,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       );
     }
 
-    token = await createChordProPdfPayloadToken(payload);
+    token = crypto.randomUUID();
     const renderUrl = buildRenderUrl(request, token);
     failureStage = 'launch-browser';
 
@@ -115,6 +113,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
     const page = await browser.newPage();
     await setPdfBrowserSession(page, new URL(renderUrl).origin, cookies);
+    await seedPdfBrowserPayload(page, new URL(renderUrl).origin, getChordProPdfBrowserStorageKey(token), payload);
     page.on('console', (message) => {
       console.log(`[ChordPro PDF V2][page console][${message.type()}] ${message.text()}`);
     });
@@ -187,10 +186,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   } finally {
     if (browser) {
       await browser.close();
-    }
-
-    if (token) {
-      await deleteChordProPdfPayloadToken(token);
     }
   }
 };
