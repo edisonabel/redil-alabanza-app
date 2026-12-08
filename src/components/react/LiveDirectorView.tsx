@@ -53,7 +53,7 @@ import {
 import { useLiveDirectorManualTempoTransport } from '../../hooks/useLiveDirectorManualTempoTransport';
 import { useNativeIOSMultitrackEngine } from '../../hooks/useNativeIOSMultitrackEngine';
 import type { MultitrackEngineLoadWarning, SongStructure, TrackData } from '../../services/MultitrackEngine';
-import type { SharedStreamingTelemetry } from '../../services/StreamingMultitrackEngine';
+import { buildTrackOutputRouteMap, readStableStreamingTelemetryTime, toResolvedSession } from '../../utils/liveDirectorEngineSessionHelpers';
 import { LiveDirectorGroupMixer, type SavedMixGroups } from './live-director/LiveDirectorGroupMixer';
 import { LiveDirectorClickMixer } from './live-director/LiveDirectorClickMixer';
 import { type GeneratedClickSettings } from '../../utils/liveDirectorGeneratedClick';
@@ -377,69 +377,6 @@ const SEQUENCE_FILE_ACCEPT = LIVE_DIRECTOR_M4A_ACCEPT;
 
 const PASSIVE_LIVE_SYNC_SNAPSHOT_INTERVAL_MS = 250;
 const PASSIVE_TELEMETRY_UI_INTERVAL_MS = 1000 / 24;
-
-const readStableStreamingTelemetryTime = (telemetry: SharedStreamingTelemetry) => {
-  let before = 0;
-  let after = 0;
-  let currentTime = 0;
-
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    before = Atomics.load(telemetry.sequence, 0);
-    currentTime = telemetry.currentTime[0] || 0;
-    after = Atomics.load(telemetry.sequence, 0);
-
-    if (before === after && before % 2 === 0) {
-      break;
-    }
-  }
-
-  return currentTime;
-};
-
-const buildTrackOutputRouteMap = (
-  tracks: Array<Pick<TrackData, 'id' | 'name' | 'sourceFileName' | 'outputRoute'>>,
-  layout: LiveDirectorOutputLayout = 'guide-left',
-): Record<string, TrackOutputRoute> => (
-  tracks.reduce<Record<string, TrackOutputRoute>>((routes, track) => {
-    routes[track.id] = resolveTrackOutputRouteForLayout(track, layout);
-    return routes;
-  }, {})
-);
-
-const toResolvedSession = (
-  session: LiveDirectorPersistedSession,
-): LiveDirectorResolvedSession => ({
-  songId: session.songId,
-  sectionMarkers: session.sectionMarkers,
-  instructionMarkers: session.instructionMarkers,
-  reaperTiming: session.reaperTiming,
-  guideMode: session.guideMode,
-  padKitId: session.padKitId,
-  clickPreference: session.clickPreference,
-  mode: session.mode,
-  sessionLabel: session.songTitle || 'Saved Session',
-  tracks: session.tracks.map((track) => ({
-    id: track.id,
-    name: track.name,
-    url: track.url,
-    iosUrl: track.iosUrl,
-    nativeUrl: track.nativeUrl,
-    optimizedUrl: track.optimizedUrl,
-    cafUrl: track.cafUrl,
-    pcmUrl: track.pcmUrl,
-    volume: track.volume,
-    isMuted: track.isMuted,
-    enabled: track.enabled !== false,
-    sourceFileName: track.sourceFileName,
-    outputRoute: resolveTrackOutputRoute(track),
-    activityEnvelope: track.activityEnvelope,
-  })),
-  objectUrls: [],
-  unmatchedFiles: session.unmatchedFiles || [],
-  sectionOffsetSeconds: Number.isFinite(Number(session.sectionOffsetSeconds))
-    ? Number(session.sectionOffsetSeconds)
-    : 0,
-});
 
 export function LiveDirectorView({
   experimentalTools = false,
