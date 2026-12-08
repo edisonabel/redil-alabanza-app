@@ -764,7 +764,8 @@ if (!routeIsDemo && !isCustomSetlist) {
 if (isCustomSetlist && customPlaylistId) {
   const { data: customPlaylist, error: customPlaylistError } = await supabaseSSR
     .from('playlists')
-    .select('id')
+    // '*' y no 'id, created_by': la página sigue abriendo aunque la migración 058 aún no esté aplicada.
+    .select('*')
     .eq('id', customPlaylistId)
     .is('evento_id', null)
     .maybeSingle();
@@ -775,7 +776,10 @@ if (isCustomSetlist && customPlaylistId) {
 
   if (customPlaylist?.id) {
     playlistDbId = String(customPlaylist.id);
-    canEditSetlist = true;
+    // Solo quien la creó o un administrador (migración 058). Los demás la ven y ensayan.
+    const customPlaylistOwner = String((customPlaylist as { created_by?: string | null }).created_by || '');
+    canEditSetlist = Boolean(Astro.locals.perfil?.is_admin)
+      || Boolean(customPlaylistOwner && user?.id && customPlaylistOwner === user.id);
 
     const { data: customItems, error: customItemsError } = await supabaseSSR
       .from('playlist_canciones')
