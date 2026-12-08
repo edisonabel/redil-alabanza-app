@@ -56,7 +56,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await page.close(); page = await openPage();
     await page.route('**/lab-media/0/2.m4a', r => r.fulfill({status: 404, body: 'missing fixture'}));
     await page.goto(base, {waitUntil: 'domcontentloaded'});
-    await page.waitForFunction(() => document.body.textContent.includes('Error de audio'), null, {timeout: 15000});
+    await page.waitForFunction(() => document.querySelector('[role=alertdialog] #ld-audio-error-title'), null, {timeout: 15000});
     assert.equal(await page.locator('[data-live-director-control="play-pause"]').isDisabled(), true);
     assert.equal(await page.getByText('REINTENTAR CARGA', {exact: true}).count(), 1);
     const failedSessions = await page.evaluate(() => [...new Set(window.__startupSessions)]);
