@@ -31,6 +31,7 @@
     "test:navigation-recovery": "node scripts/test-navigation-recovery.mjs",
     "test:playlist-ready": "node scripts/test-playlist-ready-notifications.mjs",
     "test:migrations": "node scripts/check-migration-history.mjs",
+    "test:custom-setlist-owner": "node scripts/test-custom-setlist-owner.mjs",
     "test:voice-follower": "node scripts/test-voice-lyric-follower.mjs",
     "test:section-alignment": "node --experimental-strip-types scripts/test-global-section-alignment.mjs",
     "test:reaper-project": "node scripts/test-reaper-project-parser.mjs",
