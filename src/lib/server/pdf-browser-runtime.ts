@@ -12,6 +12,30 @@ export const setPdfBrowserSession = async (page: Page, origin: string, cookies: 
   }
 };
 
+// Hand the document to the PDF browser directly, in its own localStorage, before the
+// render page loads. Nothing is written to the server's disk, so it no longer matters
+// which Netlify instance answers the render page's request.
+export const seedPdfBrowserPayload = async (
+  page: Page,
+  origin: string,
+  storageKey: string,
+  payload: unknown
+) => {
+  const storedValue = JSON.stringify({ createdAt: Date.now(), payload });
+  await page.evaluateOnNewDocument(
+    (expectedOrigin: string, key: string, value: string) => {
+      try {
+        if (window.location.origin === expectedOrigin) window.localStorage.setItem(key, value);
+      } catch {
+        // The render page reports the missing document.
+      }
+    },
+    origin,
+    storageKey,
+    storedValue
+  );
+};
+
 type PdfViewport = {
   width: number;
   height: number;

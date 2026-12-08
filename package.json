@@ -23,6 +23,7 @@
     "check": "astro check --minimumFailingSeverity error",
     "test:ci": "node scripts/run-ci-tests.mjs",
     "test:chord-shapes": "node scripts/test-chord-shapes.mjs",
+    "test:pdf-no-temp-store": "node scripts/test-pdf-no-temp-store.mjs",
     "test:authorization": "node scripts/test-authorization-boundaries.mjs",
     "test:team-leadership": "node scripts/test-team-leadership-permissions.mjs",
     "test:auth-session": "node scripts/test-auth-session-bridge.mjs",
