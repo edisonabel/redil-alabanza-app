@@ -350,12 +350,12 @@ assert.match(
 );
 assert.match(
   workerSource,
-  /this\.track\.retainExtractedSamples &&[\s\S]+this\.initializationChunk = \{/,
+  /!this\.track\.retainExtractedSamples \|\|[\s\S]+?return;\s*\}\s*this\.initializationChunks\.push\(\{/,
   'Only Chrome exact seeks may cache initialization bytes.',
 );
 assert.match(
   workerSource,
-  /canReuseInitializationChunk[\s\S]+this\.initializationChunk\.bytes\.slice\(\)/,
+  /canReuseInitializationChunk[\s\S]+this\.initializationChunks\[0\]\.bytes\.slice\(\)/,
   'A Chrome exact seek must reuse cached initialization bytes instead of refetching every stem header.',
 );
 assert.match(
@@ -415,7 +415,7 @@ assert.match(
 );
 assert.match(
   workerSource,
-  /ensureExactSeekStandbyDemuxer\(\)[\s\S]+this\.initializationChunk\.bytes\.slice\(\)[\s\S]+new Mp4TrackDemuxer/,
+  /ensureExactSeekStandbyDemuxer\(\)[\s\S]+this\.initializationChunks\.map\(\(chunk\) => \(\{ \.\.\.chunk, bytes: chunk\.bytes\.slice\(\) \}\)\)[\s\S]+new Mp4TrackDemuxer[\s\S]+for \(const chunk of initializationChunks\)/,
   'The next Chrome seek cursor must be prewarmed from cached initialization bytes.',
 );
 assert.match(

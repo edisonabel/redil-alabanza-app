@@ -281,6 +281,7 @@ const resolveRehearsalPlaybackSession = async (song = {}) => {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
+/** @param {{ initialSong?: any, exitHref?: string }} props */
 export default function EnsayoGlobalIsland({ initialSong = null, exitHref = '' }) {
   const [activeSong, setActiveSong] = useState(null);
   const [openingSong, setOpeningSong] = useState(null);

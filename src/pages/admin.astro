@@ -1,6 +1,8 @@
 ﻿---
 import Layout from '../layouts/Layout.astro';
 import AdminRepertorio from '../components/AdminRepertorio.jsx';
+const requestedAdminArea = Astro.url.searchParams.get('area') || '';
+const adminInitialArea = ['reaper', 'chordpro'].includes(requestedAdminArea) ? requestedAdminArea : 'songs';
 ---
 
 <Layout>
@@ -27,7 +29,7 @@ import AdminRepertorio from '../components/AdminRepertorio.jsx';
     </header>
 
     <div class="min-h-0 flex-1 w-full overflow-hidden px-0">
-      <AdminRepertorio client:load isAdmin={Boolean(Astro.locals.perfil?.is_admin)} initialArea={['reaper', 'chordpro'].includes(Astro.url.searchParams.get('area') || '') ? Astro.url.searchParams.get('area') : 'songs'} />
+      <AdminRepertorio client:load isAdmin={Boolean(Astro.locals.perfil?.is_admin)} initialArea={adminInitialArea} />
     </div>
   </main>
 </Layout>
