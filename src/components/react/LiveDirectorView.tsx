@@ -25,7 +25,6 @@ import {
   Play,
   Headphones,
   ArrowRight,
-  SkipBack,
   X,
   Megaphone,
   Map as MapIcon,
@@ -71,7 +70,7 @@ import {
 } from '../../utils/liveDirectorSongTransitions';
 import { useLiveDirectorRehearsalDownload } from '../../hooks/useLiveDirectorRehearsalDownload';
 import { ManualTempoSongModal } from './live-director/ManualTempoSongModal';
-import { CONGREGATION_FADE_MS, CONTROL_CARD, CongregationFadeIcon, KeyboardHint } from './live-director/LiveDirectorControlBits';
+import { CONGREGATION_FADE_MS } from './live-director/LiveDirectorControlBits';
 import { LiveDirectorBackConfirmDialog, LiveDirectorGuideChooserDialog, LiveDirectorRedownloadConfirmDialog } from './live-director/LiveDirectorConfirmDialogs';
 import { LiveDirectorEventMixSaveStatus, LiveDirectorLoadWarningBanner, LiveDirectorSuspensionNotice, LiveDirectorTrackLimitNotice } from './live-director/LiveDirectorNotices';
 import { LiveDirectorEntryCountOverlay, LiveDirectorEventAdvanceOverlay, LiveDirectorPreparationOverlay } from './live-director/LiveDirectorOverlays';
@@ -84,6 +83,7 @@ import { LiveDirectorSectionControls } from './live-director/LiveDirectorSection
 import { LiveDirectorMasterFader } from './live-director/LiveDirectorMasterFader';
 import { LiveDirectorStatusControls } from './live-director/LiveDirectorStatusControls';
 import { LiveDirectorToolbarTools, type LiveDirectorBroadcastState } from './live-director/LiveDirectorToolbarTools';
+import { LiveDirectorTransportControls } from './live-director/LiveDirectorTransportControls';
 import {
   isNativeLiveDirectorEngineAvailable,
   NativeLiveDirectorEngine,
@@ -6322,92 +6322,30 @@ export function LiveDirectorView({
 
             {!isToolbarCompactLandscape && <div aria-hidden="true" />}
 
-            <div
-              className={`flex items-stretch ${isToolbarCompactLandscape ? `min-w-0 flex-1 justify-center ${isUltraCompactLandscape ? 'gap-1' : 'gap-1.5'}` : 'w-full shrink-0 justify-center gap-3'}`}
-              data-live-director-control="transport-group"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  if(experimentalTools)handleRestartAtSectionEnd();else void handleReturnToStart();
-                }}
-                disabled={!hasPlayableSession || !currentSessionPrepared || isTransportCueBusy || isCongregationFading || (!experimentalTools && DISABLE_BACKWARD_SEEK_WHILE_PLAYING && isPlaying)}
-                aria-busy={isTransportCueBusy || undefined}
-                data-live-director-control="return-start"
-                aria-pressed={experimentalTools ? musicalNavigation.pending?.kind === 'restart' : undefined}
-                className={`${CONTROL_CARD} group relative ${isUltraCompactLandscape ? 'h-11 px-3' : isToolbarCompactLandscape ? 'h-12 px-4' : 'h-[var(--ld-control-height)] px-5'} justify-center ${musicalNavigation.pending?.kind === 'restart' ? 'border-cyan-200/35 text-cyan-100' : 'text-white/76'} hover:text-white disabled:cursor-not-allowed disabled:text-white/24`}
-                style={isToolbarCompactLandscape
-                  ? { width: scaleRem(isUltraCompactLandscape ? 4.5 : 5.2, 4.15) }
-                  : { flex: '0 0 22%' }}
-                aria-label={!experimentalTools ? 'Volver al inicio' : musicalNavigation.pending?.kind === 'restart' ? 'Cancelar regreso al inicio' : isPlaying ? 'Volver al inicio al terminar la sección' : 'Volver al inicio'}
-                aria-keyshortcuts={experimentalTools ? 'E' : 'R'}
-                title={!experimentalTools ? (isPlaying && DISABLE_BACKWARD_SEEK_WHILE_PLAYING ? 'Pausa para volver al inicio' : 'Volver al inicio (R)')
-                  : musicalNavigation.pending?.kind === 'restart' ? 'Cancelar regreso al inicio · E' : isPlaying ? 'Volver al inicio con entrada al terminar la sección · E' : 'Volver al inicio · E'}
-              >
-                <SkipBack className={`${isUltraCompactLandscape ? 'h-5 w-5' : isToolbarCompactLandscape ? 'h-6 w-6' : 'h-7 w-7'}`} />
-                <KeyboardHint>{experimentalTools ? 'E' : 'R'}</KeyboardHint>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleTogglePlaybackFromGesture}
-                disabled={!eventAdvance.pending && !entryCount.pending && (!currentSessionPrepared || isTransportCueBusy || showArrangementEditor || eventArrangement.loading || Boolean(eventArrangement.error))}
-                aria-busy={isTransportCueBusy || undefined}
-                data-live-director-control="play-pause"
-                className={`${CONTROL_CARD} group relative ${isUltraCompactLandscape ? 'h-11 px-6' : isToolbarCompactLandscape ? 'h-12 px-7' : 'h-[var(--ld-control-height)] px-8'} justify-center border-cyan-300/24 bg-cyan-300/[0.08] text-cyan-100 shadow-[0_0_18px_rgba(103,232,249,0.09)] hover:border-cyan-200/38 hover:bg-cyan-300/[0.11] disabled:cursor-not-allowed disabled:border-white/8 disabled:bg-black/12 disabled:text-white/24`}
-                style={isToolbarCompactLandscape
-                  ? { width: scaleRem(isUltraCompactLandscape ? 7.25 : 8.25, 6.7) }
-                  : { flex: '0 0 34%' }}
-                aria-label={eventAdvance.pending ? 'Cancelar reproducción automática' : entryCount.pending ? 'Cancelar conteo de entrada' : isPlaying ? 'Pausar' : 'Reproducir'}
-                aria-keyshortcuts="Space"
-                title={eventAdvance.pending ? 'Cancelar reproducción automática · Espacio' : isPlaying ? 'Pausar · Espacio' : 'Reproducir · Espacio'}
-              >
-                {eventAdvance.pending ? (
-                  <span data-live-event-countdown={eventAdvance.countdown ?? 'preparing'} className="flex min-w-0 max-w-full items-center justify-center gap-2" role="status">
-                    <span className="text-xl font-semibold tabular-nums">{eventAdvance.countdown ?? '…'}</span>
-                    <span className="min-w-0 max-w-36 truncate text-left text-[11px] leading-tight">{eventAdvance.countdown !== null ? nextEventSong?.title : 'Preparando audio'}<span className="block text-[9px] text-cyan-100/60">Cualquier botón cancela</span></span>
-                  </span>
-                ) : isPlaying || entryCount.pending ? (
-                  <Pause className={`${isUltraCompactLandscape ? 'h-[1.45rem] w-[1.45rem]' : isToolbarCompactLandscape ? 'h-7 w-7' : 'h-11 w-11'}`} strokeWidth={2.15} fill="currentColor" />
-                ) : (
-                  <Play className={`ml-0.5 ${isUltraCompactLandscape ? 'h-[1.45rem] w-[1.45rem]' : isToolbarCompactLandscape ? 'h-7 w-7' : 'h-11 w-11'}`} strokeWidth={2.15} fill="currentColor" />
-                )}
-                {!eventAdvance.pending && <KeyboardHint>SPACE</KeyboardHint>}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleCongregationFade}
-                disabled={!hasTrackSession || !isReady || isTransportCueBusy}
-                aria-pressed={congregationFadeTargetMuted}
-                data-live-director-control="fade-out"
-                aria-label={congregationFadeTargetMuted
-                  ? 'Restaurar progresivamente los instrumentos'
-                  : 'Bajar progresivamente los instrumentos y mantener Click y Guide'}
-                title={congregationFadeTargetMuted
-                  ? 'Restaurar instrumentos · Fade 5s (F)'
-                  : 'Modo congregación · Instrumentos abajo, Click y Guide activos (F)'}
-                aria-keyshortcuts="F"
-                className={`${CONTROL_CARD} group relative ${isUltraCompactLandscape ? 'h-11 px-3' : isToolbarCompactLandscape ? 'h-12 px-4' : 'h-[var(--ld-control-height)] px-4'} justify-center disabled:cursor-not-allowed disabled:text-white/24 ${congregationFadeTargetMuted
-                  ? 'border-cyan-300/32 bg-cyan-300/10 text-cyan-100 shadow-[0_0_16px_rgba(103,232,249,0.10)]'
-                  : 'text-cyan-100/86 hover:border-cyan-300/26 hover:bg-cyan-300/8'
-                }`}
-                style={isToolbarCompactLandscape
-                  ? { width: scaleRem(isUltraCompactLandscape ? 4.5 : 5.2, 4.15) }
-                  : { flex: '0 0 22%' }}
-              >
-                <CongregationFadeIcon
-                  muted={congregationFadeTargetMuted}
-                  fading={isCongregationFading}
-                />
-                <KeyboardHint>F</KeyboardHint>
-                <span className="sr-only">
-                  {isCongregationFading
-                    ? (congregationFadeTargetMuted ? 'Bajando instrumentos' : 'Restaurando instrumentos')
-                    : (congregationFadeTargetMuted ? 'Instrumentos abajo' : 'Instrumentos normales')}
-                </span>
-              </button>
-            </div>
+            <LiveDirectorTransportControls
+              isUltraCompactLandscape={isUltraCompactLandscape}
+              isToolbarCompactLandscape={isToolbarCompactLandscape}
+              scaleRem={scaleRem}
+              experimentalTools={experimentalTools}
+              isPlaying={isPlaying}
+              isTransportCueBusy={isTransportCueBusy}
+              restartDisabled={!hasPlayableSession || !currentSessionPrepared || isTransportCueBusy || isCongregationFading || (!experimentalTools && DISABLE_BACKWARD_SEEK_WHILE_PLAYING && isPlaying)}
+              restartNeedsPause={isPlaying && DISABLE_BACKWARD_SEEK_WHILE_PLAYING}
+              restartPending={musicalNavigation.pending?.kind === 'restart'}
+              playbackDisabled={!eventAdvance.pending && !entryCount.pending && (!currentSessionPrepared || isTransportCueBusy || showArrangementEditor || eventArrangement.loading || Boolean(eventArrangement.error))}
+              entryCountPending={entryCount.pending}
+              advancePending={eventAdvance.pending}
+              advanceCountdown={eventAdvance.countdown}
+              nextSongTitle={nextEventSong?.title}
+              congregationFadeDisabled={!hasTrackSession || !isReady || isTransportCueBusy}
+              congregationFadeTargetMuted={congregationFadeTargetMuted}
+              isCongregationFading={isCongregationFading}
+              onRestart={() => {
+                if(experimentalTools)handleRestartAtSectionEnd();else void handleReturnToStart();
+              }}
+              onTogglePlayback={handleTogglePlaybackFromGesture}
+              onToggleCongregationFade={handleToggleCongregationFade}
+            />
 
             {!isToolbarCompactLandscape && <div aria-hidden="true" />}
 
