@@ -60,13 +60,18 @@ const liveDirectorViewSource = await readFile(
   new URL('../src/components/react/LiveDirectorView.tsx', import.meta.url),
   'utf8',
 );
+// El botón STEMS vive en su propio archivo.
+const toolbarToolsSource = await readFile(
+  new URL('../src/components/react/live-director/LiveDirectorToolbarTools.tsx', import.meta.url),
+  'utf8',
+);
 assert.doesNotMatch(
-  liveDirectorViewSource,
+  liveDirectorViewSource + toolbarToolsSource,
   /handleToggleAllActiveStems|Activar stems|Apagar stems/,
   'El boton STEMS no puede volver a mutear todos los canales.',
 );
 assert.match(
-  liveDirectorViewSource,
+  toolbarToolsSource,
   /aria-label="Administrar stems"/,
   'El boton STEMS debe conservar una unica accion accesible.',
 );
