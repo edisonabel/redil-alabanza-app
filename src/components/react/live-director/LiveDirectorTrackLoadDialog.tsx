@@ -4,7 +4,7 @@
 import { X } from 'lucide-react';
 import type { LiveDirectorOutputLayout } from '../../../utils/liveDirectorTrackRouting';
 
-type TrackLoadDetail = { id: string; trackName: string; sourceFileName: string; enabled: boolean };
+export type TrackLoadDetail = { id: string; trackName: string; sourceFileName: string; enabled: boolean };
 
 export function LiveDirectorTrackLoadDialog({
   useWideTrackLoadModal,
