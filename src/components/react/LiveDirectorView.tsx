@@ -61,7 +61,7 @@ import {
   type VirtualLevel,
   type VirtualLevels,
 } from '../../utils/liveDirectorVirtualChannels';
-import { ChannelStrip, FaderThumb, PrecisionFaderSurface } from './live-director/ChannelStrip';
+import { ChannelStrip } from './live-director/ChannelStrip';
 import PadPlayerPanel from './live-director/PadPlayerPanel';
 import type { KeyChangeControl } from './live-director/KeyChangePanel';
 import { newestClickPreference, readDeviceClickPreference, writeDeviceClickPreference, type ClickPreference } from '../../utils/liveDirectorClickPreference';
@@ -85,6 +85,7 @@ import { LiveDirectorTrackLoadDialog } from './live-director/LiveDirectorTrackLo
 import { LiveDirectorLoadPanel } from './live-director/LiveDirectorLoadPanel';
 import { LiveDirectorPortraitNotice, LiveDirectorSongRequiredNotice } from './live-director/LiveDirectorFullScreenNotices';
 import { LiveDirectorSectionControls } from './live-director/LiveDirectorSectionControls';
+import { LiveDirectorMasterFader } from './live-director/LiveDirectorMasterFader';
 import {
   isNativeLiveDirectorEngineAvailable,
   NativeLiveDirectorEngine,
@@ -6832,50 +6833,22 @@ export function LiveDirectorView({
             onRepeatHold={() => sectionJump.repeat?.mode === 'hold' && !sectionJump.repeat.exitRequested ? sectionJump.exitRepeat() : startRepeatFromTimeline('hold')}
           />
 
-          <div className="p-0.5">
-            <div className={`relative flex h-full flex-col items-center border border-white/7 bg-[linear-gradient(180deg,rgba(34,35,37,0.92),rgba(26,27,29,0.94))] ${isUltraCompactLandscape ? 'rounded-[1.18rem] px-0.75 pb-0.75 pt-0.85' : isCompactLandscape ? 'rounded-[1.38rem] px-1.25 pb-1.25 pt-0.95' : 'rounded-[1.75rem] px-3 pb-4 pt-3'}`}>
-              <div className={`flex items-center justify-center border border-white/8 bg-black/28 text-white/62 ${isUltraCompactLandscape ? 'mb-1 min-h-[1.75rem] min-w-[1.75rem] rounded-[0.95rem]' : isCompactLandscape ? 'mb-1.5 min-h-[2rem] min-w-[2rem] rounded-[1.05rem]' : 'mb-2 h-10 w-10 rounded-full'}`}>
-                <span className={`font-black tracking-[0.18em] ${isUltraCompactLandscape ? 'text-[0.54rem]' : isCompactLandscape ? 'text-[0.65rem]' : 'text-[0.82rem]'}`}>M</span>
-              </div>
-
-              <div className="relative flex w-full flex-1 items-center justify-center">
-                <div className={`relative h-full w-full ${isUltraCompactLandscape ? 'max-w-[5.2rem]' : isCompactLandscape ? 'max-w-[5.95rem]' : 'max-w-[5.8rem]'}`}>
-                  <div className={`absolute left-1/2 -translate-x-1/2 rounded-full bg-[#050607] ${isUltraCompactLandscape ? 'top-[8%] bottom-[12%] w-[0.5rem]' : isCompactLandscape ? 'top-[7%] bottom-[11%] w-[0.56rem]' : 'top-[4.5%] bottom-[6.5%] w-[0.72rem]'}`} />
-                  {Array.from({ length: 7 }).map((_, index) => (
-                    <div
-                      key={`master-mark-${index}`}
-                      className="absolute left-1/2 h-[2px] w-[76%] -translate-x-1/2 rounded-full bg-white/18"
-                      style={{ bottom: `${14 + index * 11}%` }}
-                    />
-                  ))}
-                  <div ref={setMasterMeterTarget} data-live-director-master-meter-slot="true"
-                    className={`pointer-events-none absolute left-1/2 -translate-x-1/2 ${isUltraCompactLandscape ? 'top-[8%] bottom-[12%] w-[0.5rem]' : isCompactLandscape ? 'top-[7%] bottom-[11%] w-[0.56rem]' : 'top-[4.5%] bottom-[6.5%] w-[0.72rem]'}`} />
-                  <FaderThumb
-                    accent="#81ddf5"
-                    className={`live-director-master-thumb ${isUltraCompactLandscape ? 'h-[1.85rem]' : isCompactLandscape ? 'h-[2.2rem]' : 'h-[4.35rem]'} w-full ${isUltraCompactLandscape ? 'max-w-[5.1rem]' : isCompactLandscape ? 'max-w-[5.85rem]' : 'max-w-[6.1rem]'} transition-[box-shadow] duration-150`}
-                    style={{
-                      bottom: `calc(${10 + masterVolume * 78}% - ${isUltraCompactLandscape ? '0.925rem' : isCompactLandscape ? '1.1rem' : '2.175rem'})`,
-                      boxShadow: '0 14px 24px rgba(0,0,0,0.35), 0 0 20px rgba(115,209,248,0.18)',
-                    }}
-                  />
-                  <PrecisionFaderSurface value={masterVolume} onChange={setMasterVolumeState} label="Master volume"
-                    disabled={!hasPlayableSession} onInteractionStart={suspendNativeMeters} onInteractionEnd={resumeNativeMetersSoon}
-                    className="absolute inset-y-0 left-1/2 z-20 w-full -translate-x-1/2 cursor-ns-resize rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/60"/>
-
-                </div>
-              </div>
-
-              <div className={`text-center ${isUltraCompactLandscape ? 'mt-0' : isCompactLandscape ? 'mt-1' : 'mt-4'}`}>
-                {!isCompactLandscape && <p className="text-[0.62rem] font-black uppercase tracking-[0.3em] text-white/28">BUS</p>}
-                <p className={`font-semibold text-white/90 ${isUltraCompactLandscape ? 'text-[0.78rem]' : isCompactLandscape ? 'text-[0.9rem]' : 'mt-1 text-[1.15rem]'}`}>Master</p>
-                {experimentalTools && !isManualTempoMode && selectedMultitrackEngine.setTrackGroupGain && selectedMultitrackEngine.getLevelMeterSnapshot && selectedMultitrackEngine.resetLevelMeter && <LiveDirectorSongLevel
-                  key={`${eventId}:${songId}:${reloadKey}`} db={songLevel.db} onChange={songLevel.setDb} title={songTitle || title} compact={isCompactLandscape}
-                  playing={isPlaying} getMeter={selectedMultitrackEngine.getLevelMeterSnapshot!} resetMeter={selectedMultitrackEngine.resetLevelMeter!}
-                  meterTarget={masterMeterTarget}
-                  disabled={!isReady || isSectionSeekBusy || isCongregationFading || showArrangementEditor} />}
-              </div>
-            </div>
-          </div>
+          <LiveDirectorMasterFader
+            isCompactLandscape={isCompactLandscape}
+            isUltraCompactLandscape={isUltraCompactLandscape}
+            masterVolume={masterVolume}
+            disabled={!hasPlayableSession}
+            meterTargetRef={setMasterMeterTarget}
+            onMasterVolumeChange={setMasterVolumeState}
+            onInteractionStart={suspendNativeMeters}
+            onInteractionEnd={resumeNativeMetersSoon}
+          >
+            {experimentalTools && !isManualTempoMode && selectedMultitrackEngine.setTrackGroupGain && selectedMultitrackEngine.getLevelMeterSnapshot && selectedMultitrackEngine.resetLevelMeter && <LiveDirectorSongLevel
+              key={`${eventId}:${songId}:${reloadKey}`} db={songLevel.db} onChange={songLevel.setDb} title={songTitle || title} compact={isCompactLandscape}
+              playing={isPlaying} getMeter={selectedMultitrackEngine.getLevelMeterSnapshot!} resetMeter={selectedMultitrackEngine.resetLevelMeter!}
+              meterTarget={masterMeterTarget}
+              disabled={!isReady || isSectionSeekBusy || isCongregationFading || showArrangementEditor} />}
+          </LiveDirectorMasterFader>
         </section>
       </div>
 
