@@ -26,7 +26,7 @@ import {
   Map as MapIcon,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   canUseAdvancedStreamingEngine,
@@ -57,8 +57,6 @@ import PadPlayerPanel from './live-director/PadPlayerPanel';
 import type { KeyChangeControl } from './live-director/KeyChangePanel';
 import { newestClickPreference, readDeviceClickPreference, writeDeviceClickPreference, type ClickPreference } from '../../utils/liveDirectorClickPreference';
 import { DEFAULT_PAD_VOLUME, PAD_KITS, findPadKit, padKeyForSongKey, padUrlFor, readDevicePadKit, readPadAuto, readPadVolume, writeDevicePadKit, writePadAuto, writePadVolume, type PadKey } from '../../utils/padKits';
-import { EnsayoQueueAddCard, EnsayoQueueCard, EnsayoQueueSaveCard } from './live-director/EnsayoQueueCard';
-import { SongTransitionControl } from './live-director/SongTransitionControl';
 import { isClickCarrierUrl } from '../../utils/silentClickCarrier.js';
 import {
   DEFAULT_SONG_TRANSITION, SONG_BLEND_SECONDS, readSongTransitions, transitionAllowsPad, writeSongTransitions,
@@ -81,6 +79,7 @@ import { LiveDirectorStatusControls } from './live-director/LiveDirectorStatusCo
 import { LiveDirectorToolbarTools, type LiveDirectorBroadcastState } from './live-director/LiveDirectorToolbarTools';
 import { LiveDirectorTransportControls } from './live-director/LiveDirectorTransportControls';
 import { LiveDirectorSongOverview } from './live-director/LiveDirectorSongOverview';
+import { LiveDirectorEventQueue, type LiveDirectorQueueSong } from './live-director/LiveDirectorEventQueue';
 import {
   isNativeLiveDirectorEngineAvailable,
   NativeLiveDirectorEngine,
@@ -186,16 +185,6 @@ type DragScrollState = {
 type SurfaceView = 'mix' | 'sections' | 'groups';
 type LiveDirectorMode = 'director' | 'ensayo';
 type LiveDirectorEngineSurface = 'web' | 'ios-native';
-
-type LiveDirectorQueueSong = {
-  id: string;
-  title: string;
-  subtitle?: string;
-  mp3?: string;
-  artworkUrl?: string;
-  kind?: string;
-  manualTempo?: LiveDirectorManualTempo;
-};
 
 type LiveDirectorOperationalChip = {
   id: string;
@@ -6389,69 +6378,37 @@ export function LiveDirectorView({
             ? `overflow-hidden ${isUltraCompactLandscape ? 'pt-1' : 'pt-1.5'}`
             : `overflow-hidden rounded-[2rem] border border-white/7 bg-[linear-gradient(180deg,rgba(32,34,35,0.96),rgba(27,29,30,0.96))] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] ${isUltraCompactLandscape ? 'px-1.5 py-1' : isCompactLandscape ? 'px-2 py-1.5' : 'px-4 py-4'}`}>
             {isEnsayoMode ? (
-              <div className="flex h-full items-center">
-                <div className="hide-scrollbar -mx-0.5 -my-4 overflow-x-auto overflow-y-hidden">
-                  <div className={`flex py-4 ${isUltraCompactLandscape ? 'gap-1 px-0.5' : 'gap-1.5 px-0.5'}`}>
-                    {ensayoSlotSongs.map((queueSong, queueIndex) => {
-                      const followingSong = ensayoSlotSongs[queueIndex + 1];
-                      const transition = songTransitions[queueSong.id] ?? DEFAULT_SONG_TRANSITION;
-                      return (
-                      <Fragment key={queueSong.id}>
-                      <EnsayoQueueCard
-                        key={queueSong.id}
-                        song={queueSong}
-                        queueNumber={experimentalTools ? queueIndex + 1 : undefined}
-                        coverUrl={queueSong.artworkUrl || (queueSong.id === activeQueueSongId ? songCoverArtUrl : queueSongCoverArtMap[queueSong.id])}
-                        active={queueSong.id === activeQueueSongId}
-                        compact={isCompactLandscape}
-                        ultraCompact={isUltraCompactLandscape}
-                        onClick={() => {
-                          if(experimentalTools && queueSong.id!==activeQueueSongId){handleMusicalQueueSelect(queueSong);return;}
-                          eventAdvanceRef.current?.cancel();entryCount.cancel();
-                          if(queueSong.id===activeQueueSongId){void handleReturnToStart();return;}
-                          if(usesEventMixPersistence)eventMixFlushRef.current();onSelectQueueSong?.(queueSong.id);
-                        }}
-                        queued={musicalNavigation.pending?.id===queueSong.id && musicalNavigation.pending.kind==='song' ? musicalNavigation.pending.phase : undefined}
-                        onRemove={queueSong.kind === 'manual-tempo' && onRemoveQueueSong
-                          ? () => onRemoveQueueSong(queueSong.id)
-                          : undefined}
-                      />
-                      {showSongTransitions && followingSong && queueSong.kind !== 'manual-tempo' && followingSong.kind !== 'manual-tempo' && (
-                        // Sin ancho propio: el círculo queda centrado en el hueco entre las dos portadas.
-                        <div className="relative w-0 shrink-0 self-stretch" style={{ margin: isUltraCompactLandscape ? '0 -0.125rem' : '0 -0.1875rem' }}>
-                          <SongTransitionControl
-                            fromSongId={queueSong.id} fromTitle={queueSong.title} toTitle={followingSong.title}
-                            transition={transition} current={queueSong.id === currentQueueSongId}
-                            open={openTransitionFrom === queueSong.id} compact={isCompactLandscape}
-                            preparedUnavailableReason={preparedTransitionUnavailable}
-                            onOpenChange={open => setOpenTransitionFrom(open ? queueSong.id : null)}
-                            onChange={next => changeSongTransition(queueSong.id, next)}
-                          />
-                        </div>
-                      )}
-                      </Fragment>
-                      );
-                    })}
-                    {canAddQueueSong && onAddQueueSong && (
-                      <EnsayoQueueAddCard
-                        compact={isCompactLandscape}
-                        ultraCompact={isUltraCompactLandscape}
-                        onClick={() => setShowManualTempoModal(true)}
-                      />
-                    )}
-                    {showRehearsalSaveCard && (
-                      <EnsayoQueueSaveCard
-                        state={rehearsalDownload.state}
-                        compact={isCompactLandscape}
-                        ultraCompact={isUltraCompactLandscape}
-                        // Ya cargada, volver a descargarla (para refrescarla) se confirma antes.
-                        onSave={() => { if (rehearsalDownload.state.phase === 'saved') setShowRedownloadConfirm(true); else void rehearsalDownload.start(); }}
-                        onCancel={rehearsalDownload.cancel}
-                      />
-                    )}
-                  </div>
-                </div>
-              </div>
+              <LiveDirectorEventQueue
+                isUltraCompactLandscape={isUltraCompactLandscape}
+                isCompactLandscape={isCompactLandscape}
+                experimentalTools={experimentalTools}
+                songs={ensayoSlotSongs}
+                activeQueueSongId={activeQueueSongId}
+                currentQueueSongId={currentQueueSongId}
+                songCoverArtUrl={songCoverArtUrl}
+                queueSongCoverArtMap={queueSongCoverArtMap}
+                pendingNavigation={musicalNavigation.pending}
+                showSongTransitions={showSongTransitions}
+                songTransitions={songTransitions}
+                openTransitionFrom={openTransitionFrom}
+                preparedTransitionUnavailable={preparedTransitionUnavailable}
+                showAddCard={Boolean(canAddQueueSong && onAddQueueSong)}
+                showRehearsalSaveCard={showRehearsalSaveCard}
+                rehearsalDownloadState={rehearsalDownload.state}
+                onSelectSong={(queueSong) => {
+                  if(experimentalTools && queueSong.id!==activeQueueSongId){handleMusicalQueueSelect(queueSong);return;}
+                  eventAdvanceRef.current?.cancel();entryCount.cancel();
+                  if(queueSong.id===activeQueueSongId){void handleReturnToStart();return;}
+                  if(usesEventMixPersistence)eventMixFlushRef.current();onSelectQueueSong?.(queueSong.id);
+                }}
+                onRemoveQueueSong={onRemoveQueueSong}
+                onOpenTransitionChange={setOpenTransitionFrom}
+                onTransitionChange={changeSongTransition}
+                onAddSong={() => setShowManualTempoModal(true)}
+                // Ya cargada, volver a descargarla (para refrescarla) se confirma antes.
+                onSaveRehearsal={() => { if (rehearsalDownload.state.phase === 'saved') setShowRedownloadConfirm(true); else void rehearsalDownload.start(); }}
+                onCancelRehearsal={rehearsalDownload.cancel}
+              />
             ) : (
               <LiveDirectorSongOverview
                 isUltraCompactLandscape={isUltraCompactLandscape}
