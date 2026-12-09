@@ -82,6 +82,9 @@ assert.match(
   'The engine must wait for the event mix instead of loading a base session twice.',
 );
 // Mientras se prepara la sesión del evento se muestra su propio aviso, no el mensaje genérico.
-assert.match(viewSource, /sessionPreparationPending \? `Preparando \$\{songTitle \|\| 'canción'\}…`/);
+// El letrero de preparación vive en su propio archivo; la vista lo muestra y le pasa el estado.
+const overlaysSource = await readFile(`${projectRoot}/src/components/react/live-director/LiveDirectorOverlays.tsx`, 'utf8');
+assert.match(overlaysSource, /sessionPreparationPending \? `Preparando \$\{songTitle \|\| 'canción'\}…`/);
+assert.match(viewSource, /\{\(sessionPreparationPending \|\| busyMessage\) && \(\s*<LiveDirectorPreparationOverlay\s+sessionPreparationPending=\{sessionPreparationPending\}/);
 
 console.log('Live Director scoped sync lease checks passed.');
