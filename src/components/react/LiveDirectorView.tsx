@@ -7194,7 +7194,11 @@ export function LiveDirectorView({
                     <p className={`text-white/58 ${isCompactLandscape ? 'text-[0.76rem]' : 'text-sm'}`}>Borra la sesion y limpia sus archivos de R2.</p>
                     <button
                       type="button"
-                      onClick={clearManualSession}
+                      onClick={() => {
+                        // Solo una canción guardada tiene archivos en la nube; una sesión local no borra nada de R2.
+                        if (hasPersistedSongContext && !window.confirm(`¿Borrar la secuencia de ${songTitle ? `"${songTitle}"` : 'esta canción'}? Se eliminan todos sus stems de la canción y de R2. No se puede deshacer.`)) return;
+                        void clearManualSession();
+                      }}
                       className={`ui-pressable-soft rounded-[0.9rem] border border-white/10 bg-white/6 font-semibold tracking-[0.16em] text-white/82 ${isCompactLandscape ? 'px-3 py-2 text-[0.68rem]' : 'px-4 py-2 text-xs'}`}
                     >
                       BORRAR SESION + R2
