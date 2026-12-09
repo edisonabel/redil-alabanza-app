@@ -84,6 +84,7 @@ import {
 import { useLiveDirectorRehearsalDownload } from '../../hooks/useLiveDirectorRehearsalDownload';
 import { ManualTempoSongModal } from './live-director/ManualTempoSongModal';
 import { CONGREGATION_FADE_MS, CONTROL_CARD, CongregationFadeIcon, KeyboardHint } from './live-director/LiveDirectorControlBits';
+import { LiveDirectorBackConfirmDialog, LiveDirectorGuideChooserDialog, LiveDirectorRedownloadConfirmDialog } from './live-director/LiveDirectorConfirmDialogs';
 import {
   isNativeLiveDirectorEngineAvailable,
   NativeLiveDirectorEngine,
@@ -7502,99 +7503,29 @@ export function LiveDirectorView({
       )}
 
       {showGuideChooser && (
-        <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/58 px-5 backdrop-blur-[6px]"
-          role="dialog" aria-modal="true" aria-labelledby="live-director-guide-title" data-live-director-guide-chooser={guideMode}
-          onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setShowGuideChooser(false); } }}>
-          <div className="w-full max-w-md rounded-[1.6rem] border border-white/12 bg-[linear-gradient(180deg,rgba(22,24,26,0.98),rgba(16,18,20,0.98))] px-6 py-6 shadow-[0_32px_72px_rgba(0,0,0,0.42)]">
-            <h3 id="live-director-guide-title" className="text-[1.2rem] font-semibold tracking-tight text-white">Guía de esta canción</h3>
-            <div className="mt-4 grid gap-2" role="radiogroup" aria-label="Tipo de guía">
-              {([
-                ['recorded', 'Guía grabada', 'Suena la pista Guide. La voz automática solo habla al saltar de sección y en las instrucciones.'],
-                ['dynamic', 'Guía dinámica', 'Silencia la pista Guide. La voz automática anuncia cada sección antes de que entre y dice las instrucciones.'],
-              ] as const).map(([mode, title, detail]) => (
-                <button key={mode} type="button" role="radio" aria-checked={guideMode === mode} autoFocus={guideMode === mode}
-                  onClick={() => { void chooseGuideMode(mode); }}
-                  className={`ui-pressable-soft rounded-[1rem] border px-4 py-3 text-left ${guideMode === mode ? 'border-cyan-300/50 bg-cyan-300/12' : 'border-white/12 bg-white/4 hover:bg-white/8'}`}>
-                  <span className="block text-[0.95rem] font-semibold text-white">{title}</span>
-                  <span className="mt-0.5 block text-[0.8rem] leading-snug text-white/60">{detail}</span>
-                </button>
-              ))}
-            </div>
-            <p role="status" className="mt-3 min-h-[1.25rem] text-[0.78rem] text-white/55">
-              {dynamicGuide.status === 'loading' ? 'Preparando la voz automática…' : dynamicGuide.status === 'error' ? `La voz automática no está disponible: ${dynamicGuide.error}` : guideModeNotice}
-            </p>
-            <button type="button" onClick={() => setShowGuideChooser(false)}
-              className="ui-pressable-soft mt-2 w-full rounded-[1rem] border border-white/12 bg-white/4 px-4 py-3 text-[0.92rem] font-semibold text-white/86 hover:bg-white/8">
-              Cerrar
-            </button>
-          </div>
-        </div>
+        <LiveDirectorGuideChooserDialog
+          guideMode={guideMode}
+          dynamicGuideStatus={dynamicGuide.status}
+          dynamicGuideError={dynamicGuide.error}
+          guideModeNotice={guideModeNotice}
+          onChoose={(mode) => { void chooseGuideMode(mode); }}
+          onClose={() => setShowGuideChooser(false)}
+        />
       )}
 
       {showRedownloadConfirm && (
-        <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/58 px-5 backdrop-blur-[6px]"
-          role="dialog" aria-modal="true" aria-labelledby="live-director-redownload-title"
-          onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setShowRedownloadConfirm(false); } }}>
-          <div className="w-full max-w-sm rounded-[1.6rem] border border-white/12 bg-[linear-gradient(180deg,rgba(22,24,26,0.98),rgba(16,18,20,0.98))] px-6 py-6 shadow-[0_32px_72px_rgba(0,0,0,0.42)]">
-            <p className="text-[0.68rem] font-black uppercase tracking-[0.28em] text-emerald-200/82">Sesión cargada</p>
-            <h3 id="live-director-redownload-title" className="mt-2 text-[1.25rem] font-semibold tracking-tight text-white">¿Volver a descargar la sesión?</h3>
-            <p className="mt-2 text-[0.88rem] leading-relaxed text-white/60">
-              Ya está guardada en este equipo. Vuelve a descargarla solo para refrescarla: se revisan los stems y se bajan los que falten o hayan cambiado.
-            </p>
-            <div className="mt-5 flex items-center gap-3">
-              <button type="button" autoFocus onClick={() => setShowRedownloadConfirm(false)}
-                className="ui-pressable-soft flex-1 rounded-[1rem] border border-white/12 bg-white/4 px-4 py-3 text-[0.92rem] font-semibold text-white/86 hover:bg-white/8">
-                Cancelar
-              </button>
-              <button type="button" onClick={() => { setShowRedownloadConfirm(false); void rehearsalDownload.start(); }}
-                className="ui-pressable-soft flex-1 rounded-[1rem] border border-cyan-300/38 bg-cyan-300/12 px-4 py-3 text-[0.92rem] font-semibold text-cyan-50 hover:bg-cyan-300/18">
-                Volver a descargar
-              </button>
-            </div>
-          </div>
-        </div>
+        <LiveDirectorRedownloadConfirmDialog
+          onCancel={() => setShowRedownloadConfirm(false)}
+          onConfirm={() => { setShowRedownloadConfirm(false); void rehearsalDownload.start(); }}
+        />
       )}
 
       {showBackConfirm && (
-        <div
-          className="absolute inset-0 z-[60] flex items-center justify-center bg-black/58 backdrop-blur-[6px] px-5"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="live-director-back-confirm-title"
-        >
-          <div className="w-full max-w-sm rounded-[1.6rem] border border-white/12 bg-[linear-gradient(180deg,rgba(22,24,26,0.98),rgba(16,18,20,0.98))] px-6 py-6 shadow-[0_32px_72px_rgba(0,0,0,0.42)]">
-            <p className="text-[0.68rem] font-black uppercase tracking-[0.28em] text-amber-200/82">
-              La cancion sigue sonando
-            </p>
-            <h3
-              id="live-director-back-confirm-title"
-              className="mt-2 text-[1.25rem] font-semibold tracking-tight text-white"
-            >
-              ¿Salir del Live Director?
-            </h3>
-            <p className="mt-2 text-[0.88rem] leading-relaxed text-white/60">
-              Si sales ahora, la reproduccion se detiene. Toca Cancelar para seguir dirigiendo.
-            </p>
-            <div className="mt-5 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setShowBackConfirm(false)}
-                className="ui-pressable-soft flex-1 rounded-[1rem] border border-white/12 bg-white/4 px-4 py-3 text-[0.92rem] font-semibold text-white/86 hover:bg-white/8"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  void exitLiveDirector();
-                }}
-                className="ui-pressable-soft flex-1 rounded-[1rem] border border-amber-300/38 bg-amber-300/12 px-4 py-3 text-[0.92rem] font-semibold text-amber-50 hover:bg-amber-300/18"
-              >
-                {resolvedBackActionLabel}
-              </button>
-            </div>
-          </div>
-        </div>
+        <LiveDirectorBackConfirmDialog
+          exitLabel={resolvedBackActionLabel}
+          onCancel={() => setShowBackConfirm(false)}
+          onExit={() => { void exitLiveDirector(); }}
+        />
       )}
 
       {entryCount.beat !== null && eventAdvance.countdown === null && (
