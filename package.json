@@ -63,6 +63,7 @@
     "test:live-director-overlays": "node scripts/test-live-director-overlays.mjs",
     "test:live-director-audio-error-dialog": "node scripts/test-live-director-audio-error-dialog.mjs",
     "test:live-director-stems-action-dialog": "node scripts/test-live-director-stems-action-dialog.mjs",
+    "test:live-director-track-load-dialog": "node scripts/test-live-director-track-load-dialog.mjs",
     "test:live-director-engine-session-helpers": "node scripts/test-live-director-engine-session-helpers.mjs",
     "test:live-director-keyboard": "node --experimental-strip-types --no-warnings scripts/test-live-director-keyboard.mjs",
     "test:live-director-mixer-track-meta": "node --experimental-strip-types --no-warnings scripts/test-live-director-mixer-track-meta.mjs",
