@@ -69,13 +69,17 @@ assert.match(directorSource, /event\.key === 'Escape'/);
 assert.match(hubSource, /buildLiveDirectorSyncChannelName\(\{/);
 assert.match(compactSource, /buildLiveDirectorSyncChannelName\(\{ eventId, playlistId \}\)/);
 assert.match(monitorSource, /buildLiveDirectorSyncChannelName\(\{ eventId \}\)/);
+// LIVE y STEMS viven en su propio archivo; la vista lo muestra y le pasa el estado.
+const toolbarToolsSource = await readFile(`${projectRoot}/src/components/react/live-director/LiveDirectorToolbarTools.tsx`, 'utf8');
+assert.match(viewSource, /<LiveDirectorToolbarTools\s[^<]*liveBroadcastState=\{liveBroadcastState\}[^<]*onToggleLiveBroadcast=\{onToggleLiveBroadcast\}/);
+assert.ok(toolbarToolsSource.includes('data-live-director-control="live-broadcast"'));
 assert.ok(
-  viewSource.indexOf('data-live-director-control="live-broadcast"')
-    < viewSource.indexOf('data-live-director-control="stems"'),
+  toolbarToolsSource.indexOf('data-live-director-control="live-broadcast"')
+    < toolbarToolsSource.indexOf('data-live-director-control="stems"'),
   'The frequently used LIVE control must appear before the less frequently used STEMS control.',
 );
-assert.match(viewSource, /border-emerald-300\/55 bg-emerald-500\/24 text-emerald-200/);
-assert.doesNotMatch(viewSource, /shadow-\[0_0_8px_rgba\(253,164,175,0\.9\)\]/);
+assert.match(toolbarToolsSource, /border-emerald-300\/55 bg-emerald-500\/24 text-emerald-200/);
+assert.doesNotMatch(viewSource + toolbarToolsSource, /shadow-\[0_0_8px_rgba\(253,164,175,0\.9\)\]/);
 assert.match(
   viewSource,
   /if \(sessionPreparationPending\) \{\s+return undefined;\s+\}[\s\S]+initializeEngineRef\.current/,

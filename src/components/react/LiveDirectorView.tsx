@@ -20,15 +20,12 @@ import { GUIDE_INSTRUCTION_OPTIONS } from '../../utils/guideSectionCatalog';
 import { useLiveDirectorSectionJump } from '../../hooks/useLiveDirectorSectionJump';
 import {
   AudioWaveform,
-  Pencil,
   ListMusic,
   Pause,
   Play,
-  Radio,
   Headphones,
   ArrowRight,
   SkipBack,
-  SlidersVertical,
   X,
   Megaphone,
   Map as MapIcon,
@@ -86,6 +83,7 @@ import { LiveDirectorPortraitNotice, LiveDirectorSongRequiredNotice } from './li
 import { LiveDirectorSectionControls } from './live-director/LiveDirectorSectionControls';
 import { LiveDirectorMasterFader } from './live-director/LiveDirectorMasterFader';
 import { LiveDirectorStatusControls } from './live-director/LiveDirectorStatusControls';
+import { LiveDirectorToolbarTools, type LiveDirectorBroadcastState } from './live-director/LiveDirectorToolbarTools';
 import {
   isNativeLiveDirectorEngineAvailable,
   NativeLiveDirectorEngine,
@@ -255,7 +253,6 @@ type LiveDirectorEventMixPayload = {
 };
 
 type EventMixSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
-type LiveDirectorBroadcastState = 'off' | 'checking' | 'occupied' | 'active' | 'unavailable';
 
 type LiveDirectorViewProps = {
   experimentalTools?: boolean;
@@ -6414,91 +6411,24 @@ export function LiveDirectorView({
 
             {!isToolbarCompactLandscape && <div aria-hidden="true" />}
 
-            <div data-live-director-control="tools-group" className={`flex items-stretch ${isUltraCompactLandscape ? 'gap-1' : 'gap-1.5'} ${isToolbarCompactLandscape ? 'shrink-0' : 'justify-end'}`}>
-              {showLiveBroadcastControl && (
-                <button
-                  type="button"
-                  onClick={onToggleLiveBroadcast}
-                  disabled={liveBroadcastState === 'checking' || liveBroadcastState === 'unavailable'}
-                  aria-pressed={liveBroadcastState === 'active'}
-                  aria-busy={liveBroadcastState === 'checking' || undefined}
-                  data-live-director-control="live-broadcast"
-                  className={`${CONTROL_CARD} group relative ${isUltraCompactLandscape ? 'h-11 px-1.5 text-[0.56rem]' : isToolbarCompactLandscape ? 'h-12 px-2 text-[0.68rem]' : 'h-[var(--ld-control-height)] px-3 text-[0.76rem]'} shrink-0 flex-col font-semibold tracking-[0.16em] disabled:cursor-not-allowed ${liveBroadcastState === 'active'
-                    ? 'border-emerald-300/55 bg-emerald-500/24 text-emerald-200'
-                    : liveBroadcastState === 'occupied'
-                      ? 'border-amber-300/30 bg-amber-300/10 text-amber-100'
-                      : liveBroadcastState === 'checking'
-                        ? 'border-cyan-300/28 bg-cyan-300/9 text-cyan-100'
-                        : liveBroadcastState === 'unavailable'
-                          ? 'border-white/7 bg-black/14 text-white/26'
-                          : 'text-white/68 hover:border-emerald-300/24 hover:bg-emerald-400/8 hover:text-emerald-50'
-                  }`}
-                  style={isToolbarCompactLandscape
-                    ? { width: scaleRem(isUltraCompactLandscape ? 4.35 : 4.95, 3.75) }
-                    : { flex: '1 1 0' }}
-                  aria-label={liveBroadcastState === 'active'
-                    ? 'Detener transmisión LIVE'
-                    : liveBroadcastState === 'occupied'
-                      ? 'LIVE ocupado por otro dispositivo'
-                      : 'Iniciar transmisión LIVE'}
-                  title={liveBroadcastState === 'active'
-                    ? 'Detener transmisión LIVE'
-                    : liveBroadcastState === 'occupied'
-                      ? 'Otro dispositivo está enviando LIVE'
-                      : liveBroadcastState === 'unavailable'
-                        ? 'LIVE sin conexión'
-                        : 'Enviar señal LIVE'}
-                >
-                  <Radio className={`${isUltraCompactLandscape ? 'h-3.5 w-3.5' : isToolbarCompactLandscape ? 'h-4 w-4' : 'h-5 w-5'}`} />
-                  <span className={`${isUltraCompactLandscape ? 'mt-0.5 text-[0.46rem]' : 'mt-1 text-[0.58rem]'} tracking-[0.18em] ${liveBroadcastState === 'active'
-                    ? 'text-emerald-200'
-                    : liveBroadcastState === 'occupied'
-                      ? 'text-amber-100/88'
-                      : 'text-white/58'
-                  }`}>
-                    LIVE
-                  </span>
-                </button>
-              )}
-
-              {isUltraCompactLandscape && <button type="button" data-live-director-control="song-strip"
-                aria-label={showPhoneSongStrip ? 'Ocultar canciones' : 'Mostrar canciones'} aria-pressed={showPhoneSongStrip}
-                onClick={() => setShowPhoneSongStrip(previous => !previous)}
-                className={`${CONTROL_CARD} h-11 shrink-0 flex-col px-1.5 font-semibold ${showPhoneSongStrip ? 'border-cyan-300/32 bg-cyan-300/10 text-cyan-100' : 'text-white/75 hover:bg-white/5'}`}
-                style={{ width: scaleRem(4.35, 3.75) }}><ListMusic className="h-3.5 w-3.5" /><span className="mt-0.5 text-[0.46rem] tracking-[0.12em] text-white/52">CANCIONES</span></button>}
-              {/* El motivo va en el contenedor: Safari no muestra el título de un botón deshabilitado. */}
-              {experimentalTools && !isManualTempoMode && <span className={`flex ${isToolbarCompactLandscape ? 'shrink-0' : 'flex-1'}`} style={isToolbarCompactLandscape ? { width: scaleRem(isUltraCompactLandscape ? 4.35 : 4.95, 3.75) } : { minWidth: '4rem' }} data-live-director-edit-reason={editSongUnavailableReason ?? undefined}
-                title={editSongUnavailableReason ?? `${arrangementEntries ? 'Editar arreglo de prueba' : 'Editar canción'} · Shift+E`}><button type="button" data-live-director-control="edit-song" aria-keyshortcuts="Shift+E"
-                aria-label="Editar canción" aria-describedby={editSongUnavailableReason ? 'live-director-edit-reason' : undefined}
-                disabled={editSongUnavailableReason !== null}
-                onClick={() => { setShowArrangementEditor(true); setSurfaceView('sections'); }}
-                className={`${CONTROL_CARD} group relative w-full flex-col font-semibold disabled:pointer-events-none disabled:opacity-30 ${isUltraCompactLandscape ? 'h-11 px-1.5' : isToolbarCompactLandscape ? 'h-12 px-2' : 'px-3'} ${arrangementEntries ? 'border-cyan-200/40 text-cyan-100' : 'text-white/75 hover:bg-white/5'}`}
-                ><Pencil className={isUltraCompactLandscape ? 'h-3.5 w-3.5' : isToolbarCompactLandscape ? 'h-4 w-4' : 'h-5 w-5'}/><span className={`${isUltraCompactLandscape ? 'mt-0.5 text-[0.46rem]' : 'mt-1 text-[0.58rem]'} tracking-[0.18em] text-white/52`}>EDITAR</span><KeyboardHint>⇧ E</KeyboardHint></button>
-                {editSongUnavailableReason && <span id="live-director-edit-reason" className="sr-only">{editSongUnavailableReason}</span>}</span>}
-              <button
-                type="button"
-                onClick={handleStemsToolbarAction}
-                disabled={!canUseStemsToolbar}
-                aria-pressed={isStemsToolbarActive}
-                data-live-director-control="stems"
-                aria-keyshortcuts="S"
-                className={`${CONTROL_CARD} group relative ${isUltraCompactLandscape ? 'h-11 px-1.5 text-[0.56rem]' : isToolbarCompactLandscape ? 'h-12 px-2 text-[0.68rem]' : 'h-[var(--ld-control-height)] px-3 text-[0.76rem]'} shrink-0 flex-col font-semibold tracking-[0.16em] disabled:cursor-not-allowed disabled:text-white/28 ${isStemsToolbarActive
-                  ? 'border-cyan-300/32 bg-cyan-300/10 text-cyan-100 shadow-[0_0_16px_rgba(103,232,249,0.10)]'
-                  : 'text-cyan-50 hover:border-cyan-300/22 hover:bg-cyan-300/7'
-                  }`}
-                style={isToolbarCompactLandscape
-                  ? { width: scaleRem(isUltraCompactLandscape ? 4.35 : 4.95, 3.75) }
-                  : { flex: showLiveBroadcastControl || experimentalTools ? '1 1 0' : undefined, width: showLiveBroadcastControl || experimentalTools ? undefined : '100%', minWidth: experimentalTools ? '4rem' : undefined }}
-                aria-label="Administrar stems"
-                title="Administrar stems (S)"
-              >
-                <SlidersVertical className={`${isUltraCompactLandscape ? 'h-3.5 w-3.5' : isToolbarCompactLandscape ? 'h-4 w-4' : 'h-5 w-5'}`} />
-                <span className={`${isUltraCompactLandscape ? 'mt-0.5 text-[0.46rem]' : 'mt-1 text-[0.58rem]'} tracking-[0.18em] text-white/52`}>
-                  STEMS
-                </span>
-                <KeyboardHint>S</KeyboardHint>
-              </button>
-            </div>
+            <LiveDirectorToolbarTools
+              isUltraCompactLandscape={isUltraCompactLandscape}
+              isToolbarCompactLandscape={isToolbarCompactLandscape}
+              scaleRem={scaleRem}
+              experimentalTools={experimentalTools}
+              isManualTempoMode={isManualTempoMode}
+              showLiveBroadcastControl={showLiveBroadcastControl}
+              liveBroadcastState={liveBroadcastState}
+              songStripOpen={showPhoneSongStrip}
+              editSongUnavailableReason={editSongUnavailableReason}
+              hasArrangement={Boolean(arrangementEntries)}
+              canUseStemsToolbar={canUseStemsToolbar}
+              isStemsToolbarActive={isStemsToolbarActive}
+              onToggleLiveBroadcast={onToggleLiveBroadcast}
+              onToggleSongStrip={() => setShowPhoneSongStrip(previous => !previous)}
+              onEditSong={() => { setShowArrangementEditor(true); setSurfaceView('sections'); }}
+              onManageStems={handleStemsToolbarAction}
+            />
           </header>
         </div>
 
