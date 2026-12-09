@@ -71,6 +71,7 @@
     "test:live-director-status-controls": "node scripts/test-live-director-status-controls.mjs",
     "test:live-director-toolbar-tools": "node scripts/test-live-director-toolbar-tools.mjs",
     "test:live-director-transport-controls": "node scripts/test-live-director-transport-controls.mjs",
+    "test:live-director-song-overview": "node scripts/test-live-director-song-overview.mjs",
     "test:live-director-engine-session-helpers": "node scripts/test-live-director-engine-session-helpers.mjs",
     "test:live-director-keyboard": "node --experimental-strip-types --no-warnings scripts/test-live-director-keyboard.mjs",
     "test:live-director-mixer-track-meta": "node --experimental-strip-types --no-warnings scripts/test-live-director-mixer-track-meta.mjs",
