@@ -66,6 +66,7 @@
     "test:live-director-track-load-dialog": "node scripts/test-live-director-track-load-dialog.mjs",
     "test:live-director-load-panel": "node scripts/test-live-director-load-panel.mjs",
     "test:live-director-full-screen-notices": "node scripts/test-live-director-full-screen-notices.mjs",
+    "test:live-director-section-controls": "node scripts/test-live-director-section-controls.mjs",
     "test:live-director-engine-session-helpers": "node scripts/test-live-director-engine-session-helpers.mjs",
     "test:live-director-keyboard": "node --experimental-strip-types --no-warnings scripts/test-live-director-keyboard.mjs",
     "test:live-director-mixer-track-meta": "node --experimental-strip-types --no-warnings scripts/test-live-director-mixer-track-meta.mjs",
