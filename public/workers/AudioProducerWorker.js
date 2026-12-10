@@ -2785,7 +2785,10 @@ class ProducerTrackPipeline {
     // A seek superseded before it returns leaves this promise without a caller.
     seekReadyPromise.catch(() => {});
 
-    const rebuiltFromHead = hardReset && safeTargetSample === 0;
+    // Only resetDemuxerForHardSeek() starts reading again from byte 0. An exact
+    // seek swaps in a demuxer that already consumed the head while parsing the
+    // index, so sample 0 needs the same explicit seek as any other target.
+    const rebuiltFromHead = hardReset && !exactSampleSeek && safeTargetSample === 0;
     if (!rebuiltFromHead) {
       const seekTimeSeconds = demuxerTargetSample / this.getOutputSampleRate();
       // AAC access units are independently decodable. Chromium needs an exact
