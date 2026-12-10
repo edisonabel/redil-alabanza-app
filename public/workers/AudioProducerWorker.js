@@ -2753,9 +2753,6 @@ class ProducerTrackPipeline {
     this.pendingSeekReady = null;
     this.ringWriter.flushToSample(safeTargetSample);
 
-    await this.ensureReady();
-    this.assertCurrentSeekOperation(operationToken, safeSeekSerial);
-
     // The seek-ready watch exists before the retained batch is drained. A stem
     // whose head is silence can hold more than the whole ring in one MP4Box
     // batch (silent AAC frames are a few bytes); the drain then waits for ring
@@ -2789,6 +2786,13 @@ class ProducerTrackPipeline {
     // seek swaps in a demuxer that already consumed the head while parsing the
     // index, so sample 0 needs the same explicit seek as any other target.
     const rebuiltFromHead = hardReset && !exactSampleSeek && safeTargetSample === 0;
+    // Any other target needs just the index. Decoding the head first would anchor
+    // Chromium's output timestamps to it and shift this stem against the others.
+    // At sample 0 the head is the target, and in a long song it can exceed the
+    // mobile ring: the watch above is already armed, so ready posts meanwhile.
+    await this.ensureReady(!rebuiltFromHead);
+    this.assertCurrentSeekOperation(operationToken, safeSeekSerial);
+
     if (!rebuiltFromHead) {
       const seekTimeSeconds = demuxerTargetSample / this.getOutputSampleRate();
       // AAC access units are independently decodable. Chromium needs an exact
