@@ -18,13 +18,6 @@ import { resolveArrangement, arrangementTimeline, arrangementElapsed, arrangemen
 import { useLiveDirectorDynamicGuide } from '../../hooks/useLiveDirectorDynamicGuide';
 import { GUIDE_INSTRUCTION_OPTIONS } from '../../utils/guideSectionCatalog';
 import { useLiveDirectorSectionJump } from '../../hooks/useLiveDirectorSectionJump';
-import {
-  Headphones,
-  ArrowRight,
-  X,
-  Megaphone,
-  Map as MapIcon,
-} from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -80,6 +73,7 @@ import { LiveDirectorToolbarTools, type LiveDirectorBroadcastState } from './liv
 import { LiveDirectorTransportControls } from './live-director/LiveDirectorTransportControls';
 import { LiveDirectorSongOverview } from './live-director/LiveDirectorSongOverview';
 import { LiveDirectorEventQueue, type LiveDirectorQueueSong } from './live-director/LiveDirectorEventQueue';
+import { LiveDirectorSectionBar } from './live-director/LiveDirectorSectionBar';
 import { LiveDirectorAutoFollowNotice, LiveDirectorNextSectionNotice, LiveDirectorSectionOffsetPanel } from './live-director/LiveDirectorSectionOverlays';
 import {
   isNativeLiveDirectorEngineAvailable,
@@ -147,7 +141,6 @@ import { MIXER_TRACKS, buildMixerTrackMeta, type MixerTrackMeta } from '../../ut
 import {
   INSTRUCTION_KEYS,
   INSTRUCTION_SHIFT_KEYS,
-  INSTRUCTION_SHORTCUT_LABELS,
   pressLiveDirectorControl,
   shouldIgnoreDragScrollTarget,
   shouldIgnoreKeyboardShortcutTarget,
@@ -5696,39 +5689,28 @@ export function LiveDirectorView({
       keyControl={eventKeyControl} sectionsLocked={!eventArrangement.canEdit} />
   ) : (
 <div data-live-director-section-surface="true" className="relative flex min-h-0 flex-col overflow-hidden rounded-[1.2rem] border border-white/7 bg-[linear-gradient(180deg,rgba(29,30,32,0.98),rgba(23,24,26,0.98))] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-              <div data-live-director-section-controls="true" data-live-repeat-count={sectionJump.repeat?.completed ?? 0} className="relative z-40 flex h-11 shrink-0 items-center gap-2 border-b border-white/5 px-3 text-xs text-white/60">
-                <span className="shrink-0 text-[0.58rem] font-semibold uppercase tracking-[0.16em] text-white/35">Secciones</span>
-                <span className="min-w-0 truncate font-medium text-white/80">{activeSection?.name || '—'}</span>
-                {experimentalTools && <>
-                  {sectionJump.armed ? <span role="status" title={sectionJump.notice} className="flex min-w-0 items-center gap-1.5 text-amber-100/90">
-                    <ArrowRight size={13} className="shrink-0"/><span className="truncate">{sectionJump.armed.section.name}</span>
-                    <span aria-label={sectionJump.preparation === 'ready' ? 'Stems listos' : 'Preparando stems'} className={`flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-bold ${sectionJump.preparation === 'ready' ? 'bg-emerald-300/15 text-emerald-200' : 'animate-pulse text-amber-200'}`}>
-                      <span className={`h-2 w-2 rounded-full ${sectionJump.preparation === 'ready' ? 'bg-emerald-300' : 'bg-amber-200'}`}/>
-                      {sectionJump.preparation === 'ready' ? `Listo · ${activeTracks.length}/${activeTracks.length}` : 'Precargando…'}
-                    </span>
-                    <button type="button" aria-label="Cancelar salto de sección" onClick={sectionJump.cancel} className="flex h-8 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-white/5"><X size={14}/></button>
-                  </span> : sectionJump.repeat ? <span role="status" title={sectionJump.notice} className="min-w-0 truncate text-cyan-100/70">{sectionJump.repeat.exitRequested ? 'Sale al terminar' : sectionJump.preparation === 'preparing' ? 'Preparando…' : `× ${sectionJump.repeat.completed}`}</span>
-                  : selectedJumpSection && isPlaying && selectedJumpSection.id !== activeSection?.id ? <span className="flex min-w-0 items-center gap-1 text-white/65"><span className="truncate">{selectedJumpSection.name}</span><button type="button" aria-label="Armar salto" title="Armar salto al terminar la sección actual" onClick={() => armSectionFromTimeline(selectedJumpSection.id)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-cyan-100 hover:bg-white/5"><ArrowRight size={17}/></button></span>
-                  : null}
-                  <span className="flex-1"/>
-                  {dynamicGuide.nextInstruction && <span data-live-director-control="next-instruction" title="Próxima instrucción de la guía" className="min-w-0 truncate text-[10px] text-white/50">Próx. instrucción · <span className="text-white/75">{dynamicGuide.nextInstruction.name}</span></span>}
-                  <button type="button" data-live-director-control="guide-instructions" aria-label="Instrucciones" aria-haspopup="menu" aria-expanded={Boolean(instructionMenuAnchor)} disabled={dynamicGuide.status !== 'ready'} aria-keyshortcuts="I" title={dynamicGuide.status === 'ready' ? 'Decir una instrucción ahora · I (o directo con Z X C V B N M , . -)' : 'Disponible con la guía automática'} onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setInstructionMenuAnchor(open => open ? null : { top: rect.bottom + 6, right: window.innerWidth - rect.right }); }} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/35 hover:bg-white/5 hover:text-white/80 disabled:opacity-40 disabled:hover:bg-transparent"><Megaphone size={14}/></button>
-                  {instructionMenuAnchor && dynamicGuide.status === 'ready' && createPortal(<div role="menu" aria-label="Instrucciones" data-guide-instruction-menu="true" style={{ position: 'fixed', top: instructionMenuAnchor.top, right: instructionMenuAnchor.right }} className="z-[80] w-[27rem] max-w-[calc(100vw-1rem)] rounded-xl border border-white/10 bg-[#17181a] p-2 shadow-[0_14px_32px_rgba(0,0,0,0.4)]">
-                    <p className="px-2 pb-1.5 pt-0.5 text-[0.58rem] font-semibold uppercase tracking-[0.16em] text-white/35">Instrucciones · se dicen ahora</p>
-                    <div className="grid grid-cols-3 gap-1">{GUIDE_INSTRUCTION_OPTIONS.map(option => <button key={option.key} type="button" role="menuitem" data-guide-instruction={option.key} aria-keyshortcuts={INSTRUCTION_SHORTCUT_LABELS[option.key]?.replace('⇧', 'Shift+')} onClick={() => { dynamicGuide.speak(option.label); setInstructionMenuAnchor(null); }} className="flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-xs text-white/75 hover:bg-white/5 hover:text-white"><span className="min-w-0 flex-1 truncate">{option.label}</span>{INSTRUCTION_SHORTCUT_LABELS[option.key] && <kbd className="shrink-0 rounded border border-white/12 px-1 font-sans text-[0.58rem] font-bold text-white/45">{INSTRUCTION_SHORTCUT_LABELS[option.key]}</kbd>}</button>)}</div>
-                  </div>, document.body)}
-                  {dynamicGuide.status === 'error' ? <button type="button" data-live-director-control="guide-status" data-guide-state="error" aria-label="Reintentar guía automática" title={dynamicGuide.error || 'Reintentar guía automática'} onClick={() => setGuideRetryKey(previous => previous + 1)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-amber-200/75"><Headphones size={14}/></button>
-                  : <span data-live-director-control="guide-status" data-guide-state={dynamicGuide.status} role="img" aria-label={dynamicGuide.status === 'loading' ? 'Preparando guía automática' : dynamicGuide.status === 'off' ? 'Guía grabada' : 'Guía automática'} title={dynamicGuide.status === 'loading' ? 'Preparando guía automática' : dynamicGuide.status === 'off' ? 'Guía grabada' : 'Cuenta en español solo al armar un salto que omite o vuelve a una sección'} className={`flex h-8 w-5 shrink-0 items-center justify-center text-white/30 ${dynamicGuide.status === 'loading' ? 'animate-pulse' : ''}`}><Headphones size={13}/></span>}
-                </>}
-                {eventAdvance.notice && <span role="status" title={eventAdvance.notice} className="min-w-0 truncate text-[10px] text-cyan-100/60">{eventAdvance.notice}</span>}
-                {arrangementEntries && <span data-live-director-control="arrangement-status" title={arrangement.notice || 'Arreglo de prueba'} className="min-w-0 truncate text-[10px] text-cyan-100/60">Arreglo {arrangement.index + 1}/{resolvedSections.length}{arrangement.notice.startsWith('Arreglo pausado') ? ' · Pausado' : ''}</span>}
-                <button ref={offsetButtonRef} type="button" aria-label="Abrir ajuste de desfase" title="Ajustar marcadores con precisión" onClick={() => showOffsetModal ? void handleCloseOffsetModal() : handleOpenOffsetModal()} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/35 hover:bg-white/5 hover:text-white/80">±</button>
-                {sectionLaneMinimapSegments.length > 0 && <button type="button" data-live-director-control="section-map" aria-pressed={showSectionMap}
-                  aria-label={showSectionMap ? 'Ocultar mapa de secciones' : 'Mostrar mapa de secciones'} title={showSectionMap ? 'Ocultar mapa de secciones' : 'Mostrar mapa de secciones'}
-                  onClick={toggleSectionMap}
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-white/5 ${showSectionMap ? 'bg-white/8 text-cyan-100/90' : 'text-white/35 hover:text-white/80'}`}><MapIcon size={14}/></button>}
-                <span className="sr-only" role="status" aria-live="polite">{[sectionJump.notice, arrangementEntries ? arrangement.notice : ''].filter(Boolean).join('. ')}</span>
-              </div>
+              <LiveDirectorSectionBar
+                experimentalTools={experimentalTools}
+                isPlaying={isPlaying}
+                activeSection={activeSection}
+                selectedJumpSection={selectedJumpSection}
+                sectionCount={resolvedSections.length}
+                activeTrackCount={activeTracks.length}
+                sectionJump={sectionJump}
+                dynamicGuide={dynamicGuide}
+                instructionMenuAnchor={instructionMenuAnchor}
+                eventNotice={eventAdvance.notice}
+                hasArrangement={Boolean(arrangementEntries)}
+                arrangement={arrangement}
+                hasSectionMap={sectionLaneMinimapSegments.length > 0}
+                showSectionMap={showSectionMap}
+                offsetButtonRef={offsetButtonRef}
+                onArmSection={armSectionFromTimeline}
+                onInstructionMenuChange={setInstructionMenuAnchor}
+                onRetryGuide={() => setGuideRetryKey(previous => previous + 1)}
+                onOffsetClick={() => showOffsetModal ? void handleCloseOffsetModal() : handleOpenOffsetModal()}
+                onToggleSectionMap={toggleSectionMap}
+              />
               {!experimentalTools && nextSectionPreview && !sectionJump.armed && !sectionJump.repeat && (
                 <LiveDirectorNextSectionNotice
                   key={`next-${nextSectionPreview.name}-${nextSectionPreview.seconds}`}
