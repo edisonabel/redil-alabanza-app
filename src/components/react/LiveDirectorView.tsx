@@ -80,6 +80,7 @@ import { LiveDirectorToolbarTools, type LiveDirectorBroadcastState } from './liv
 import { LiveDirectorTransportControls } from './live-director/LiveDirectorTransportControls';
 import { LiveDirectorSongOverview } from './live-director/LiveDirectorSongOverview';
 import { LiveDirectorEventQueue, type LiveDirectorQueueSong } from './live-director/LiveDirectorEventQueue';
+import { LiveDirectorAutoFollowNotice, LiveDirectorNextSectionNotice, LiveDirectorSectionOffsetPanel } from './live-director/LiveDirectorSectionOverlays';
 import {
   isNativeLiveDirectorEngineAvailable,
   NativeLiveDirectorEngine,
@@ -5729,114 +5730,29 @@ export function LiveDirectorView({
                 <span className="sr-only" role="status" aria-live="polite">{[sectionJump.notice, arrangementEntries ? arrangement.notice : ''].filter(Boolean).join('. ')}</span>
               </div>
               {!experimentalTools && nextSectionPreview && !sectionJump.armed && !sectionJump.repeat && (
-                <div
+                <LiveDirectorNextSectionNotice
                   key={`next-${nextSectionPreview.name}-${nextSectionPreview.seconds}`}
-                  className="pointer-events-none anim-fade-in absolute left-1/2 top-4 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-cyan-300/34 bg-[linear-gradient(180deg,rgba(16,30,40,0.92),rgba(10,20,28,0.92))] px-3.5 py-2 shadow-[0_14px_32px_rgba(0,0,0,0.32)]"
-                  aria-live="polite"
-                >
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-300" aria-hidden="true" />
-                  <span className="text-[0.6rem] font-black uppercase tracking-[0.22em] text-cyan-100/66">
-                    Proxima
-                  </span>
-                  <span className="text-[0.88rem] font-semibold text-white">
-                    {nextSectionPreview.name}
-                  </span>
-                  <span className="rounded-full border border-cyan-300/28 bg-cyan-300/10 px-2 py-0.5 text-[0.7rem] font-black tracking-[0.12em] text-cyan-100">
-                    {nextSectionPreview.seconds}s
-                  </span>
-                </div>
+                  name={nextSectionPreview.name}
+                  seconds={nextSectionPreview.seconds}
+                />
               )}
               {sectionsAutoFollowStatus !== 'auto' && (
-                <div
-                  className="pointer-events-none absolute left-4 top-[3.4rem] z-40 flex items-center gap-2 rounded-full border border-amber-300/28 bg-black/62 px-2.5 py-1 shadow-[0_6px_18px_rgba(0,0,0,0.28)]"
-                  aria-live={keyboardSectionIndex !== null ? 'polite' : undefined}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full bg-amber-300 ${
-                      sectionsAutoFollowStatus === 'held' ? 'animate-pulse' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="text-[0.58rem] font-black uppercase tracking-[0.22em] text-amber-100/86">
-                    {keyboardSectionIndex !== null
-                      ? (experimentalTools && isPlaying ? 'Enter para armar · Auto en 5s' : 'Enter para ir · Auto en 5s')
-                      : sectionsAutoFollowStatus === 'held'
-                        ? 'Scroll libre'
-                        : 'Auto en 5s'}
-                  </span>
-                  {sectionsAutoFollowStatus === 'resuming' && (
-                    <span className="relative ml-0.5 h-1 w-10 overflow-hidden rounded-full bg-white/10">
-                      <span
-                        key="resume-ring"
-                        className="live-director-autofollow-ring absolute inset-y-0 left-0 block h-full w-full rounded-full bg-amber-300/82"
-                      />
-                    </span>
-                  )}
-                </div>
+                <LiveDirectorAutoFollowNotice
+                  status={sectionsAutoFollowStatus}
+                  choosingWithKeyboard={keyboardSectionIndex !== null}
+                  armsOnEnter={experimentalTools && isPlaying}
+                />
               )}
               {/* En una capa propia, anclada bajo el botón ±: dentro del panel de secciones quedaba recortado. */}
               {showOffsetModal && offsetAnchor && createPortal(
-                <div data-live-director-offset-panel="true" style={{ position: 'fixed', top: offsetAnchor.top, right: offsetAnchor.right }} className="z-[80] w-[16rem] max-w-[calc(100vw-1rem)] rounded-[1.25rem] border border-white/10 bg-[linear-gradient(180deg,rgba(18,20,22,0.98),rgba(13,15,17,0.98))] p-3 shadow-[0_24px_48px_rgba(0,0,0,0.5)]">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-[0.62rem] font-black uppercase tracking-[0.22em] text-white/42">Desfase</p>
-                      <p className="mt-1 text-[1rem] font-semibold text-white/86">
-                        {sectionOffsetSeconds >= 0 ? '+' : ''}
-                        {sectionOffsetSeconds.toFixed(3)}s
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void handleCloseOffsetModal();
-                      }}
-                      className="ui-pressable-soft flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-black/26 text-white/58 hover:text-white"
-                      aria-label="Cerrar ajuste de desfase"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <div className="mt-3 grid grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateSectionOffsetLocally(sectionOffsetSeconds - (experimentalTools ? 0.01 : 0.25));
-                      }}
-                      className="ui-pressable-soft flex h-10 items-center justify-center rounded-[0.95rem] border border-white/10 bg-black/28 text-[0.88rem] font-black text-white/76"
-                      aria-label="Mover secciones antes" title={experimentalTools ? 'Adelantar 10 ms' : 'Adelantar 250 ms'}
-                    >
-                      -
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateSectionOffsetLocally(0);
-                      }}
-                      className="ui-pressable-soft flex h-10 items-center justify-center rounded-[0.95rem] border border-white/10 bg-black/28 text-[0.66rem] font-black uppercase tracking-[0.14em] text-white/68"
-                    >
-                      Rein.
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateSectionOffsetLocally(sectionOffsetSeconds + (experimentalTools ? 0.01 : 0.25));
-                      }}
-                      className="ui-pressable-soft flex h-10 items-center justify-center rounded-[0.95rem] border border-white/10 bg-black/28 text-[0.88rem] font-black text-white/76"
-                      aria-label="Mover secciones despues" title={experimentalTools ? 'Retrasar 10 ms' : 'Retrasar 250 ms'}
-                    >
-                      +
-                    </button>
-                  </div>
-                  {experimentalTools && <label className="mt-3 block text-[0.65rem] text-white/55">Desfase en segundos
-                    <input type="number" aria-label="Desfase preciso de secciones" step="0.001" value={sectionOffsetSeconds} onChange={event => { if (event.currentTarget.value !== '') updateSectionOffsetLocally(Number(event.currentTarget.value)); }} className="mt-1 w-full rounded-lg border border-white/15 bg-black/30 px-2 py-2 text-sm tabular-nums text-white/90"/>
-                    <span className="mt-2 block leading-relaxed">Ajuste local de 1 ms. No mueve los marcadores a una cuadrícula sin verificar el primer pulso y el compás.</span>
-                  </label>}
-                  {sectionOffsetSaveError && (
-                    <p className="mt-2 text-[0.64rem] leading-snug text-rose-200/86" role="alert">
-                      {sectionOffsetSaveError}
-                    </p>
-                  )}
-                </div>
+                <LiveDirectorSectionOffsetPanel
+                  anchor={offsetAnchor}
+                  offsetSeconds={sectionOffsetSeconds}
+                  experimentalTools={experimentalTools}
+                  saveError={sectionOffsetSaveError}
+                  onOffsetChange={updateSectionOffsetLocally}
+                  onClose={() => { void handleCloseOffsetModal(); }}
+                />
               , document.body)}
               <div className="relative min-h-0 flex-1 overflow-hidden bg-black/12">
                 <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-16 bg-[linear-gradient(90deg,rgba(23,24,26,0.96),rgba(23,24,26,0))]" />
