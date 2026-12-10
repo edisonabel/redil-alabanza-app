@@ -1,6 +1,6 @@
-// Volver al segundo 0 con un salto normal (tocar la primera sección): usa el trabajador de audio y el lector MP4 reales
-// con un archivo armado aquí, y un decodificador de mentira que entrega en cada muestra su propia posición. Así se ve
-// que cada salto avisa que está listo y que lo primero que suena es exactamente el segundo pedido.
+// Saltos del Live Director, sobre todo hacia atrás y al segundo 0: usa el trabajador de audio y el lector MP4 reales con
+// un archivo armado aquí, y un decodificador de mentira que entrega en cada muestra su propia posición. Así se ve que
+// cada salto avisa que está listo y que lo que suena, ahí y en los segundos siguientes, es exactamente lo pedido.
 // AUDIO_PRODUCER_WORKER apunta a otra copia del trabajador para comprobar que la prueba falla sin el arreglo.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -38,20 +38,23 @@ function createM4a(seconds, frameBytes) {
 }
 
 const pending = new Map();
+// Chrome numera la salida contando desde el primer cuadro que recibe tras configurar o vaciar; WebKit respeta cada marca.
+let countsFromFirstFrame = true;
 class FakeDecoder {
   static isConfigSupported = async () => ({ supported: true });
-  constructor({ output }) { this.output = output; this.state = 'unconfigured'; this.decodeQueueSize = 0; }
-  configure() { this.state = 'configured'; }
+  constructor({ output }) { this.output = output; this.state = 'unconfigured'; this.decodeQueueSize = 0; this.next = null; }
+  configure() { this.state = 'configured'; this.next = null; }
   decode({ timestamp }) {
-    const start = Math.round(timestamp * RATE / 1e6);
+    const start = Math.round(timestamp * RATE / 1e6), stamp = countsFromFirstFrame ? this.next ?? start : start;
+    this.next = stamp + FRAME;
     queueMicrotask(() => {
       if (this.state !== 'configured') return;
-      this.output({ timestamp, numberOfFrames: FRAME, numberOfChannels: 1, copyTo: target => { for (let i = 0; i < FRAME; i += 1) target[i] = start + i; }, close() {} });
+      this.output({ timestamp: stamp / RATE * 1e6, numberOfFrames: FRAME, numberOfChannels: 1, copyTo: target => { for (let i = 0; i < FRAME; i += 1) target[i] = start + i; }, close() {} });
     });
   }
-  reset() { this.state = 'unconfigured'; }
+  reset() { this.state = 'unconfigured'; this.next = null; }
   close() { this.state = 'closed'; }
-  async flush() {}
+  async flush() { this.next = null; }
 }
 const context = {
   self: { MP4Box, postMessage: message => { if (message.type === 'producer-seek-ready') pending.get(message.seekSerial)?.(message); }, location: { origin: 'http://127.0.0.1', href: 'http://127.0.0.1/workers/AudioProducerWorker.js' } },
@@ -80,6 +83,17 @@ async function open(file, retainExtractedSamples, bufferSeconds = 10) {
   let serial = 0;
   return {
     close: () => pipeline.destroy(),
+    /** Consume el búfer como si sonara y devuelve la primera muestra fuera de lugar; null si todo sigue en orden. */
+    play: async (startSeconds, seconds) => {
+      let position = startSeconds * RATE; const end = position + seconds * RATE, deadline = performance.now() + 8000;
+      while (position < end && performance.now() < deadline) {
+        const count = Math.min(pipeline.ringWriter.availableRead(), RATE / 4);
+        for (let i = 0; i < count; i += 1, position += 1) if (samples[position % capacity] !== position && position >= FRAME) return position / RATE;
+        Atomics.store(indices, 0, (Atomics.load(indices, 0) + count) % (capacity * 2));
+        await new Promise(done => setTimeout(done, 2));
+      }
+      return position < end ? `se detuvo en ${position / RATE}` : null;
+    },
     /** Salta como lo hace el motor y dice qué quedó listo para sonar; null si nunca avisó. */
     seek: async (seconds, { hardReset, exact }) => {
       serial += 1; const target = seconds * RATE;
@@ -99,6 +113,7 @@ const back = { hardReset: true, exact: true }, forward = { hardReset: false, exa
 // 60 s; una canción de 4 min; y una de 8 min, cuyo índice no cabe en la primera lectura.
 for (const [name, seconds, frameBytes] of [['60 s', 60, 300], ['4 min', 240, 400], ['8 min', 480, 400]]) {
   const file = createM4a(seconds, frameBytes);
+  countsFromFirstFrame = true;
   for (const retain of [true, false]) {
     const song = await open(file, retain), where = `${name}${retain ? '' : ', sin lector de repuesto'}`;
     assert.deepEqual(await song.seek(24, forward), expected(24), `${where}: adelantar`);
@@ -109,14 +124,18 @@ for (const [name, seconds, frameBytes] of [['60 s', 60, 300], ['4 min', 240, 400
     assert.deepEqual(await song.seek(2, back), expected(2), `${where}: retroceder casi al comienzo`);
     song.close();
   }
-  // Safari y iOS reconstruyen el lector: allí el segundo 0 ya funcionaba cuando el índice cabe en la primera lectura.
-  if (seconds > 300) continue;
-  const song = await open(file, false, 6);
-  await song.seek(24, { hardReset: false, exact: false });
-  const head = await song.seek(0, { hardReset: true, exact: false });
-  assert.ok(head?.real && head.buffered, `${name}: volver al segundo 0 reconstruyendo el lector`);
-  assert.deepEqual(head.heard.slice(1), expected(0).heard.slice(1));
-  song.close();
+  // Safari, iOS y Android reconstruyen el lector y cargan el comienzo con un búfer más corto. En una canción larga esa
+  // carga no cabe en el búfer y nadie lo vacía hasta que el salto avisa: el aviso tiene que salir sin esperarla.
+  for (countsFromFirstFrame of [true, false]) for (const start of [0, 2, 5, 12]) {
+    const song = await open(file, false, 6), where = `${name}, ${countsFromFirstFrame ? 'Android' : 'iPhone'}`;
+    await song.seek(24, { hardReset: false, exact: false });
+    const ready = await song.seek(start, { hardReset: true, exact: false });
+    assert.ok(ready?.real && ready.buffered, `${where}: retroceder al segundo ${start}`);
+    // En el 0 el primer cuadro es la marca de ffmpeg, que se descarta.
+    assert.deepEqual(ready.heard.slice(1), expected(start).heard.slice(1), `${where}: lo que suena en el segundo ${start}`);
+    assert.equal(await song.play(start, 20), null, `${where}: seguir sonando desde el segundo ${start}`);
+    song.close();
+  }
 }
-console.log('PASS: volver al segundo 0 deja todas las muestras listas desde el comienzo.');
+console.log('PASS: cada salto avisa que está listo y suena exactamente desde el segundo pedido.');
 process.exit(0);
