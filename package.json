@@ -76,6 +76,7 @@
     "test:live-director-section-overlays": "node scripts/test-live-director-section-overlays.mjs",
     "test:live-director-section-bar": "node scripts/test-live-director-section-bar.mjs",
     "test:live-director-section-minimap": "node scripts/test-live-director-section-minimap.mjs",
+    "test:live-director-section-lane": "node scripts/test-live-director-section-lane.mjs",
     "test:live-director-engine-session-helpers": "node scripts/test-live-director-engine-session-helpers.mjs",
     "test:live-director-keyboard": "node --experimental-strip-types --no-warnings scripts/test-live-director-keyboard.mjs",
     "test:live-director-mixer-track-meta": "node --experimental-strip-types --no-warnings scripts/test-live-director-mixer-track-meta.mjs",
