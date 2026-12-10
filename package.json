@@ -54,6 +54,7 @@
     "test:audio-engine-policy": "node --experimental-strip-types scripts/test-live-director-engine-policy.mjs",
     "test:audio-range-timeout": "node scripts/test-audio-producer-range-timeout.mjs",
     "test:audio-runtime": "node scripts/test-audio-producer-runtime.mjs",
+    "test:audio-producer-seek-head": "node scripts/test-audio-producer-seek-head.mjs",
     "test:live-startup": "node scripts/test-live-director-startup-browser.mjs",
     "test:live-preload-policy": "node scripts/test-live-director-preload-policy.mjs",
     "test:live-sections-performance": "node scripts/test-live-director-sections-performance.mjs",
