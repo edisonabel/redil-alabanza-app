@@ -404,7 +404,15 @@ const parseBracketSection = (
   const header = String(match[1] || '').trim();
   if (!header) return null;
 
-  if (isChordSymbol(header)) {
+  // "Coro", "Chorus", "Final" and "Bridge" also fit the chord pattern (a root
+  // letter plus lowercase letters): a section name wins, while "[C]" or "[C2]"
+  // stay chords, as in parseChordProToBlocks.
+  const normalizedHeader = normalizeFold(header);
+  const matchesAlias = Object.values(SECTION_CONFIG).some((config) => config.aliases.some((alias) => {
+    const normalizedAlias = normalizeFold(alias);
+    return normalizedHeader === normalizedAlias || normalizedHeader.startsWith(`${normalizedAlias} `);
+  }));
+  if (!matchesAlias && isChordSymbol(header)) {
     return null;
   }
 
