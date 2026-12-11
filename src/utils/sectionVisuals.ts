@@ -1,6 +1,20 @@
-import type { SemanticSectionKind } from './parseChordProSemantic';
-
-export type ConfidenceSectionKind = SemanticSectionKind | 'refrain' | 'vamp' | 'default';
+// The kinds the monitor and live director color by (getSectionKind). Kept apart
+// from the sheet parser's kinds, which also know names like Solo or Cuenta Inicial.
+export type ConfidenceSectionKind =
+  | 'verse'
+  | 'chorus'
+  | 'prechorus'
+  | 'bridge'
+  | 'intro'
+  | 'outro'
+  | 'tag'
+  | 'instrumental'
+  | 'interlude'
+  | 'final'
+  | 'section'
+  | 'refrain'
+  | 'vamp'
+  | 'default';
 
 export const normalizeSectionLabel = (value = '') => String(value || '').trim().toLowerCase();
 

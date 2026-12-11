@@ -28,6 +28,13 @@ type SectionKind =
   | 'instrumental'
   | 'interlude'
   | 'final'
+  | 'postchorus'
+  | 'vamp'
+  | 'refrain'
+  | 'solo'
+  | 'repeat'
+  | 'countin'
+  | 'breakdown'
   | 'section';
 
 type SectionDescriptor = {
@@ -151,6 +158,55 @@ const SECTION_CONFIG: Record<SectionKind, SectionConfig> = {
     titleNumberOnFirst: false,
     aliases: ['final'],
   },
+  postchorus: {
+    marker: 'Po',
+    defaultTitle: 'POST-CORO',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['post coro', 'post-coro', 'postcoro', 'post chorus', 'post-chorus', 'post c'],
+  },
+  vamp: {
+    marker: 'Vp',
+    defaultTitle: 'VAMP',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['vamp'],
+  },
+  refrain: {
+    marker: 'Rf',
+    defaultTitle: 'REFRAIN',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['refrain', 'refran'],
+  },
+  solo: {
+    marker: 'So',
+    defaultTitle: 'SOLO',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['solo'],
+  },
+  repeat: {
+    marker: 'Rp',
+    defaultTitle: 'REPETIR',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['repetir'],
+  },
+  countin: {
+    marker: 'Ci',
+    defaultTitle: 'CUENTA INICIAL',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['cuenta inicial', 'count in', 'count-in'],
+  },
+  breakdown: {
+    marker: 'Bi',
+    defaultTitle: 'BAJE INTENSIDAD',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['baje intensidad', 'breakdown'],
+  },
   section: {
     marker: 'S',
     defaultTitle: 'SECCION',
@@ -238,6 +294,13 @@ const createCounterState = (): Record<SectionKind, number> => ({
   instrumental: 0,
   interlude: 0,
   final: 0,
+  postchorus: 0,
+  vamp: 0,
+  refrain: 0,
+  solo: 0,
+  repeat: 0,
+  countin: 0,
+  breakdown: 0,
   section: 0,
 });
 

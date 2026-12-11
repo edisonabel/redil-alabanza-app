@@ -213,4 +213,14 @@ assert.equal(
   'A cue cannot be captured before its section starts.',
 );
 
+// ChartBuilder section names count as sections in the editor too.
+assert.equal(
+  insertChordProSectionAfterIndex('[Vamp]\na\n[Cuenta Inicial]\nb\n[Post Coro]\nc', 1, '[Coro 1]'),
+  '[Vamp]\na\n[Cuenta Inicial]\nb\n\n[Coro 1]\n\n[Post Coro]\nc',
+);
+assert.equal(
+  updateChordProSectionNoteAtIndex('[Vamp]\na\n[Repetir 2]\nb', 1, 'Toda la banda'),
+  '[Vamp]\na\n[Repetir 2|Toda la banda]\nb',
+);
+
 console.log('ChordPro authoring assistant tests passed.');

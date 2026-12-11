@@ -289,7 +289,7 @@ const isAuthoringSectionHeader = (value = '') => {
   const isKnownSection = CHORDPRO_SECTION_PRESETS.some((preset) => (
     normalized === normalizeFold(preset.label) ||
     normalized.startsWith(`${normalizeFold(preset.label)} `)
-  )) || /^(tag|final)(?:\s+\d+)?$/.test(normalized);
+  )) || /^(tag|final|vamp|refrain|refran|repetir|cuenta inicial|baje intensidad|post coro)(?:\s+\d+)?$/.test(normalized);
 
   if (isKnownSection) return true;
   return !CHORD_SYMBOL_RE.test(rawName) && /\d/.test(rawName);
