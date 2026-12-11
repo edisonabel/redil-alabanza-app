@@ -55,7 +55,9 @@ store.clear();
 // Pistas de guía y de click, por id o nombre, con o sin tildes.
 const guide = [
   [{ id: 'guide' }, true], [{ name: 'Guía' }, true], [{ name: 'GUIA vocal' }, true], [{ id: 'x', name: 'Click / Guide' }, true],
+  [{ name: 'Cues' }, true], [{ name: 'Cue' }, true], [{ id: 'cues-02-cues', name: 'Cues' }, true], [{ name: 'Click + Cues' }, true],
   [{ name: 'Guides' }, false], [{ name: 'guidance' }, false], [{}, false], [{ id: 'aguia' }, false],
+  [{ name: 'Rescue' }, false], [{ name: 'Cuesta abajo' }, false], [{ name: 'Cuerdas' }, false],
 ];
 for (const [track, expected] of guide) assert.equal(m.isGuideLikeTrack(track), expected, `guía ${JSON.stringify(track)}`);
 const click = [
