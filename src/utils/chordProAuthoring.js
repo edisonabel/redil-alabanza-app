@@ -206,25 +206,26 @@ export const buildNextChordProCueCapture = (
 ) => {
   const totalCues = Math.max(1, Math.floor(Number(rawTotalCues) || 1));
   const currentTime = Math.round(Math.max(0, Number(rawCurrentTime) || 0) * 1000) / 1000;
-  const normalizedSectionStart = normalizeOptionalChordProMarkerTime(marker?.startSec);
-  const vocalStartSec = normalizeOptionalChordProMarkerTime(marker?.vocalStartSec) ?? normalizedSectionStart;
+  // El cue 1 es el inicio de la sección: no hay una «entrada de la voz» aparte.
+  const startSec = normalizeOptionalChordProMarkerTime(marker?.startSec);
   const expectedCueMarkers = totalCues - 1;
 
-  if (vocalStartSec == null || expectedCueMarkers === 0) {
-    return { vocalStartSec: currentTime, cueMarkers: [] };
+  if (startSec == null) {
+    return { startSec: currentTime, cueMarkers: [] };
   }
+  if (expectedCueMarkers === 0) return null;
 
-  const currentCueMarkers = normalizeCueSeconds(marker?.cueMarkers, vocalStartSec)
+  const currentCueMarkers = normalizeCueSeconds(marker?.cueMarkers, startSec)
     .slice(0, expectedCueMarkers);
   if (currentCueMarkers.length >= expectedCueMarkers) return null;
 
   const nextCueMarkers = normalizeCueSeconds(
     [...currentCueMarkers, currentTime],
-    vocalStartSec,
+    startSec,
   ).slice(0, expectedCueMarkers);
 
   return nextCueMarkers.length > currentCueMarkers.length
-    ? { vocalStartSec, cueMarkers: nextCueMarkers }
+    ? { cueMarkers: nextCueMarkers }
     : null;
 };
 

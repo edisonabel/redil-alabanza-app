@@ -174,19 +174,24 @@ const cueOneCapture = buildNextChordProCueCapture(
   3,
   56,
 );
-// La captura guarda el inicio de la voz (vocalStartSec) sin mover el inicio de la sección.
-assert.deepEqual(cueOneCapture, { vocalStartSec: 56, cueMarkers: [] });
+// El cue 1 es el inicio de la sección: marcarlo guarda startSec. No hay una «entrada de la voz» aparte.
+assert.deepEqual(cueOneCapture, { startSec: 56, cueMarkers: [] });
 assert.deepEqual(
   buildNextChordProCueCapture({ startSec: '', cueMarkers: [null, ''] }, 3, 56),
-  { vocalStartSec: 56, cueMarkers: [] },
+  { startSec: 56, cueMarkers: [] },
   'Empty marker values must capture cue 1 instead of being coerced to zero.',
 );
 
 const cueTwoCapture = buildNextChordProCueCapture(cueOneCapture, 3, 72.35);
-assert.deepEqual(cueTwoCapture, { vocalStartSec: 56, cueMarkers: [72.35] });
+assert.deepEqual(cueTwoCapture, { cueMarkers: [72.35] });
 
-const cueThreeCapture = buildNextChordProCueCapture(cueTwoCapture, 3, 78.12);
-assert.deepEqual(cueThreeCapture, { vocalStartSec: 56, cueMarkers: [72.35, 78.12] });
+const cueThreeCapture = buildNextChordProCueCapture({ ...cueOneCapture, ...cueTwoCapture }, 3, 78.12);
+assert.deepEqual(cueThreeCapture, { cueMarkers: [72.35, 78.12] });
+// Una sección que ya trae su inicio (de REAPER) pasa directo al cue 2, aunque guarde una entrada vocal vieja.
+assert.deepEqual(
+  buildNextChordProCueCapture({ startSec: 50, vocalStartSec: 56, cueMarkers: [] }, 3, 53),
+  { cueMarkers: [53] },
+);
 const guidedMarker = {
   startSec: null,
   cueMarkers: [],
@@ -203,7 +208,7 @@ assert.ok(
   'Cue capture patches must never overwrite section guides.',
 );
 assert.equal(
-  buildNextChordProCueCapture(cueThreeCapture, 3, 82),
+  buildNextChordProCueCapture({ startSec: 56, ...cueThreeCapture }, 3, 82),
   null,
   'A completed section must not add extra cue markers.',
 );
