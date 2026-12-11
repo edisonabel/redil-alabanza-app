@@ -215,6 +215,14 @@ const isLikelySectionHeader = (rawHeader = '') => {
     'tag',
     'outro',
     'final',
+    'vamp',
+    'refrain',
+    'refrán',
+    'repetir',
+    'cuenta inicial',
+    'baje intensidad',
+    'post coro',
+    'post-coro',
   ].some((label) => normalized.startsWith(label))) {
     return true;
   }

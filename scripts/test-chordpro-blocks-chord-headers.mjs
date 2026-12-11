@@ -37,4 +37,23 @@ assert.equal(parseChordProSemantic('[Coro 1]\nDigno\n[Verso 2]\nOtra\n[Coro]')[2
 const markers = (text) => parseChordProSemantic(text).map((node) => node.typeMarker);
 assert.deepEqual(markers('[Coro]\na\n[Final]\nb'), ['C1', 'Fin']);
 
+// Section names from ChartBuilder charts and our own editor/importer ("Solo", "Repetir")
+// are sections in both parsers, not chords.
+const extraNames = '[Vamp]\na\n[Refrain 1]\nb\n[Cuenta Inicial]\n[G] [D]\n[Repetir 2]\nc\n[Baje Intensidad]\nd\n[Solo]\n[Em] [C]\n[Post Coro]\ne\n[Post-coro 2]\nf';
+const extraTitles = ['VAMP', 'REFRAIN 1', 'CUENTA INICIAL', 'REPETIR 2', 'BAJE INTENSIDAD', 'SOLO', 'POST CORO', 'POST-CORO 2'];
+assert.deepEqual(titles(extraNames), extraTitles);
+assert.deepEqual(parseChordProSemantic(extraNames).map((node) => `${node.nodeType}:${node.fullTitle}`),
+  extraTitles.map((title) => `section:${title}`));
+assert.deepEqual(parseChordProToBlocks(extraNames).map((block) => block.typeMarker),
+  ['Vp', 'Rf1', 'Ci', 'Rp2', 'Bi', 'So', 'Po', 'Po2']);
+// "[Post Coro]" is not a chorus, and an empty "[Vamp]" repeats the earlier vamp.
+const vampRepeat = parseChordProSemantic('[Coro 1]\nx\n[Vamp]\ny\n[Post Coro]\nz\n[Vamp]');
+assert.equal(vampRepeat[2].kind, 'postchorus');
+assert.equal(vampRepeat[3].nodeType, 'reference');
+assert.equal(vampRepeat[3].targetFullTitle, 'VAMP');
+// Chords that look like these names stay chords.
+const lyricChords = (text) => parseChordProToBlocks(text).flatMap((block) => block.lines.flatMap((line) => line.chords.map((item) => item.chord)));
+assert.deepEqual(lyricChords('[Verso 1]\n[Sol]Hola [C]mundo [Bb]fin'), ['Sol', 'C', 'Bb']);
+assert.deepEqual(parseChordProSemantic('[Verso 1]\n[Sol]Hola [C]mundo').map((node) => node.fullTitle), ['VERSO 1']);
+
 console.log('chordpro blocks: chord headers ok');
