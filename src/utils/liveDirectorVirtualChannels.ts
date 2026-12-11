@@ -24,7 +24,8 @@ export const readVirtualLevels = (): VirtualLevels => {
     return { guide: level(saved?.guide, DEFAULT_VIRTUAL_LEVELS.guide), click: level(saved?.click, DEFAULT_VIRTUAL_LEVELS.click) };
   } catch { return DEFAULT_VIRTUAL_LEVELS; }
 };
-export const isGuideLikeTrack = (track: { id?: string; name?: string }) => /\b(guide|guia)\b/i.test(`${track.id} ${track.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+// «Cues» es como MultiTracks llama a la pista de guía grabada.
+export const isGuideLikeTrack = (track: { id?: string; name?: string }) => /\b(guide|guia|cues?)\b/i.test(`${track.id} ${track.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
 export const isClickLikeTrack = (track: { id?: string; name?: string }) => /\b(click|metronomo|metronome)\b/i.test(`${track.id} ${track.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
 // El metrónomo digital que el panel de la canción va a usar (mismo tempo, compás, origen y capas), para que en
 // un cambio preparado entre en su primer pulso. null si no se sabe sin abrirla (sin REAPER ni metrónomo guardado).
