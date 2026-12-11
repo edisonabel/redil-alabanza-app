@@ -523,6 +523,19 @@ type ProducerSampleDroppedMessage = {
   hex?: string;
 };
 
+type ProducerDecoderFrameSkippedMessage = {
+  type: 'producer-decoder-frame-skipped';
+  sessionId?: number | null;
+  trackIndex: number;
+  trackId?: string;
+  trackName?: string;
+  message?: string;
+  consecutiveSkips?: number;
+  skippedSamples?: number;
+  fromTimestampUs?: number | null;
+  toTimestampUs?: number | null;
+};
+
 type ProducerRingBackpressureMessage = {
   type: 'producer-ring-backpressure';
   sessionId: number | null;
@@ -766,6 +779,7 @@ type ProducerInboundMessage =
   | ProducerTrackProgressMessage
   | ProducerMicroSyncCorrectionMessage
   | ProducerSampleDroppedMessage
+  | ProducerDecoderFrameSkippedMessage
   | ProducerRingBackpressureMessage
   | ProducerFetchRetryMessage
   | ProducerDecoderOverloadMessage
@@ -5063,6 +5077,22 @@ export class StreamingMultitrackEngine {
         bytes: message.bytes,
         hex: message.hex,
       }, 'info');
+      return;
+    }
+
+    // Safari rejected one AAC frame: the producer wrote that moment as silence and
+    // keeps playing the stem. Only a repeated failure arrives as a decoder-error.
+    if (message.type === 'producer-decoder-frame-skipped') {
+      this.logFlatLiveDiagnostic('streaming:producer-decoder-frame-skipped', {
+        trackIndex: message.trackIndex,
+        trackId: message.trackId,
+        trackName: this.getDiagnosticTrackLabel(message.trackIndex, message.trackName),
+        message: message.message,
+        consecutiveSkips: message.consecutiveSkips,
+        skippedSamples: message.skippedSamples,
+        fromTimestampUs: message.fromTimestampUs,
+        toTimestampUs: message.toTimestampUs,
+      }, 'warn');
       return;
     }
 
