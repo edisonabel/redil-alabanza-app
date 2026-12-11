@@ -555,12 +555,6 @@ const normalizeSectionMarkers = (sections = [], rawMarkers = []) => {
     const startSec = shouldClearLegacyZeroMarkers
       ? null
       : normalizeOptionalChordProMarkerTime(existingMarker?.startSec);
-    const vocalStartSec = shouldClearLegacyZeroMarkers
-      ? null
-      : normalizeOptionalChordProMarkerTime(existingMarker?.vocalStartSec);
-    const safeVocalStartSec = vocalStartSec != null && (startSec == null || vocalStartSec >= startSec)
-      ? vocalStartSec
-      : null;
     const sectionOccurrence = nextOccurrence + 1;
     const slugBase = normalizedSectionName
       .normalize('NFD')
@@ -575,9 +569,8 @@ const normalizeSectionMarkers = (sections = [], rawMarkers = []) => {
       sectionOccurrence,
       sectionKey: `${slugBase}__${sectionOccurrence}`,
       startSec,
-      vocalStartSec: safeVocalStartSec,
       note: String(existingMarker?.note || section?.note || '').trim(),
-      cueMarkers: normalizeCueMarkerTimes(existingMarker?.cueMarkers, safeVocalStartSec ?? startSec),
+      cueMarkers: normalizeCueMarkerTimes(existingMarker?.cueMarkers, startSec),
       _autoDetected: Boolean(existingMarker?._autoDetected),
       _confidence: Number.isFinite(Number(existingMarker?._confidence)) ? Number(existingMarker._confidence) : 0,
       _method: String(existingMarker?._method || '').trim(),
@@ -1072,18 +1065,17 @@ const MarkerTimeInput = ({
 // y su propio «Marcar»; la fila que toca marcar se resalta.
 export const ChordProMarkerCard = ({
   marker, cueLines = [[]], canCapture = false, badge = null, style,
-  onStartCommit, onCaptureStart, onVocalCommit, onCaptureVocal, onCueCommit, onCaptureCue,
+  onStartCommit, onCaptureStart, onCueCommit, onCaptureCue,
   onCaptureNext, onClear, onNoteChange,
 }) => {
   const cueCount = Math.max(1, cueLines.length);
   const startSec = marker?.startSec ?? null;
-  const voiceAnchor = marker?.vocalStartSec ?? startSec;
-  const hasVoiceAnchor = voiceAnchor != null && Number.isFinite(Number(voiceAnchor));
-  const capturedCues = normalizeCueMarkerTimes(marker?.cueMarkers, voiceAnchor).slice(0, cueCount - 1);
-  // Lo que marca el botón «siguiente»: inicio (una sola estrofa) o el próximo cue sin tiempo.
-  const nextCue = !hasVoiceAnchor ? 1 : capturedCues.length + 2;
-  const allMarked = cueCount > 1 ? nextCue > cueCount : startSec != null;
-  const pending = cueCount > 1 ? (allMarked ? null : nextCue === 1 ? 'voice' : `cue-${nextCue - 2}`) : (startSec == null ? 'start' : null);
+  const hasStart = startSec != null && Number.isFinite(Number(startSec));
+  const capturedCues = normalizeCueMarkerTimes(marker?.cueMarkers, startSec).slice(0, cueCount - 1);
+  // Lo que marca el botón «siguiente»: el inicio (que es el cue 1) o el próximo cue sin tiempo.
+  const nextCue = !hasStart ? 1 : capturedCues.length + 2;
+  const allMarked = nextCue > cueCount;
+  const pending = allMarked ? null : nextCue === 1 ? 'start' : `cue-${nextCue - 2}`;
   const row = (active) => `grid grid-cols-[minmax(0,1fr)_6.3rem_4.6rem] items-start gap-2 rounded-lg px-2 py-2 ${active ? 'bg-brand/10 ring-1 ring-brand/35' : ''}`;
   const markButton = 'h-9 rounded-md border border-brand/25 px-2 text-[11px] font-semibold text-brand hover:bg-brand/10 disabled:cursor-not-allowed disabled:opacity-40';
   const lyrics = (lines) => lines.length
@@ -1105,22 +1097,14 @@ export const ChordProMarkerCard = ({
       <div className="mt-2 grid gap-1">
         <div className={row(pending === 'start')}>
           <div className="min-w-0">
-            <p className="text-[12px] font-semibold text-content">Inicio de la sección</p>
-            <p className="text-[11px] text-content-muted">Entra la música</p>
+            <p className="text-[12px] font-semibold text-content">{cueCount > 1 ? 'Cue 1 · inicio de la sección' : 'Inicio de la sección'}</p>
+            {lyrics(cueLines[0] || [])}
           </div>
           <MarkerTimeInput value={startSec} onCommit={onStartCommit} ariaLabel={`Inicio de ${marker?.sectionName}`} />
           <button type="button" onClick={onCaptureStart} disabled={!canCapture} className={markButton}>Marcar</button>
         </div>
-        <div className={row(pending === 'voice')}>
-          <div className="min-w-0">
-            <p className="text-[12px] font-semibold text-content">{cueCount > 1 ? 'Cue 1 · entra la voz' : 'Entra la voz'} <span className="font-normal text-content-muted">· vacío = inicio</span></p>
-            {lyrics(cueLines[0] || [])}
-          </div>
-          <MarkerTimeInput value={marker?.vocalStartSec ?? null} onCommit={onVocalCommit} ariaLabel={`Entrada vocal de ${marker?.sectionName}`} />
-          <button type="button" onClick={onCaptureVocal} disabled={!canCapture} className={markButton}>Marcar</button>
-        </div>
         {cueLines.slice(1).map((lines, cueIndex) => {
-          const locked = !hasVoiceAnchor || cueIndex > capturedCues.length;
+          const locked = !hasStart || cueIndex > capturedCues.length;
           return (
             <div key={cueIndex} className={row(pending === `cue-${cueIndex}`)}>
               <div className="min-w-0">
@@ -2903,30 +2887,15 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
     }));
   };
 
-  const capturarEntradaVocalActual = (markerIndex) => {
-    const currentTime = toPreciseSeconds(editorAudioCurrentTimeRef.current);
-    setEditorSectionMarkers((prev) => prev.map((item, itemIndex) => (
-      itemIndex === markerIndex
-        ? (item?.startSec != null && currentTime < Number(item.startSec)
-          ? item
-          : { ...item, ...toManualMarkerPatch({ vocalStartSec: currentTime }) })
-        : item
-    )));
-  };
-
   const capturarInicioMusicalActual = (markerIndex) => {
     const currentTime = toPreciseSeconds(editorAudioCurrentTimeRef.current);
     setEditorSectionMarkers((prev) => prev.map((item, itemIndex) => {
       if (itemIndex !== markerIndex) return item;
-      const vocalStartSec = item?.vocalStartSec != null && Number(item.vocalStartSec) >= currentTime
-        ? Number(item.vocalStartSec)
-        : null;
       return {
         ...item,
         ...toManualMarkerPatch({
           startSec: currentTime,
-          vocalStartSec,
-          cueMarkers: normalizeCueMarkerTimes(item?.cueMarkers, vocalStartSec ?? currentTime),
+          cueMarkers: normalizeCueMarkerTimes(item?.cueMarkers, currentTime),
         }),
       };
     }));
@@ -2936,7 +2905,7 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
     setEditorSectionMarkers((prev) => prev.map((item, itemIndex) => {
       if (itemIndex !== markerIndex) return item;
 
-      const sectionStartSec = item?.vocalStartSec ?? (item?.startSec == null ? null : Number(item.startSec));
+      const sectionStartSec = item?.startSec == null ? null : Number(item.startSec);
       const currentCueMarkers = normalizeCueMarkerTimes(item?.cueMarkers, sectionStartSec);
       if (nextValue == null) {
         return {
@@ -4883,18 +4852,13 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
                               )}
                             onStartCommit={(nextValue) => actualizarEditorSectionMarker(index, toManualMarkerPatch({
                               startSec: nextValue,
-                              cueMarkers: normalizeCueMarkerTimes(marker?.cueMarkers, marker?.vocalStartSec ?? nextValue),
+                              cueMarkers: normalizeCueMarkerTimes(marker?.cueMarkers, nextValue),
                             }))}
                             onCaptureStart={() => capturarInicioMusicalActual(index)}
-                            onVocalCommit={(nextValue) => actualizarEditorSectionMarker(index, toManualMarkerPatch({
-                              vocalStartSec: nextValue,
-                              cueMarkers: normalizeCueMarkerTimes(marker?.cueMarkers, nextValue ?? marker?.startSec),
-                            }))}
-                            onCaptureVocal={() => capturarEntradaVocalActual(index)}
                             onCueCommit={(cueMarkerIndex, nextValue) => actualizarCueMarkerIndividual(index, cueMarkerIndex, nextValue)}
                             onCaptureCue={(cueMarkerIndex) => actualizarCueMarkerIndividual(index, cueMarkerIndex, toPreciseSeconds(editorAudioCurrentTimeRef.current))}
                             onCaptureNext={() => cueDraft.cueCount > 1 ? capturarSiguienteCueActual(index, cueDraft.cueCount) : capturarInicioMusicalActual(index)}
-                            onClear={() => actualizarEditorSectionMarker(index, toManualMarkerPatch({ startSec: null, vocalStartSec: null, cueMarkers: [] }))}
+                            onClear={() => actualizarEditorSectionMarker(index, toManualMarkerPatch({ startSec: null, cueMarkers: [] }))}
                             onNoteChange={(text) => actualizarEditorSectionNote(index, text)}
                           />
                         </div>

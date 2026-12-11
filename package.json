@@ -45,6 +45,7 @@
     "test:live-reaper-map": "node scripts/test-live-director-reaper-map.mjs",
     "test:guide-markers": "node --experimental-strip-types scripts/test-guide-section-markers.mjs",
     "test:chordpro-authoring": "node scripts/test-chordpro-authoring.mjs",
+    "test:monitor-cues-from-section-start": "node scripts/test-monitor-cues-from-section-start.mjs",
     "test:admin-chordpro": "node scripts/test-admin-chordpro-workflow.mjs",
     "test:chordpro-personal": "node scripts/test-chordpro-personal-preferences.mjs",
     "test:audio-routing": "node scripts/test-audio-playback-routing.mjs",
