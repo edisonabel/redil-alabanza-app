@@ -22,6 +22,10 @@ const WRITE_INDEX_SLOT = 1;
 const MAX_AHEAD_SECONDS = 10;
 const MIN_RING_WRITE_FRAMES = 1024;
 const DECODER_RECOVERY_SAMPLE_LIMIT = 8;
+// Safari's AAC decoder rejects some access units that Chrome decodes. One bad
+// unit costs a few milliseconds of silence; the stem is dropped only when the
+// decoder keeps failing without producing any audio in between.
+const MAX_CONSECUTIVE_DECODER_FRAME_SKIPS = 3;
 const SEEK_READY_SECONDS = 0.5;
 const SEEK_READY_CONTENT_TOLERANCE_FRAMES = MIN_RING_WRITE_FRAMES * 4;
 const SEEK_HANDSHAKE_SOFT_TIMEOUT_MS = 2500;
@@ -2055,6 +2059,7 @@ class ProducerTrackPipeline {
     this.decoderVariants = [];
     this.decoderVariantIndex = 0;
     this.recentDecodeSamples = [];
+    this.consecutiveDecoderFrameSkips = 0;
     this.decoderRecoveryInFlight = false;
     this.decoderRecoveryPromise = null;
     this.pendingSeekReady = null;
@@ -3332,9 +3337,16 @@ class ProducerTrackPipeline {
     // abandon the rest of the current MP4 extraction batch, which can turn a
     // single bad AAC access unit into several seconds of padded silence.
     // Report the failure, recreate the first known-good variant, discard only
-    // the tiny set already accepted by the failed Cocoa decoder, and let the
-    // current batch continue from its next sample.
-    this.postFinalDecoderError(error);
+    // the rejected unit (the units after it are decoded again), and let the
+    // current batch continue from its next sample. The gap is written as
+    // silence. Only a decoder that keeps failing without producing audio is
+    // reported as a final error, which makes the engine omit the stem.
+    this.consecutiveDecoderFrameSkips += 1;
+    if (this.consecutiveDecoderFrameSkips > MAX_CONSECUTIVE_DECODER_FRAME_SKIPS) {
+      this.postFinalDecoderError(error);
+    } else {
+      this.postDecoderFrameSkipped(error);
+    }
     this.decoderRecoveryInFlight = true;
     const recoveryPromise = this.recoverDecoderAfterTerminalError()
       .catch((recoveryError) => {
@@ -3398,14 +3410,32 @@ class ProducerTrackPipeline {
         }
       }
 
+      // The rejected unit is the first one that produced no audio. Skip only
+      // that one and decode the units after it again on the fresh decoder.
+      const samplesToReplay = this.getUndecodedRecentSamples().slice(1);
       this.decoder = null;
       this.recentDecodeSamples = [];
       this.decoderVariantIndex = 0;
       await this.configureDecoderVariant();
       this.assertAlive();
+
+      for (let index = 0; index < samplesToReplay.length; index += 1) {
+        if (!this.decodeSample(samplesToReplay[index])) {
+          break;
+        }
+      }
     } finally {
       this.decoderRecoveryInFlight = false;
     }
+  }
+
+  // Recent units whose audio has not been written yet, in decode order.
+  getUndecodedRecentSamples() {
+    const decodedUntilUs = (this.decodedUntilSample * 1_000_000) / this.getOutputSampleRate();
+    return this.recentDecodeSamples.filter((sample) => (
+      Number.isFinite(sample.timestampUs) &&
+      sample.timestampUs + (Number(sample.durationUs) || 0) / 2 >= decodedUntilUs
+    ));
   }
 
   async recoverStartupDecoderSameVariant() {
@@ -3463,6 +3493,26 @@ class ProducerTrackPipeline {
     } finally {
       this.decoderRecoveryInFlight = false;
     }
+  }
+
+  postDecoderFrameSkipped(error) {
+    if (this.isDestroyed) {
+      return;
+    }
+
+    const firstSample = this.getUndecodedRecentSamples()[0] || null;
+    self.postMessage({
+      type: 'producer-decoder-frame-skipped',
+      sessionId: this.sessionId,
+      trackIndex: this.track.trackIndex,
+      trackId: this.track.id,
+      trackName: this.track.name,
+      message: error instanceof Error ? error.message : String(error),
+      consecutiveSkips: this.consecutiveDecoderFrameSkips,
+      skippedSamples: firstSample ? 1 : 0,
+      fromTimestampUs: firstSample ? firstSample.timestampUs : null,
+      toTimestampUs: firstSample ? firstSample.timestampUs + (firstSample.durationUs || 0) : null,
+    });
   }
 
   postFinalDecoderError(error) {
@@ -3612,6 +3662,7 @@ class ProducerTrackPipeline {
         this.decodedUntilSample,
         absoluteStartSample + audioData.numberOfFrames,
       );
+      this.consecutiveDecoderFrameSkips = 0;
 
       if (writtenPinnedFrames > 0) {
         self.postMessage({
