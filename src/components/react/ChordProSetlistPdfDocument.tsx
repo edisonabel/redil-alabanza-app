@@ -18,6 +18,8 @@ type ChordProSetlistPdfDocumentProps = {
   payload?: ChordProSetlistPdfPayload | null;
   clientToken?: string;
   autoPrint?: boolean;
+  /** PDF hecho en el servidor: sin el botón «Imprimir», que se vería en la hoja. */
+  hidePrintAction?: boolean;
 };
 
 const PAGE_WIDTH_PX = 816;
@@ -72,6 +74,7 @@ export default function ChordProSetlistPdfDocument({
   payload: initialPayload = null,
   clientToken = '',
   autoPrint = false,
+  hidePrintAction = false,
 }: ChordProSetlistPdfDocumentProps) {
   const [payload, setPayload] = useState<ChordProSetlistPdfPayload | null>(() =>
     readResolvedPayload(initialPayload, clientToken)
@@ -237,7 +240,7 @@ export default function ChordProSetlistPdfDocument({
       id="chordpro-setlist-pdf-root"
       className="song-sheet-pdf-export mx-auto w-[8.5in] min-w-[8.5in] max-w-[8.5in] bg-white text-black"
     >
-      {!autoPrint ? (
+      {!autoPrint && !hidePrintAction ? (
         <button
           type="button"
           onClick={() => window.print()}
