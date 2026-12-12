@@ -129,4 +129,29 @@ assert.equal(FakeSocket.instances.length, count);
 assert.equal(client.getStatus(), 'off');
 assert.deepEqual(statuses.slice(0, 2), ['connecting', 'disconnected']);
 
+// Conexión que no abre ni falla (Chrome esperando el permiso de red local): avisa, pero no la cierra.
+const hangingInstances = [];
+class Hang {
+  constructor(url) {
+    this.url = url; this.readyState = 0; this.closed = false;
+    this.onopen = this.onmessage = this.onclose = this.onerror = null;
+    hangingInstances.push(this);
+  }
+  send() {}
+  close() { this.closed = true; this.readyState = 3; }
+}
+const waiting = createMonitorServerClient({ WebSocketImpl: Hang, reconnectMs: 20, waitingMs: 40 });
+waiting.start();
+assert.equal(waiting.getStatus(), 'connecting');
+await tick(80);
+assert.equal(waiting.getStatus(), 'waiting');
+assert.equal(hangingInstances.length, 1, 'no abre otra conexión encima');
+assert.equal(hangingInstances[0].closed, false, 'no cierra la que espera el permiso');
+// Al dar el permiso, abre.
+hangingInstances[0].readyState = 1;
+hangingInstances[0].onopen({});
+assert.equal(waiting.getStatus(), 'connected');
+waiting.stop();
+assert.equal(hangingInstances[0].closed, true);
+
 console.log('PASS: cada canal del servidor de monitores toma el nombre de su instrumento y solo se manda lo que cambió.');
