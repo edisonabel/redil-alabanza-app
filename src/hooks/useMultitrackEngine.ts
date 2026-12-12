@@ -84,8 +84,9 @@ export type UseMultitrackEngineReturn = {
   ) => { completion: Promise<DeviceDownloadResult>; cancel: () => void };
   scheduleSectionEnd?: (endSeconds: number) => { completion: Promise<boolean>; cancel: () => void };
   runtimeError?: string | null;
-  getGuideAudioGraph?: (trackId: string) => GuideAudioGraph | null;
-  getVirtualGuideAudioGraph?: (readState: GuideAudioGraph['readState']) => GuideAudioGraph | null;
+  getGuideAudioGraph?: (trackId: string, role?: 'click' | 'guide') => GuideAudioGraph | null;
+  getVirtualGuideAudioGraph?: (readState: GuideAudioGraph['readState'], role?: 'click' | 'guide') => GuideAudioGraph | null;
+  getAudioOutputStatus?: () => { channels: number; error: string | null } | null;
   getDurationSnapshot?: () => number;
   loadGeneratedClickSamples?: () => Promise<void>;
   setGeneratedClick?: (trackId: string, settings: GeneratedClickSettings | null) => boolean;
@@ -820,13 +821,20 @@ export function useMultitrackEngine(
     engineRef.current?.setTrackGroupGain(trackId, gain);
   }, []);
 
-  const getGuideAudioGraph = useCallback((trackId: string) => {
+  const getGuideAudioGraph = useCallback((trackId: string, role?: 'click' | 'guide') => {
     const engine = engineRef.current;
-    return engine instanceof StreamingMultitrackEngine ? engine.getGuideAudioGraph(trackId) : null;
+    return engine instanceof StreamingMultitrackEngine ? engine.getGuideAudioGraph(trackId, role) : null;
   }, []);
-  const getVirtualGuideAudioGraph = useCallback((readState: GuideAudioGraph['readState']) => {
+  const getVirtualGuideAudioGraph = useCallback((readState: GuideAudioGraph['readState'], role?: 'click' | 'guide') => {
     const engine = engineRef.current;
-    return engine instanceof StreamingMultitrackEngine ? engine.getVirtualGuideAudioGraph(readState) : null;
+    return engine instanceof StreamingMultitrackEngine ? engine.getVirtualGuideAudioGraph(readState, role) : null;
+  }, []);
+
+  const getAudioOutputStatus = useCallback(() => {
+    const engine = engineRef.current;
+    return engine instanceof StreamingMultitrackEngine
+      ? { channels: engine.getOutputChannelCount(), error: engine.outputDeviceError }
+      : null;
   }, []);
 
   const getDurationSnapshot = useCallback(() => engineRef.current?.getDuration() ?? 0, []);
@@ -1131,6 +1139,7 @@ export function useMultitrackEngine(
       runtimeError,
       getGuideAudioGraph,
       getVirtualGuideAudioGraph,
+      getAudioOutputStatus,
       getDurationSnapshot,
       loadGeneratedClickSamples,
       setGeneratedClick,
@@ -1179,6 +1188,7 @@ export function useMultitrackEngine(
       runtimeError,
       getGuideAudioGraph,
       getVirtualGuideAudioGraph,
+      getAudioOutputStatus,
       getDurationSnapshot,
       loadGeneratedClickSamples,
       setGeneratedClick,

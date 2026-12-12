@@ -23,6 +23,12 @@ const SONG_BLEND_TAIL_RAMP_SECONDS = 0.01;
 const RENDER_CLOCK_IS_PRECISE = typeof performance !== 'undefined' && !!performance && typeof performance.now === 'function';
 const readRenderClockMs = RENDER_CLOCK_IS_PRECISE ? () => performance.now() : () => Date.now();
 
+// Canal de salida multicanal contando desde 0; -1 es «sin canal fijo» (estéreo o todos los canales).
+function normalizeOutputChannel(value) {
+  const channel = Number(value);
+  return Number.isInteger(channel) && channel >= 0 && channel < 32 ? channel : -1;
+}
+
 class MultitrackWorkletProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -159,6 +165,7 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
           message.outputRoute === 'left' || message.outputRoute === 'right'
             ? message.outputRoute
             : 'stereo',
+        outputChannel: message.outputChannel,
         capacity: message.capacity,
         sampleRate: message.sampleRate,
         channelCount: message.channelCount,
@@ -316,6 +323,12 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
 
     if (type === 'track-output-route') {
       this.setTrackOutputRouteByIndex(message.trackIndex, message.outputRoute);
+      return;
+    }
+
+    if (type === 'track-output-channel') {
+      const track = this.getTrackByIndex(message.trackIndex);
+      if (track) track.outputChannel = normalizeOutputChannel(message.outputChannel);
       return;
     }
 
@@ -642,6 +655,7 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
           config.outputRoute === 'left' || config.outputRoute === 'right'
             ? config.outputRoute
             : 'stereo',
+        outputChannel: normalizeOutputChannel(config.outputChannel),
         capacity,
         indexCapacity: capacity * 2,
         usesSharedMemory,
@@ -707,6 +721,7 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
         config.outputRoute === 'left' || config.outputRoute === 'right'
           ? config.outputRoute
           : track.outputRoute;
+      if (config.outputChannel !== undefined) track.outputChannel = normalizeOutputChannel(config.outputChannel);
       track.capacity = capacity;
       track.indexCapacity = capacity * 2;
       track.usesSharedMemory = usesSharedMemory;
@@ -1416,6 +1431,7 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
       const tail = blend.tails[index], track = tail.track;
       tail.gain = track.isCue || track.generatedClick || track.samples !== tail.samples ? 0 : this.getTrackTargetGain(track);
       tail.route = track.outputRoute || 'stereo';
+      tail.channel = track.outputChannel ?? -1;
     }
     blend.startFrame = startFrame;
     return blend;
@@ -1445,7 +1461,8 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
           ? Math.cos((elapsed / blend.frames) * Math.PI / 2)
           : Math.min(1, (blend.frames - elapsed) / blend.rampFrames);
         const sample = tail.samples[this.toSampleIndex(readIndex, tail.capacity)] * tail.gain * outGain;
-        if (channels >= 2 && tail.route === 'right') output[1][i] += sample;
+        if (channels > 2 && tail.channel >= 0) { if (tail.channel < channels) output[tail.channel][i] += sample; }
+        else if (channels >= 2 && tail.route === 'right') output[1][i] += sample;
         else if (channels >= 2 && tail.route === 'left') output[0][i] += sample;
         else for (let channel = 0; channel < channels; channel += 1) output[channel][i] += sample;
         readIndex = this.advanceIndex(readIndex, 1, tail.indexCapacity);
@@ -1751,6 +1768,8 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
         }
       }
     } else {
+      // Más de dos canales: salida multicanal, cada pista por su canal fijo (o por todos si no tiene uno).
+      const outputChannel = track.outputChannel ?? -1;
       for (let frameIndex = 0; frameIndex < framesToRead; frameIndex += 1) {
         let rawSample = samples[this.toSampleIndex(nextReadIndex, track.capacity)];
         rawSample = track.generatedClick
@@ -1763,7 +1782,9 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
           peakSample = absoluteSample;
         }
 
-        for (let channelIndex = 0; channelIndex < outputChannelCount; channelIndex += 1) {
+        if (outputChannel >= 0) {
+          if (outputChannel < outputChannelCount) output[outputChannel][outputOffset + frameIndex] += sample;
+        } else for (let channelIndex = 0; channelIndex < outputChannelCount; channelIndex += 1) {
           output[channelIndex][outputOffset + frameIndex] += sample;
           if (this.musicMeterEnabled && !track.isCue && channelIndex < 2) (channelIndex ? this.musicMeterRight : this.musicMeterLeft)[outputOffset + frameIndex] += sample;
         }
@@ -1873,6 +1894,8 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
         }
       }
     } else {
+      // Más de dos canales: salida multicanal, cada pista por su canal fijo (o por todos si no tiene uno).
+      const outputChannel = track.outputChannel ?? -1;
       for (let frameIndex = 0; frameIndex < framesToRead; frameIndex += 1) {
         let rawSample = samples[this.toSampleIndex(nextReadIndex, track.capacity)];
         rawSample = track.generatedClick
@@ -1885,7 +1908,9 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
           peakSample = absoluteSample;
         }
 
-        for (let channelIndex = 0; channelIndex < outputChannelCount; channelIndex += 1) {
+        if (outputChannel >= 0) {
+          if (outputChannel < outputChannelCount) output[outputChannel][outputOffset + frameIndex] += sample;
+        } else for (let channelIndex = 0; channelIndex < outputChannelCount; channelIndex += 1) {
           output[channelIndex][outputOffset + frameIndex] += sample;
           if (this.musicMeterEnabled && !track.isCue && channelIndex < 2) (channelIndex ? this.musicMeterRight : this.musicMeterLeft)[outputOffset + frameIndex] += sample;
         }
