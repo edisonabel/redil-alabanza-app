@@ -21,7 +21,7 @@ const block = start + view.split(start)[1].split('\n      )}\n')[0] + '\n      )
 const importLine = view.split('\n').find(line => line.includes("from './live-director/LiveDirectorTrackLoadDialog'")) || '';
 const scope = ['showTrackLoadModal', 'canManageStemSelection', 'useWideTrackLoadModal', 'currentSessionLabel', 'trackLoadGuidanceText', 'mappedTrackDetails', 'pendingEnabledMap', 'pendingEnabledCount',
   'sessionTracks', 'sessionActiveTrackLimit', 'hasTrackSession', 'outputLayout', 'outputLayoutLabel', 'isEnsayoMode', 'canOpenLoadPanel', 'window',
-  'setPendingEnabledMap', 'handleCycleOutputLayout', 'handleOpenStemsLoader', 'handleCancelTrackLoadModal', 'handleApplyTrackLoadModal'];
+  'setPendingEnabledMap', 'handleCycleOutputLayout', 'audioOutputLabel', 'handleOpenAudioOutput', 'handleOpenStemsLoader', 'handleCancelTrackLoadModal', 'handleApplyTrackLoadModal'];
 const { outputFiles } = buildSync({
   stdin: {
     contents: `import { X } from 'lucide-react';\nimport { stemPriorityRank } from '../../utils/liveDirectorStemPriority';\n${importLine}\nexport function Block({ ${scope.join(', ')} }: any) {\n  return (<>\n${block}  </>);\n}\n`,
@@ -58,7 +58,8 @@ const propsFor = (overrides = {}) => {
     pendingEnabledMap: { a: true, b: true, c: true, d: true, e: false }, sessionActiveTrackLimit: 10, hasTrackSession: true, outputLayout: 'guide-left', outputLayoutLabel: 'CLICK+GUÍA L · STEMS R',
     isEnsayoMode: false, canOpenLoadPanel: true, window: { alert: (text) => { log.push(['alert', text]); } },
     setPendingEnabledMap: (next) => { log.push(['seleccion', next]); },
-    handleCycleOutputLayout: () => { log.push(['salida']); }, handleOpenStemsLoader: () => { log.push(['cargador']); },
+    handleCycleOutputLayout: () => { log.push(['salida']); },
+    audioOutputLabel: 'Multicanal · BlackHole 16ch', handleOpenAudioOutput: () => { log.push(['salida de audio']); }, handleOpenStemsLoader: () => { log.push(['cargador']); },
     handleCancelTrackLoadModal: () => { log.push(['cancelar']); }, handleApplyTrackLoadModal: () => { log.push(['aplicar']); },
     ...overrides,
   };
@@ -114,6 +115,8 @@ for (const hidden of [{ isEnsayoMode: true }, { canOpenLoadPanel: false }]) {
 assert.deepEqual(press('Cancelar configuracion de stems'), [['cancelar']]);
 assert.deepEqual(press('Cancelar'), [['cancelar']]);
 assert.deepEqual(press('Aplicar'), [['aplicar']]);
+// Ajustes › Salida de audio se abre desde aquí y muestra el modo y el aparato.
+assert.deepEqual(press('Salida de audio: Multicanal · BlackHole 16ch'), [['salida de audio']]);
 assert.deepEqual(press('Agregar / reemplazar'), [['cargador']]);
 assert.deepEqual(press('Cambiar distribución de salida. Actual: CLICK+GUÍA L · STEMS R'), [['salida']]);
 
@@ -135,5 +138,6 @@ assert.deepEqual(press('01-click.m4a', { pendingEnabledMap: { a: false, b: false
 assert.deepEqual(press('04-piano.m4a', { pendingEnabledMap: null }), []);
 
 const fingerprint = createHash('sha256').update(html.join('\n')).digest('hex').slice(0, 16);
-assert.equal(fingerprint, '219719740a554488', 'mismo HTML que el dibujo original de LiveDirectorView');
+// Cambió al agregar el botón «Salida de audio» al pie de la ventana.
+assert.equal(fingerprint, '1ef4ef7f424e4c74', 'mismo HTML que el dibujo de la ventana de stems');
 console.log(`PASS: ventana de gestionar stems (${importLine ? 'componente' : 'dibujo dentro de la vista'}).`);

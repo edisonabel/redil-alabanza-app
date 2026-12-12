@@ -24,6 +24,14 @@ import {
 } from '../utils/liveDiagnostics';
 import { isLiveDirectorMp3Track } from '../utils/liveDirectorStemFormat';
 import {
+  AUDIO_OUTPUT_CHANGED_EVENT,
+  MULTICHANNEL_OUTPUT_CHANNELS,
+  readAudioOutputSettings,
+  resolveAudioOutputChannel,
+  type AudioOutputSettings,
+} from '../utils/audioOutputChannels';
+import { isClickLikeTrack, isGuideLikeTrack } from '../utils/liveDirectorVirtualChannels';
+import {
   requiresSynchronizedStreamingWorker,
   resolveStreamingSeekPolicy,
   supportsDesktopExactSeekRoute,
@@ -85,6 +93,8 @@ type SharedOrRegularBuffer = SharedArrayBuffer | ArrayBuffer;
 type WorkletTrackBufferMessage = {
   type: 'configure-track';
   isCue?: boolean;
+  /** Salida multicanal: canal de la pista contando desde 0; -1 en estéreo. */
+  outputChannel?: number;
   trackIndex: number;
   capacity: number;
   sampleRate: number;
@@ -143,6 +153,12 @@ type WorkletTrackOutputRouteMessage = {
   type: 'track-output-route';
   trackIndex: number;
   outputRoute: TrackOutputRoute;
+};
+
+type WorkletTrackOutputChannelMessage = {
+  type: 'track-output-channel';
+  trackIndex: number;
+  outputChannel: number;
 };
 
 type WorkletFlushBuffersMessage = {
@@ -305,6 +321,7 @@ type WorkletMessage =
   | WorkletResetTracksMessage
   | WorkletRemoveTrackMessage
   | WorkletTrackOutputRouteMessage
+  | WorkletTrackOutputChannelMessage
   | WorkletFlushBuffersMessage
   | WorkletPauseAndFlushMessage
   | WorkletPauseAndAdvanceMessage
@@ -1160,6 +1177,16 @@ const readBrowserMemorySnapshot = () => {
 export class StreamingMultitrackEngine {
   public readonly context: AudioContext;
   public readonly masterGain: GainNode;
+  // Salida de audio (Ajustes › Salida de audio). El modo y el aparato se leen al crear el motor; los canales de
+  // cada stem se pueden cambiar en vivo.
+  private outputSettings: AudioOutputSettings = readAudioOutputSettings();
+  private readonly multichannelOutput: boolean;
+  private readonly outputChannelCount: number;
+  public outputDeviceError: string | null = null;
+  // Voz de la guía digital, click digital y conteo: cada uno entra estéreo y sale sumado por su canal fijo.
+  private sideOutputMerger: ChannelMergerNode | null = null;
+  private readonly sideOutputs = new Map<'click' | 'guide', { input: GainNode; sum: GainNode; channel: number }>();
+  private readonly handleAudioOutputChanged = () => this.applyOutputChannels();
   private outputMeterNode: AudioWorkletNode | null = null;
   private outputMeterLoading: Promise<void> | null = null;
   private levelMeter = { peak: 0, held: 0, musicPeak: 0, musicAt: -1, outputAt: -1 };
@@ -1309,9 +1336,13 @@ export class StreamingMultitrackEngine {
     );
     this.publishMeterMessages = options.publishMeterMessages !== false;
 
+    this.multichannelOutput = this.outputSettings.mode === 'multichannel';
+    this.outputChannelCount = this.multichannelOutput ? MULTICHANNEL_OUTPUT_CHANNELS : 2;
+
     try {
       this.context = new AudioContextCtor({
-        latencyHint: 'playback',
+        // Multicanal alimenta un servidor de monitores: el menor retraso posible. Estéreo conserva el margen de siempre.
+        latencyHint: this.multichannelOutput ? 'interactive' : 'playback',
         sampleRate: this.defaultSampleRate,
       });
     } catch {
@@ -1320,6 +1351,9 @@ export class StreamingMultitrackEngine {
 
     this.masterGain = this.context.createGain();
     this.masterGain.connect(this.context.destination);
+    if (this.multichannelOutput) this.configureMultichannelDestination();
+    void this.applyOutputDevice();
+    if (typeof window !== 'undefined') window.addEventListener(AUDIO_OUTPUT_CHANGED_EVENT, this.handleAudioOutputChanged);
 
     logLiveDiagnostic('streaming:engine-init', {
       contextRate: this.context.sampleRate,
@@ -3043,7 +3077,7 @@ export class StreamingMultitrackEngine {
         } : null,
         minimumFrames: pending.minimumFrames, controlBuffer: pending.control.buffer as SharedArrayBuffer,
         tracks: pending.tracks.map(state => ({
-          ...(pending.songTracks ? { id: pending.songTracks[state.index].id, volume: state.volume, isMuted: state.muted, outputRoute: state.outputRoute, isCue: isGuideRoutingTrack(pending.songTracks[state.index]) } : {}),
+          ...(pending.songTracks ? { id: pending.songTracks[state.index].id, volume: state.volume, isMuted: state.muted, outputRoute: state.outputRoute, isCue: isGuideRoutingTrack(pending.songTracks[state.index]), outputChannel: this.outputChannelForTrack(pending.songTracks[state.index]) } : {}),
           trackIndex: state.index, capacity: state.ringBuffer.capacity,
           sampleRate: this.context.sampleRate, channelCount: 1, usesSharedMemory: true,
           sampleBuffer: state.ringBuffer.sampleStorage, indexBuffer: state.ringBuffer.indexStorage,
@@ -3497,9 +3531,9 @@ export class StreamingMultitrackEngine {
   }
 
   /** Canción sin pista Guide (o Click): la voz o el click digital salen por su lado con el fader digital. */
-  getVirtualGuideAudioGraph(readState: GuideAudioGraph['readState']): GuideAudioGraph {
+  getVirtualGuideAudioGraph(readState: GuideAudioGraph['readState'], role: 'click' | 'guide' = 'guide'): GuideAudioGraph {
     return {
-      context: this.context, destination: this.masterGain,
+      context: this.context, destination: this.sideOutputDestination(role),
       setOverride: () => undefined,
       scheduleRecordedGuideDuck: () => Promise.resolve(),
       clearRecordedGuideDuck: () => undefined,
@@ -3507,10 +3541,13 @@ export class StreamingMultitrackEngine {
     };
   }
 
-  getGuideAudioGraph(trackId: string): GuideAudioGraph | null {
-    if (!this.trackIndexById.has(trackId)) return null;
+  getGuideAudioGraph(trackId: string, role?: 'click' | 'guide'): GuideAudioGraph | null {
+    const hostIndex = this.trackIndexById.get(trackId);
+    if (hostIndex === undefined) return null;
+    const host = this.tracks[hostIndex];
     return {
-      context: this.context, destination: this.masterGain,
+      context: this.context,
+      destination: this.sideOutputDestination(role ?? (host && isClickLikeTrack(host) && !isGuideLikeTrack(host) ? 'click' : 'guide')),
       setOverride: enabled => this.setGuideOverride(trackId, enabled),
       scheduleRecordedGuideDuck: (startAudioTime, endAudioTime, boundarySeconds, voiceEndAudioTime) => {
         const trackIndex = this.trackIndexById.get(trackId);
@@ -3749,7 +3786,103 @@ export class StreamingMultitrackEngine {
     });
   }
 
+  /** Multicanal: el aparato recibe los canales tal cual, sin mezclarlos a estéreo. */
+  private configureMultichannelDestination(): void {
+    const destination = this.context.destination;
+    try {
+      destination.channelCountMode = 'explicit';
+      destination.channelInterpretation = 'discrete';
+      destination.channelCount = Math.max(1, Math.min(this.outputChannelCount, destination.maxChannelCount || 2));
+    } catch (error) {
+      warnLiveDiagnostic('streaming:multichannel-destination-failed', { message: error instanceof Error ? error.message : String(error) });
+    }
+    logLiveDiagnostic('streaming:multichannel-destination', {
+      channelCount: destination.channelCount, maxChannelCount: destination.maxChannelCount,
+    });
+  }
+
+  /** Canales que de verdad llegan al aparato de salida (BlackHole 16ch: 16; los altavoces: 2). */
+  getOutputChannelCount(): number {
+    return this.multichannelOutput ? this.context.destination.channelCount : 2;
+  }
+
+  /** El aparato elegido en Ajustes; si el navegador le cambió el deviceId, lo busca por su nombre. */
+  private async applyOutputDevice(): Promise<void> {
+    const { deviceId, deviceLabel } = this.outputSettings;
+    const context = this.context as AudioContext & { setSinkId?: (id: string) => Promise<void> };
+    if (!deviceId || typeof context.setSinkId !== 'function') return;
+    let lastError: unknown = null;
+    const candidates = [deviceId];
+    try {
+      const devices = await navigator.mediaDevices?.enumerateDevices?.() ?? [];
+      const byLabel = devices.find(device => device.kind === 'audiooutput' && deviceLabel && device.label === deviceLabel);
+      if (byLabel && byLabel.deviceId !== deviceId) candidates.push(byLabel.deviceId);
+    } catch { /* sin lista de aparatos: se prueba el guardado */ }
+    for (const candidate of candidates) {
+      try {
+        await context.setSinkId(candidate);
+        this.outputDeviceError = null;
+        if (this.multichannelOutput) this.configureMultichannelDestination();
+        logLiveDiagnostic('streaming:output-device', { label: deviceLabel, channels: this.context.destination.maxChannelCount });
+        return;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    this.outputDeviceError = `No se pudo usar ${deviceLabel || 'el aparato elegido'}: suena por la salida del sistema.`;
+    warnLiveDiagnostic('streaming:output-device-failed', { label: deviceLabel, message: lastError instanceof Error ? lastError.message : String(lastError) });
+  }
+
+  /** Canal de salida de la pista contando desde 0, o -1 en estéreo. */
+  private outputChannelForTrack(track: TrackData | undefined): number {
+    if (!this.multichannelOutput || !track) return -1;
+    return resolveAudioOutputChannel(track, this.outputSettings) - 1;
+  }
+
+  /** Destino de la guía digital, el click digital y el conteo: el master en estéreo, su canal en multicanal. */
+  private sideOutputDestination(role: 'click' | 'guide'): AudioNode {
+    if (!this.multichannelOutput) return this.masterGain;
+    let side = this.sideOutputs.get(role);
+    if (!side) {
+      if (!this.sideOutputMerger) {
+        this.sideOutputMerger = this.context.createChannelMerger(this.outputChannelCount);
+        this.sideOutputMerger.connect(this.masterGain);
+      }
+      // Entra estéreo (el lado L o R de su panel) y sale mono, sumando los dos lados a nivel completo.
+      const input = this.context.createGain();
+      input.channelCount = 2; input.channelCountMode = 'explicit'; input.channelInterpretation = 'discrete';
+      const splitter = this.context.createChannelSplitter(2);
+      const sum = this.context.createGain();
+      sum.channelCount = 1; sum.channelCountMode = 'explicit'; sum.channelInterpretation = 'discrete';
+      input.connect(splitter); splitter.connect(sum, 0); splitter.connect(sum, 1);
+      side = { input, sum, channel: -1 };
+      this.sideOutputs.set(role, side);
+    }
+    this.routeSideOutput(role, side);
+    return side.input;
+  }
+
+  private routeSideOutput(role: 'click' | 'guide', side: { sum: GainNode; channel: number }): void {
+    if (!this.sideOutputMerger) return;
+    const channel = this.outputSettings.categoryChannels[role] - 1;
+    if (channel === side.channel) return;
+    side.sum.disconnect();
+    if (channel >= 0 && channel < this.outputChannelCount) side.sum.connect(this.sideOutputMerger, 0, channel);
+    side.channel = channel;
+  }
+
+  /** Ajustes › Salida de audio cambió los canales: cada pista y la guía/click digitales van a su canal nuevo. */
+  private applyOutputChannels(): void {
+    this.outputSettings = readAudioOutputSettings();
+    if (!this.multichannelOutput || this.disposed) return;
+    this.tracks.forEach((track, trackIndex) => {
+      this.postWorkletMessage({ type: 'track-output-channel', trackIndex, outputChannel: this.outputChannelForTrack(track) });
+    });
+    this.sideOutputs.forEach((side, role) => this.routeSideOutput(role, side));
+  }
+
   dispose(): void {
+    if (typeof window !== 'undefined') window.removeEventListener(AUDIO_OUTPUT_CHANGED_EVENT, this.handleAudioOutputChanged);
     for (const request of this.guideDuckRequests.values()) {
       clearTimeout(request.timer); request.reject();
     }
@@ -4038,6 +4171,7 @@ export class StreamingMultitrackEngine {
     this.postWorkletMessage({
       type: 'configure-track',
       isCue: isGuideRoutingTrack(this.tracks[trackState.index]),
+      outputChannel: this.outputChannelForTrack(this.tracks[trackState.index]),
       trackIndex: trackState.index,
       capacity: trackState.ringBuffer.capacity,
       sampleRate: trackState.config.sampleRate,
@@ -6014,7 +6148,7 @@ export class StreamingMultitrackEngine {
       this.workletNode = new AudioWorkletNode(this.context, this.processorName, {
         numberOfInputs: 0,
         numberOfOutputs: 1,
-        outputChannelCount: [2],
+        outputChannelCount: [this.outputChannelCount],
       });
       this.workletNode.port.onmessage = (event) => {
         this.handleWorkletMessage(event.data as WorkletInboundMessage | null);

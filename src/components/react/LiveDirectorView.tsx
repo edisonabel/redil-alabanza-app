@@ -64,6 +64,8 @@ import { LiveDirectorEntryCountOverlay, LiveDirectorEventAdvanceOverlay, LiveDir
 import { LiveDirectorAudioErrorDialog } from './live-director/LiveDirectorAudioErrorDialog';
 import { LiveDirectorStemsActionDialog } from './live-director/LiveDirectorStemsActionDialog';
 import { LiveDirectorTrackLoadDialog } from './live-director/LiveDirectorTrackLoadDialog';
+import { LiveDirectorAudioOutputDialog } from './live-director/LiveDirectorAudioOutputDialog';
+import { readAudioOutputSettings } from '../../utils/audioOutputChannels';
 import { LiveDirectorLoadPanel } from './live-director/LiveDirectorLoadPanel';
 import { LiveDirectorPortraitNotice, LiveDirectorSongRequiredNotice } from './live-director/LiveDirectorFullScreenNotices';
 import { LiveDirectorSectionControls } from './live-director/LiveDirectorSectionControls';
@@ -932,6 +934,7 @@ export function LiveDirectorView({
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [mutedTrackIds, setMutedTrackIds] = useState<Set<string>>(new Set());
   const [outputLayout, setOutputLayout] = useState<LiveDirectorOutputLayout>('guide-left');
+  const [showAudioOutputDialog, setShowAudioOutputDialog] = useState(false);
   const outputLayoutRef = useRef(outputLayout); outputLayoutRef.current = outputLayout;
   const [virtualLevels, setVirtualLevels] = useState<VirtualLevels>(readVirtualLevels);
   const virtualLevelsRef = useRef(virtualLevels); virtualLevelsRef.current = virtualLevels;
@@ -3607,7 +3610,7 @@ export function LiveDirectorView({
   const virtualClickPlayerRef = useRef<VirtualClickPlayer | null>(null);
   const ensureVirtualClickPlayer = () => {
     if (!virtualClickPlayerRef.current) {
-      const graph = selectedMultitrackEngine.getVirtualGuideAudioGraph?.(readVirtualState('click'));
+      const graph = selectedMultitrackEngine.getVirtualGuideAudioGraph?.(readVirtualState('click'), 'click');
       if (graph) virtualClickPlayerRef.current = new VirtualClickPlayer(graph);
     }
     return virtualClickPlayerRef.current;
@@ -3672,7 +3675,7 @@ export function LiveDirectorView({
     identity: `${transportIdentity}:${reloadKey}`, ready: currentSessionPrepared, playing: isPlaying,
     bpm, meter: shownMeter, unoSeconds: entryUnoSeconds, bars: entryCountBars,
     getTime: selectedMultitrackEngine.getCurrentTimeSnapshot,
-    getGraph: () => (guideTrack || clickTrack) ? selectedMultitrackEngine.getGuideAudioGraph?.((guideTrack || clickTrack)!.id) ?? null
+    getGraph: () => (guideTrack || clickTrack) ? selectedMultitrackEngine.getGuideAudioGraph?.((guideTrack || clickTrack)!.id, 'guide') ?? null
       : selectedMultitrackEngine.getVirtualGuideAudioGraph?.(readVirtualState('guide')) ?? null,
     play, pause,
     getLeadCue: () => entryLeadCueRef.current(),
@@ -4946,6 +4949,14 @@ export function LiveDirectorView({
     setTrackOutputRoute,
     usesEventMixPersistence,
   ]);
+
+  // Resumen de Ajustes › Salida de audio en la ventana de stems; el modo y el aparato rigen desde que se crea el motor.
+  const audioOutputLabel = (() => {
+    const output = readAudioOutputSettings();
+    const device = output.deviceLabel || 'salida del sistema';
+    return output.mode === 'multichannel' ? `Multicanal · ${device}` : `Estéreo · ${device}`;
+  })();
+  const handleOpenAudioOutput = () => setShowAudioOutputDialog(true);
 
   const outputLayoutLabel = outputLayout === 'guide-right'
     ? 'STEMS L · CLICK+GUÍA R'
@@ -6264,6 +6275,14 @@ export function LiveDirectorView({
         />
       )}
 
+      {showAudioOutputDialog && (
+        <LiveDirectorAudioOutputDialog
+          tracks={sessionTracks.map(track => ({ id: track.id, name: track.name }))}
+          status={selectedMultitrackEngine.getAudioOutputStatus?.() ?? null}
+          onClose={() => setShowAudioOutputDialog(false)}
+        />
+      )}
+
       {showTrackLoadModal && canManageStemSelection && (
         <LiveDirectorTrackLoadDialog
           useWideTrackLoadModal={useWideTrackLoadModal}
@@ -6279,6 +6298,8 @@ export function LiveDirectorView({
           outputLayoutLabel={outputLayoutLabel}
           canOpenLoader={!isEnsayoMode && canOpenLoadPanel}
           onCycleOutputLayout={handleCycleOutputLayout}
+          audioOutputLabel={audioOutputLabel}
+          onOpenAudioOutput={handleOpenAudioOutput}
           onSafeSelection={() => {
             if (!pendingEnabledMap) return;
             const nextMap: Record<string, boolean> = {};
