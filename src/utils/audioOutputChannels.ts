@@ -36,6 +36,8 @@ export type AudioOutputSettings = {
   categoryChannels: Record<AudioOutputCategory, number>;
   /** Canal (1–16) elegido a mano para un stem, por su nombre normalizado. */
   stemChannels: Record<string, number>;
+  /** En multicanal, poner en el servidor de monitores el nombre del instrumento de cada canal. */
+  monitorNaming: boolean;
 };
 
 const defaultCategoryChannels = () => Object.fromEntries(
@@ -44,6 +46,7 @@ const defaultCategoryChannels = () => Object.fromEntries(
 
 export const DEFAULT_AUDIO_OUTPUT_SETTINGS: AudioOutputSettings = {
   mode: 'stereo', deviceId: '', deviceLabel: '', categoryChannels: defaultCategoryChannels(), stemChannels: {},
+  monitorNaming: true,
 };
 
 const validChannel = (value: unknown) => {
@@ -69,6 +72,7 @@ export const normalizeAudioOutputSettings = (raw: unknown): AudioOutputSettings 
     deviceLabel: typeof value.deviceLabel === 'string' ? value.deviceLabel : '',
     categoryChannels,
     stemChannels,
+    monitorNaming: value.monitorNaming !== false,
   };
 };
 
@@ -125,3 +129,52 @@ export const classifyAudioOutputStem = (track: { id?: string; name?: string }): 
 export const resolveAudioOutputChannel = (track: { id?: string; name?: string }, settings: AudioOutputSettings) => (
   settings.stemChannels[audioOutputStemKey(track)] ?? settings.categoryChannels[classifyAudioOutputStem(track)]
 );
+
+/** Largo máximo del nombre de un canal en el servidor de monitores. */
+export const MONITOR_CHANNEL_NAME_MAX = 24;
+
+const EMPTY_SUFFIX = ' (vacío)';
+const SHORT_LABELS: Partial<Record<AudioOutputCategory, string>> = { electric: 'Guit. eléctrica', acoustic: 'Guit. acústica' };
+const clipName = (value: string) => {
+  const chars = Array.from(value.trim());
+  return chars.length <= MONITOR_CHANNEL_NAME_MAX ? chars.join('') : `${chars.slice(0, MONITOR_CHANNEL_NAME_MAX - 1).join('').trimEnd()}…`;
+};
+
+/**
+ * Nombre de cada canal (índice 0 = canal 1) para el servidor de monitores, con los stems que suenan en esta canción.
+ * Un canal con stems lleva su instrumento; uno asignado a un tipo que la canción no trae dice «(vacío)»; Click y
+ * Guía nunca quedan vacíos porque el click y la guía digitales también salen por ahí. null = canal sin asignar:
+ * no se toca, por si el músico lo usa para otra cosa.
+ */
+export const buildMonitorChannelNames = (
+  tracks: ReadonlyArray<{ id?: string; name?: string; enabled?: boolean }>,
+  settings: AudioOutputSettings,
+): Array<string | null> => {
+  // Un stem elegido a mano lleva su nombre; si comparte el canal con otros, el canal lleva sus tipos.
+  const playing = new Map<number, Array<{ label: string; category: AudioOutputCategory }>>();
+  for (const track of tracks) {
+    if (track.enabled === false) continue;
+    const category = classifyAudioOutputStem(track);
+    const override = settings.stemChannels[audioOutputStemKey(track)];
+    const channel = override ?? settings.categoryChannels[category];
+    const label = override ? String(track.name || track.id || '').trim() || categoryLabelOf(category) : categoryLabelOf(category);
+    playing.set(channel, [...(playing.get(channel) ?? []), { label, category }]);
+  }
+  const channelLabel = (entries: Array<{ label: string; category: AudioOutputCategory }>) => {
+    const labels = [...new Set(entries.map(entry => entry.label))];
+    return labels.length === 1 ? labels[0] : [...new Set(entries.map(entry => categoryLabelOf(entry.category)))].join(' + ');
+  };
+  return Array.from({ length: MULTICHANNEL_OUTPUT_CHANNELS }, (_, index) => {
+    const channel = index + 1;
+    const entries = playing.get(channel);
+    if (entries?.length) return clipName(channelLabel(entries));
+    const assigned = AUDIO_OUTPUT_CATEGORIES.filter(({ key }) => settings.categoryChannels[key] === channel);
+    if (!assigned.length) return null;
+    const live = assigned.find(({ key }) => key === 'click' || key === 'guide');
+    if (live) return live.label;
+    const label = assigned.map(({ key, label: full }) => (assigned.length > 1 || full.length + EMPTY_SUFFIX.length > MONITOR_CHANNEL_NAME_MAX ? SHORT_LABELS[key] ?? full : full)).join(' + ');
+    return `${clipName(label).slice(0, MONITOR_CHANNEL_NAME_MAX - EMPTY_SUFFIX.length).trimEnd()}${EMPTY_SUFFIX}`;
+  });
+};
+
+const categoryLabelOf = (key: AudioOutputCategory) => AUDIO_OUTPUT_CATEGORIES.find(category => category.key === key)?.label ?? key;

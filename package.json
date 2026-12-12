@@ -47,6 +47,7 @@
     "test:chordpro-authoring": "node scripts/test-chordpro-authoring.mjs",
     "test:monitor-cues-from-section-start": "node scripts/test-monitor-cues-from-section-start.mjs",
     "test:audio-output-channels": "node scripts/test-audio-output-channels.mjs",
+    "test:monitor-channel-names": "node scripts/test-monitor-channel-names.mjs",
     "test:admin-chordpro": "node scripts/test-admin-chordpro-workflow.mjs",
     "test:chordpro-personal": "node scripts/test-chordpro-personal-preferences.mjs",
     "test:audio-routing": "node scripts/test-audio-playback-routing.mjs",
