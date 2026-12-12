@@ -10,6 +10,9 @@ const clientToken = Astro.url.searchParams.get("clientToken")?.trim() || "";
 const autoPrint =
   Astro.url.searchParams.get("autoprint")?.trim() === "1" ||
   Astro.url.searchParams.get("autoprint")?.trim() === "true";
+const pdfExport =
+  Astro.url.searchParams.get("pdfExport")?.trim() === "1" ||
+  Astro.url.searchParams.get("pdfExport")?.trim() === "true";
 const payload = token ? await readChordProSetlistPdfPayloadToken(token) : null;
 
 if (!payload && !clientToken) {
@@ -32,6 +35,7 @@ if (!payload && !clientToken) {
           payload={payload}
           clientToken={clientToken}
           autoPrint={autoPrint}
+          hidePrintAction={pdfExport}
         />
       ) : (
         <div class="pdf-error-state">

@@ -50,6 +50,8 @@ const readIncomingPayload = async (request: Request) => {
 const buildRenderUrl = (request: Request, token: string) => {
   const renderUrl = new URL('/render/chordpro-print-setlist-pdf-v2', request.url);
   renderUrl.searchParams.set('clientToken', token);
+  // El servidor pinta la página como pantalla: sin esto el botón «Imprimir» queda estampado en la primera hoja.
+  renderUrl.searchParams.set('pdfExport', '1');
   return renderUrl.toString();
 };
 
