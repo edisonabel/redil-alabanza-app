@@ -15,7 +15,12 @@ import {
   type AudioOutputCategory,
   type AudioOutputSettings,
 } from '../../../utils/audioOutputChannels';
-import { getMonitorServerClient, type MonitorServerStatus } from '../../../services/monitorServerClient';
+import {
+  getMonitorServerClient,
+  queryLocalNetworkPermission,
+  type LocalNetworkPermission,
+  type MonitorServerStatus,
+} from '../../../services/monitorServerClient';
 
 type OutputDevice = { deviceId: string; label: string };
 
@@ -23,6 +28,7 @@ const CHANNELS = Array.from({ length: MULTICHANNEL_OUTPUT_CHANNELS }, (_, index)
 const MONITOR_STATUS: Record<MonitorServerStatus, { text: string; dot: string }> = {
   connected: { text: 'Conectado: los faders llevan el nombre de cada instrumento.', dot: 'bg-emerald-400' },
   connecting: { text: 'Buscando el servidor de monitores…', dot: 'bg-amber-300' },
+  waiting: { text: 'El servidor no responde: Chrome está esperando tu permiso.', dot: 'bg-amber-300' },
   disconnected: { text: 'Desconectado: abre Mi Monitor en esta Mac. Se vuelve a intentar solo.', dot: 'bg-rose-400' },
   off: { text: 'Apagado.', dot: 'bg-white/30' },
 };
@@ -55,6 +61,17 @@ export function LiveDirectorAudioOutputDialog({
   useEffect(() => getMonitorServerClient().subscribe(setMonitorStatus), []);
   // Antes de guardar el interruptor recién encendido, la conexión todavía no empezó.
   const shownMonitorStatus: MonitorServerStatus = saved.monitorNaming ? monitorStatus : 'off';
+  const [networkPermission, setNetworkPermission] = useState<LocalNetworkPermission>(null);
+  useEffect(() => {
+    if (shownMonitorStatus === 'connected' || shownMonitorStatus === 'off') return;
+    let alive = true;
+    void queryLocalNetworkPermission().then(state => { if (alive) setNetworkPermission(state); });
+    return () => { alive = false; };
+  }, [shownMonitorStatus]);
+  // Esperando el aviso de Chrome, o con el permiso bloqueado: se explica cómo darlo.
+  const permissionHelp = shownMonitorStatus === 'waiting' || (shownMonitorStatus === 'disconnected' && networkPermission === 'denied')
+    ? (networkPermission === 'denied' ? 'denied' : 'prompt')
+    : null;
 
   useEffect(() => {
     if (!canChooseDevice) return;
@@ -230,8 +247,21 @@ export function LiveDirectorAudioOutputDialog({
                 {draft.monitorNaming && !needsReload && (
                   <p className="flex items-center gap-2 text-[0.72rem] text-white/60" role="status">
                     <span className={`h-2 w-2 shrink-0 rounded-full ${MONITOR_STATUS[shownMonitorStatus].dot}`} aria-hidden="true" />
-                    {MONITOR_STATUS[shownMonitorStatus].text}
+                    {permissionHelp === 'denied' ? 'Chrome bloqueó el permiso de red local para esta página.' : MONITOR_STATUS[shownMonitorStatus].text}
                   </p>
+                )}
+                {draft.monitorNaming && !needsReload && permissionHelp && (
+                  <div className="rounded-lg border border-amber-300/25 bg-amber-300/[0.07] px-3 py-2.5 text-[0.74rem] text-amber-50/90">
+                    <p className="font-semibold">Cómo dar el permiso en Chrome</p>
+                    <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-amber-50/80">
+                      {permissionHelp === 'prompt' && (
+                        <li>Busca el aviso junto a la barra de dirección («quiere acceder a otras apps y servicios de este dispositivo») y toca Permitir.</li>
+                      )}
+                      <li>{permissionHelp === 'prompt' ? 'Si no lo ves: toca' : 'Toca'} el ícono de ajustes a la izquierda de la dirección › Configuración del sitio.</li>
+                      <li>En «Red local» (o «Apps y servicios del dispositivo») elige Permitir.</li>
+                      <li>Recarga la página (Cmd+R).</li>
+                    </ol>
+                  </div>
                 )}
                 <p className="text-[0.7rem] text-white/45">
                   Al cargar cada canción, cada canal toma el nombre de su instrumento; los que la canción no trae dicen «(vacío)». Chrome puede pedir permiso para acceder a otras apps y servicios de este aparato (red local): acéptalo. En Safari puede no funcionar; usa Chrome.
