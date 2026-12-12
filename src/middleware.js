@@ -46,7 +46,7 @@ const contentSecurityPolicy = [
   "img-src 'self' https: data: blob:",
   "media-src 'self' https: data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://stems.alabanzaredilestadio.com https://*.r2.dev https://*.r2.cloudflarestorage.com https://drive.google.com https://docs.google.com https://www.googleapis.com https://cloudflareinsights.com blob:",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://stems.alabanzaredilestadio.com https://*.r2.dev https://*.r2.cloudflarestorage.com https://drive.google.com https://docs.google.com https://www.googleapis.com https://cloudflareinsights.com ws://localhost:8080 ws://127.0.0.1:8080 blob:",
   "worker-src 'self' blob:",
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com blob:",
   "style-src 'self' 'unsafe-inline'",

@@ -15,10 +15,18 @@ import {
   type AudioOutputCategory,
   type AudioOutputSettings,
 } from '../../../utils/audioOutputChannels';
+import { getMonitorServerClient, type MonitorServerStatus } from '../../../services/monitorServerClient';
 
 type OutputDevice = { deviceId: string; label: string };
 
 const CHANNELS = Array.from({ length: MULTICHANNEL_OUTPUT_CHANNELS }, (_, index) => index + 1);
+const MONITOR_STATUS: Record<MonitorServerStatus, { text: string; dot: string }> = {
+  connected: { text: 'Conectado: los faders llevan el nombre de cada instrumento.', dot: 'bg-emerald-400' },
+  connecting: { text: 'Buscando el servidor de monitores…', dot: 'bg-amber-300' },
+  disconnected: { text: 'Desconectado: abre Mi Monitor en esta Mac. Se vuelve a intentar solo.', dot: 'bg-rose-400' },
+  off: { text: 'Apagado.', dot: 'bg-white/30' },
+};
+
 const categoryLabel = (key: AudioOutputCategory) => AUDIO_OUTPUT_CATEGORIES.find(category => category.key === key)?.label ?? key;
 
 const listOutputDevices = async (): Promise<OutputDevice[]> => {
@@ -43,6 +51,10 @@ export function LiveDirectorAudioOutputDialog({
   const [devicesHaveNames, setDevicesHaveNames] = useState(false);
   const [deviceMessage, setDeviceMessage] = useState('');
   const canChooseDevice = canChooseAudioOutputDevice();
+  const [monitorStatus, setMonitorStatus] = useState<MonitorServerStatus>(() => getMonitorServerClient().getStatus());
+  useEffect(() => getMonitorServerClient().subscribe(setMonitorStatus), []);
+  // Antes de guardar el interruptor recién encendido, la conexión todavía no empezó.
+  const shownMonitorStatus: MonitorServerStatus = saved.monitorNaming ? monitorStatus : 'off';
 
   useEffect(() => {
     if (!canChooseDevice) return;
@@ -207,6 +219,24 @@ export function LiveDirectorAudioOutputDialog({
                   <p className="text-[0.7rem] text-white/45">El canal elegido para un stem se recuerda por su nombre en todas las canciones.</p>
                 </section>
               )}
+
+              <section className="space-y-2">
+                <p className={sectionTitle}>Servidor de monitores</p>
+                <label className="flex items-center justify-between gap-3 rounded-lg bg-white/[0.03] px-3 py-2 text-[0.8rem] text-white/85">
+                  <span>Nombrar canales en el servidor de monitores</span>
+                  <input type="checkbox" className="h-4 w-4 shrink-0 accent-cyan-300" checked={draft.monitorNaming}
+                    onChange={event => setDraft(current => ({ ...current, monitorNaming: event.target.checked }))} />
+                </label>
+                {draft.monitorNaming && !needsReload && (
+                  <p className="flex items-center gap-2 text-[0.72rem] text-white/60" role="status">
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${MONITOR_STATUS[shownMonitorStatus].dot}`} aria-hidden="true" />
+                    {MONITOR_STATUS[shownMonitorStatus].text}
+                  </p>
+                )}
+                <p className="text-[0.7rem] text-white/45">
+                  Al cargar cada canción, cada canal toma el nombre de su instrumento; los que la canción no trae dicen «(vacío)». Chrome puede pedir permiso para acceder a otras apps y servicios de este aparato (red local): acéptalo. En Safari puede no funcionar; usa Chrome.
+                </p>
+              </section>
             </>
           )}
         </div>

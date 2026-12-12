@@ -66,6 +66,7 @@ import { LiveDirectorStemsActionDialog } from './live-director/LiveDirectorStems
 import { LiveDirectorTrackLoadDialog } from './live-director/LiveDirectorTrackLoadDialog';
 import { LiveDirectorAudioOutputDialog } from './live-director/LiveDirectorAudioOutputDialog';
 import { readAudioOutputSettings } from '../../utils/audioOutputChannels';
+import { useMonitorChannelNaming } from '../../hooks/useMonitorChannelNaming';
 import { LiveDirectorLoadPanel } from './live-director/LiveDirectorLoadPanel';
 import { LiveDirectorPortraitNotice, LiveDirectorSongRequiredNotice } from './live-director/LiveDirectorFullScreenNotices';
 import { LiveDirectorSectionControls } from './live-director/LiveDirectorSectionControls';
@@ -1173,6 +1174,7 @@ export function LiveDirectorView({
     },
     [hasProvidedTracks, manualSession?.songId, manualSession?.tracks, songId, tracks],
   );
+  useMonitorChannelNaming(sessionTracks);
 
   const trackRouteSeedSignature = useMemo(
     () => sessionTracks
