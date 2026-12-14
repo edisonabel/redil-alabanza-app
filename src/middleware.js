@@ -76,7 +76,10 @@ const withRouteHeaders = (response, path) => {
   // Netlify's static header rules do not consistently cover Astro SSR
   // responses, so the document policy must also be set by the function.
   if (!staticAssetRegex.test(path) || isApiRoute(path)) response.headers.set('Cache-Control', 'private, no-store');
-  response.headers.set('Content-Security-Policy', contentSecurityPolicy);
+  const localLab = import.meta.env.DEV && (path === '/dev/letras' || path === '/dev/letras/');
+  response.headers.set('Content-Security-Policy', localLab
+    ? contentSecurityPolicy.replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:8765")
+    : contentSecurityPolicy);
   for (const [header, value] of Object.entries(baseSecurityHeaders)) {
     response.headers.set(header, value);
   }

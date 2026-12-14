@@ -40,3 +40,7 @@ pnpm-debug.log*
 
 # salidas generadas localmente (guía PDF, pruebas del importador)
 /output/
+
+# Local alignments and audio caches
+tools/lyrics-align/data/
+tools/lyrics-align/__pycache__/

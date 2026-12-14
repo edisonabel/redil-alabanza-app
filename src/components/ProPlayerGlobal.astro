@@ -171,6 +171,7 @@
 </div>
 
 <script>
+  import { matchSync, applyTimings, activeCueAt, type Cue as LyricCue, type Match, type Sync } from '../utils/mp3Lyrics';
   import { audioSessionService } from '../services/AudioSessionService';
   import {
     buildPlaybackSourceCandidates,
@@ -214,15 +215,6 @@
   };
 
   type LyricSection = { name: string; lines: string[] };
-  type LyricCue = {
-    text: string;
-    label?: string;
-    startSec: number;
-    endSec: number;
-    sectionIndex: number;
-    instrumental?: boolean;
-  };
-
   type PlayerPayload = {
     url: string;
     title?: string;
@@ -233,6 +225,8 @@
     voiceColor?: string;
     autoPlay?: boolean;
     chordpro?: string;
+    songId?: string;
+    previewSync?: Sync;
     sectionMarkers?: RawSectionMarker[];
     artworkUrl?: string;
     expand?: boolean;
@@ -370,6 +364,9 @@
     let currentSections: PlayerSection[] = [];
     let lyricSections: LyricSection[] = [];
     let lyricCues: LyricCue[] = [];
+    let syncMatch: Match = null;
+    let openGeneration = 0;
+    let litWord: HTMLElement | null = null;
     let karaokeMode: 'lyrics' | 'map' = 'lyrics';
     let activeMediaKind = '';
     let closingPlayer = false;
@@ -625,6 +622,26 @@
       }
 
       return cues.sort((a, b) => a.startSec - b.startSec);
+    };
+
+    const rebuildCues = () => {
+      const fallback = buildLyricCues(currentSections, lyricSections, totalDuration);
+      lyricCues = applyTimings(fallback, syncMatch, currentSections, totalDuration);
+      activeCueIndex = -1;
+      litWord = null;
+    };
+
+    const renderLine = (node: HTMLElement, cue: LyricCue) => {
+      if (!cue.words?.length) {
+        node.textContent = cue.text;
+        return;
+      }
+      cue.words.forEach((word, i) => {
+        if (i) node.append(' ');
+        const span = document.createElement('span');
+        span.textContent = word.w;
+        node.append(span);
+      });
     };
 
     const setSource = (index: number) => {
@@ -1131,9 +1148,9 @@
       if (!hasSections) {
         activeSectionTitle.textContent = hasLyrics ? 'Letra disponible' : 'Sin secciones';
         if (hasLyrics) {
-          const fallbackLines = lyricCues.length
+          const fallbackLines: LyricCue[] = lyricCues.length
             ? lyricCues
-            : lyricSections.flatMap((section) => (section.lines || []).map((line) => ({ text: line, sectionIndex: -1 })));
+            : lyricSections.flatMap((section) => (section.lines || []).map((line) => ({ text: line, sectionIndex: -1, startSec: 0, endSec: 0 })));
           fallbackLines.forEach((cue, index) => {
             const line = document.createElement('p');
             line.className = 'mp3-lyric-line';
@@ -1141,7 +1158,7 @@
             line.tabIndex = 0;
             line.setAttribute('role', 'button');
             line.setAttribute('aria-label', `Ir a ${cue.text || 'esta linea'}`);
-            line.textContent = cue.text || '';
+            renderLine(line, cue);
             karaokeLyrics.appendChild(line);
           });
         }
@@ -1191,7 +1208,7 @@
             <span class="mp3-instrumental-label">${escapeHtml(cue.label || 'Interludio')}</span>
           `;
         } else {
-          line.textContent = cue.text || '';
+          renderLine(line, cue);
         }
         karaokeLyrics.appendChild(line);
       });
@@ -1283,34 +1300,33 @@
     const syncActiveCue = (forceScroll = false) => {
       if (!lyricCues.length) return;
       const current = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
-      const nextIndex = lyricCues.findIndex((cue, index) => {
-        const nextStart = lyricCues[index + 1]?.startSec ?? Number.POSITIVE_INFINITY;
-        const end = Number.isFinite(cue.endSec) && cue.endSec > cue.startSec ? cue.endSec : nextStart;
-        return current >= cue.startSec && current < end;
-      });
-      const safeIndex = nextIndex === -1
-        ? (current < lyricCues[0].startSec ? 0 : lyricCues.length - 1)
-        : nextIndex;
+      const safeIndex = activeCueAt(lyricCues, current);
+      const words = lyricCues[safeIndex]?.words;
+      const word = words?.findIndex(w => current >= w.s && current < w.e) ?? -1;
+      const nextWord = word < 0 ? null : karaokeLyrics.querySelector<HTMLElement>(
+        `[data-cue-index="${safeIndex}"] > span:nth-child(${word + 1})`
+      );
+      if (litWord !== nextWord) {
+        litWord?.classList.remove('is-sung');
+        nextWord?.classList.add('is-sung');
+        litWord = nextWord;
+      }
       karaokeLyrics.querySelectorAll<HTMLElement>('.mp3-instrumental-cue[data-cue-index]').forEach((node) => {
         const index = Number(node.dataset.cueIndex);
         const cue = lyricCues[index] || null;
         if (!cue?.instrumental) return;
         const span = Number.isFinite(cue.endSec) && cue.endSec > cue.startSec ? cue.endSec - cue.startSec : 1;
-        const progress = index < safeIndex
-          ? 100
-          : index > safeIndex
-            ? 0
-            : clamp(((current - cue.startSec) / span) * 100, 0, 100);
+        const progress = clamp(((current - cue.startSec) / span) * 100, 0, 100);
         node.style.setProperty('--mp3-instrumental-progress', `${progress}%`);
       });
-      if (safeIndex === -1 || (!forceScroll && safeIndex === activeCueIndex)) return;
+      if (!forceScroll && safeIndex === activeCueIndex) return;
       activeCueIndex = safeIndex;
 
       karaokeLyrics.querySelectorAll<HTMLElement>('[data-cue-index]').forEach((node) => {
         const index = Number(node.dataset.cueIndex);
         node.classList.toggle('is-active', index === activeCueIndex);
-        node.classList.toggle('is-past', index < activeCueIndex);
-        node.classList.toggle('is-near', Math.abs(index - activeCueIndex) === 1);
+        node.classList.toggle('is-past', lyricCues[index]?.endSec <= current);
+        node.classList.toggle('is-near', activeCueIndex >= 0 && Math.abs(index - activeCueIndex) === 1);
       });
 
       const activeLyric = karaokeLyrics.querySelector(`[data-cue-index="${activeCueIndex}"]`);
@@ -1363,6 +1379,9 @@
     };
 
     const closePlayer = () => {
+      openGeneration++;
+      syncMatch = null;
+      litWord = null;
       closingPlayer = true;
       audio.pause();
       audio.removeAttribute('src');
@@ -1407,6 +1426,8 @@
       voiceColor = '',
       autoPlay = true,
       chordpro = '',
+      songId = '',
+      previewSync,
       sectionMarkers = [],
       artworkUrl = '',
       expand = false,
@@ -1415,6 +1436,7 @@
     }: PlayerPayload) => {
       const playableCandidates = buildSourceCandidates(url);
       if (!playableCandidates.length) return;
+      const generation = ++openGeneration;
       const shouldExpand = expand || (preserveExpanded && !modal.classList.contains('hidden'));
 
       try {
@@ -1423,6 +1445,8 @@
         console.error('[pro-player] secure session sync failed', error);
       }
 
+      if (generation !== openGeneration) return;
+      syncMatch = null;
       sourceCandidates = playableCandidates;
       sourceIndex = 0;
       requestedPlay = false;
@@ -1500,7 +1524,26 @@
 
       lyricSections = parseChordProSections(chordpro);
       currentSections = attachLyricsToSections(normalizeSectionMarkers(sectionMarkers, 0), lyricSections);
-      lyricCues = buildLyricCues(currentSections, lyricSections, 0);
+      rebuildCues();
+      // Keep playback independent of network latency or an unapplied migration.
+      if (!isVoiceMedia && chordpro && (songId || (import.meta.env.DEV && previewSync))) {
+        void (async () => {
+          let sync = import.meta.env.DEV ? previewSync : undefined;
+          if (!sync) {
+            const { supabase } = await import('../lib/supabase');
+            const { data, error } = await supabase.from('canciones').select('lyrics_sync').eq('id', songId).maybeSingle();
+            if (error || !data?.lyrics_sync) return;
+            sync = data.lyrics_sync;
+          }
+          const match = await matchSync(sync ?? null, url, chordpro);
+          if (!match || generation !== openGeneration) return;
+          syncMatch = match;
+          lyricSections = match.blocks.map(b => ({ name: b.name, lines: b.lines.map(l => l.text) }));
+          currentSections = attachLyricsToSections(currentSections, lyricSections);
+          rebuildCues();
+          renderSections();
+        })().catch(() => { /* Keep estimated cues when offline or invalid. */ });
+      }
       renderSections();
 
       showMini();
@@ -1579,6 +1622,8 @@
         voiceColor: detail.voiceColor || '',
         autoPlay: detail.autoPlay !== false,
         chordpro: detail.chordpro || '',
+        songId: detail.songId,
+        previewSync: detail.previewSync,
         sectionMarkers: Array.isArray(detail.sectionMarkers) ? detail.sectionMarkers : [],
         artworkUrl: detail.artworkUrl || '',
         expand: detail.expand === true,
@@ -1597,8 +1642,7 @@
         trimVoiceSectionsToDuration(normalizeSectionMarkers(currentSections, totalDuration), totalDuration),
         lyricSections
       );
-      lyricCues = buildLyricCues(currentSections, lyricSections, totalDuration);
-      activeCueIndex = -1;
+      rebuildCues();
       renderSections();
       resetLoopRange();
       if (pendingStartAtSec != null) {
@@ -1631,13 +1675,25 @@
       }
     });
 
+    let karaokeFrame = 0;
+    const followWords = () => {
+      if (audio.paused || audio.ended) return;
+      if (syncMatch && karaokeMode === 'lyrics' && !modal.classList.contains('hidden')) syncActiveCue();
+      karaokeFrame = requestAnimationFrame(followWords);
+    };
+    audio.addEventListener('seeked', () => syncActiveCue(true));
     audio.addEventListener('play', () => {
+      cancelAnimationFrame(karaokeFrame);
+      karaokeFrame = requestAnimationFrame(followWords);
       requestedPlay = true;
       setStatusMessage('');
       setPlayButtonState(true);
     });
 
-    audio.addEventListener('pause', () => setPlayButtonState(false));
+    audio.addEventListener('pause', () => {
+      cancelAnimationFrame(karaokeFrame);
+      setPlayButtonState(false);
+    });
     audio.addEventListener('ended', () => {
       requestedPlay = false;
       setPlayButtonState(false);
@@ -2197,6 +2253,11 @@
     text-shadow: 0 12px 30px rgb(0 0 0 / 0.42);
     filter: none;
     transform: translateX(0.08rem);
+  }
+
+  .mp3-lyric-line.is-active .is-sung {
+    color: #67e8f9;
+    text-shadow: 0 0 0.45em rgb(34 211 238 / 0.32);
   }
 
   .mp3-instrumental-cue {
