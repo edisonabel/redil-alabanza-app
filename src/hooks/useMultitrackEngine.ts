@@ -65,6 +65,8 @@ type EngineDiagnostics = LiveDirectorEngineDiagnostics;
 type UseMultitrackEngineOptions = {
   useStreamingEngine?: boolean;
   passiveTelemetry?: boolean;
+  /** Solo el Live Director: usa Ajustes › Salida de audio. El resto suena siempre en estéreo. */
+  useAudioOutputSettings?: boolean;
 };
 
 export type UseMultitrackEngineReturn = {
@@ -267,6 +269,9 @@ export function useMultitrackEngine(
   const requestedEngineKind: EngineKind =
     requestedStreamingEngine && canUseAdvancedStreamingEngine() ? 'streaming' : 'buffer';
   const passiveTelemetry = Boolean(options.passiveTelemetry);
+  // Se lee al crear el motor (el número de canales queda fijo desde ahí).
+  const useAudioOutputSettingsRef = useRef(Boolean(options.useAudioOutputSettings));
+  useAudioOutputSettingsRef.current = Boolean(options.useAudioOutputSettings);
   const engineRef = useRef<EngineInstance | null>(null);
   const activeFadeRef = useRef<ReturnType<typeof startAudioGainFade> | null>(null);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
@@ -377,6 +382,7 @@ export function useMultitrackEngine(
       safeTargetKind === 'streaming'
         ? new StreamingMultitrackEngine({
           publishMeterMessages: !passiveTelemetry,
+          useAudioOutputSettings: useAudioOutputSettingsRef.current,
         })
         : new MultitrackEngine();
     const currentEngine = engineRef.current;

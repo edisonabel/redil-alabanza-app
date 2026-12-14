@@ -10,7 +10,7 @@ import { getMonitorServerClient } from '../services/monitorServerClient';
 
 type NamedTrack = { id?: string; name?: string; enabled?: boolean };
 
-export function useMonitorChannelNaming(tracks: ReadonlyArray<NamedTrack>) {
+export function useMonitorChannelNaming(tracks: ReadonlyArray<NamedTrack>, allowed = true) {
   const [settings, setSettings] = useState(readAudioOutputSettings);
 
   useEffect(() => {
@@ -20,7 +20,7 @@ export function useMonitorChannelNaming(tracks: ReadonlyArray<NamedTrack>) {
   }, []);
 
   // Solo en multicanal: en estéreo no hay canales por instrumento, y así nadie más ve el aviso de red local de Chrome.
-  const enabled = settings.mode === 'multichannel' && settings.monitorNaming;
+  const enabled = allowed && settings.mode === 'multichannel' && settings.monitorNaming;
 
   useEffect(() => {
     if (!enabled) return undefined;
