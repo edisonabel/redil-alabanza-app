@@ -532,9 +532,12 @@ export function LiveDirectorView({
   const [hasResolvedEngineCapability, setHasResolvedEngineCapability] = useState(false);
   const passiveStreamingTelemetryEnabled =
     !isIOSNativeEngineSurface && useStreamingEngine && canUseSharedStreamingTelemetry();
+  // Multicanal solo en el Live Director: abierto desde Ensayar suena en estéreo por la salida del sistema.
+  const usesAudioOutputSettings = mode !== 'ensayo';
   const webMultitrackEngine = useMultitrackEngine({
     useStreamingEngine,
     passiveTelemetry: passiveStreamingTelemetryEnabled,
+    useAudioOutputSettings: usesAudioOutputSettings,
   });
   const nativeIOSMultitrackEngine = useNativeIOSMultitrackEngine();
   const selectedMultitrackEngine = isIOSNativeEngineSurface
@@ -1174,7 +1177,7 @@ export function LiveDirectorView({
     },
     [hasProvidedTracks, manualSession?.songId, manualSession?.tracks, songId, tracks],
   );
-  useMonitorChannelNaming(sessionTracks);
+  useMonitorChannelNaming(sessionTracks, usesAudioOutputSettings);
 
   const trackRouteSeedSignature = useMemo(
     () => sessionTracks
@@ -6301,7 +6304,7 @@ export function LiveDirectorView({
           canOpenLoader={!isEnsayoMode && canOpenLoadPanel}
           onCycleOutputLayout={handleCycleOutputLayout}
           audioOutputLabel={audioOutputLabel}
-          onOpenAudioOutput={handleOpenAudioOutput}
+          onOpenAudioOutput={usesAudioOutputSettings ? handleOpenAudioOutput : undefined}
           onSafeSelection={() => {
             if (!pendingEnabledMap) return;
             const nextMap: Record<string, boolean> = {};

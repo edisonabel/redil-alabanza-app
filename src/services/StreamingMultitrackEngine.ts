@@ -25,6 +25,7 @@ import {
 import { isLiveDirectorMp3Track } from '../utils/liveDirectorStemFormat';
 import {
   AUDIO_OUTPUT_CHANGED_EVENT,
+  DEFAULT_AUDIO_OUTPUT_SETTINGS,
   MULTICHANNEL_OUTPUT_CHANNELS,
   readAudioOutputSettings,
   resolveAudioOutputChannel,
@@ -970,6 +971,11 @@ export interface StreamingMultitrackEngineOptions {
   decodeResumeWatermarkRatio?: number;
   pollIntervalMs?: number;
   publishMeterMessages?: boolean;
+  /**
+   * Usa Ajustes › Salida de audio (multicanal y aparato elegido). Solo el Live Director: Ensayar y las demás
+   * pantallas suenan siempre en estéreo por la salida del sistema, aunque el multicanal esté encendido.
+   */
+  useAudioOutputSettings?: boolean;
 }
 
 export type SharedStreamingTelemetry = {
@@ -1179,7 +1185,8 @@ export class StreamingMultitrackEngine {
   public readonly masterGain: GainNode;
   // Salida de audio (Ajustes › Salida de audio). El modo y el aparato se leen al crear el motor; los canales de
   // cada stem se pueden cambiar en vivo.
-  private outputSettings: AudioOutputSettings = readAudioOutputSettings();
+  private outputSettings: AudioOutputSettings = DEFAULT_AUDIO_OUTPUT_SETTINGS;
+  private usesAudioOutputSettings = false;
   private readonly multichannelOutput: boolean;
   private readonly outputChannelCount: number;
   public outputDeviceError: string | null = null;
@@ -1336,6 +1343,8 @@ export class StreamingMultitrackEngine {
     );
     this.publishMeterMessages = options.publishMeterMessages !== false;
 
+    this.usesAudioOutputSettings = options.useAudioOutputSettings === true;
+    this.outputSettings = this.usesAudioOutputSettings ? readAudioOutputSettings() : DEFAULT_AUDIO_OUTPUT_SETTINGS;
     this.multichannelOutput = this.outputSettings.mode === 'multichannel';
     this.outputChannelCount = this.multichannelOutput ? MULTICHANNEL_OUTPUT_CHANNELS : 2;
 
@@ -1352,8 +1361,10 @@ export class StreamingMultitrackEngine {
     this.masterGain = this.context.createGain();
     this.masterGain.connect(this.context.destination);
     if (this.multichannelOutput) this.configureMultichannelDestination();
-    void this.applyOutputDevice();
-    if (typeof window !== 'undefined') window.addEventListener(AUDIO_OUTPUT_CHANGED_EVENT, this.handleAudioOutputChanged);
+    if (this.usesAudioOutputSettings) {
+      void this.applyOutputDevice();
+      if (typeof window !== 'undefined') window.addEventListener(AUDIO_OUTPUT_CHANGED_EVENT, this.handleAudioOutputChanged);
+    }
 
     logLiveDiagnostic('streaming:engine-init', {
       contextRate: this.context.sampleRate,
@@ -3873,6 +3884,7 @@ export class StreamingMultitrackEngine {
 
   /** Ajustes › Salida de audio cambió los canales: cada pista y la guía/click digitales van a su canal nuevo. */
   private applyOutputChannels(): void {
+    if (!this.usesAudioOutputSettings) return;
     this.outputSettings = readAudioOutputSettings();
     if (!this.multichannelOutput || this.disposed) return;
     this.tracks.forEach((track, trackIndex) => {

@@ -20,7 +20,7 @@ assert.equal(view.split(start).length, 2, 'la vista muestra la ventana con su co
 const block = start + view.split(start)[1].split('\n      )}\n')[0] + '\n      )}\n';
 const importLine = view.split('\n').find(line => line.includes("from './live-director/LiveDirectorTrackLoadDialog'")) || '';
 const scope = ['showTrackLoadModal', 'canManageStemSelection', 'useWideTrackLoadModal', 'currentSessionLabel', 'trackLoadGuidanceText', 'mappedTrackDetails', 'pendingEnabledMap', 'pendingEnabledCount',
-  'sessionTracks', 'sessionActiveTrackLimit', 'hasTrackSession', 'outputLayout', 'outputLayoutLabel', 'isEnsayoMode', 'canOpenLoadPanel', 'window',
+  'sessionTracks', 'sessionActiveTrackLimit', 'hasTrackSession', 'outputLayout', 'outputLayoutLabel', 'isEnsayoMode', 'usesAudioOutputSettings', 'canOpenLoadPanel', 'window',
   'setPendingEnabledMap', 'handleCycleOutputLayout', 'audioOutputLabel', 'handleOpenAudioOutput', 'handleOpenStemsLoader', 'handleCancelTrackLoadModal', 'handleApplyTrackLoadModal'];
 const { outputFiles } = buildSync({
   stdin: {
@@ -56,7 +56,7 @@ const propsFor = (overrides = {}) => {
   const props = {
     showTrackLoadModal: true, canManageStemSelection: true, useWideTrackLoadModal: true, currentSessionLabel: 'Carpeta <Providencia>', trackLoadGuidanceText: 'Texto de ayuda', sessionTracks,
     pendingEnabledMap: { a: true, b: true, c: true, d: true, e: false }, sessionActiveTrackLimit: 10, hasTrackSession: true, outputLayout: 'guide-left', outputLayoutLabel: 'CLICK+GUÍA L · STEMS R',
-    isEnsayoMode: false, canOpenLoadPanel: true, window: { alert: (text) => { log.push(['alert', text]); } },
+    isEnsayoMode: false, usesAudioOutputSettings: true, canOpenLoadPanel: true, window: { alert: (text) => { log.push(['alert', text]); } },
     setPendingEnabledMap: (next) => { log.push(['seleccion', next]); },
     handleCycleOutputLayout: () => { log.push(['salida']); },
     audioOutputLabel: 'Multicanal · BlackHole 16ch', handleOpenAudioOutput: () => { log.push(['salida de audio']); }, handleOpenStemsLoader: () => { log.push(['cargador']); },
@@ -136,6 +136,9 @@ assert.deepEqual(press('06-piano-2.m4a', { sessionActiveTrackLimit: 4 }), [['ale
 assert.deepEqual(press('04-piano.m4a', { sessionActiveTrackLimit: 4 }), [['seleccion', { ...before, b: false }]], 'en el límite se puede apagar');
 assert.deepEqual(press('01-click.m4a', { pendingEnabledMap: { a: false, b: false, c: false, d: true, e: false } }), [], 'la última pista prendida no se apaga');
 assert.deepEqual(press('04-piano.m4a', { pendingEnabledMap: null }), []);
+
+// Abierto desde Ensayar suena siempre en estéreo: no se muestra el botón de salida de audio.
+assert.ok(!buttons({ isEnsayoMode: true, usesAudioOutputSettings: false }).some(button => nameOf(button).startsWith('Salida de audio')), 'en Ensayar no hay botón de salida de audio');
 
 const fingerprint = createHash('sha256').update(html.join('\n')).digest('hex').slice(0, 16);
 // Cambió al agregar el botón «Salida de audio» al pie de la ventana.

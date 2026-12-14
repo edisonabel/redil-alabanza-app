@@ -48,6 +48,7 @@
     "test:monitor-cues-from-section-start": "node scripts/test-monitor-cues-from-section-start.mjs",
     "test:audio-output-channels": "node scripts/test-audio-output-channels.mjs",
     "test:monitor-channel-names": "node scripts/test-monitor-channel-names.mjs",
+    "test:audio-output-live-director-only": "node scripts/test-audio-output-live-director-only.mjs",
     "test:setlist-pdf-no-print-button": "node scripts/test-setlist-pdf-no-print-button.mjs",
     "test:admin-chordpro": "node scripts/test-admin-chordpro-workflow.mjs",
     "test:chordpro-personal": "node scripts/test-chordpro-personal-preferences.mjs",

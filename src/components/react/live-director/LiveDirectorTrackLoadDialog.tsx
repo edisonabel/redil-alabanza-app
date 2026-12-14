@@ -42,7 +42,8 @@ export function LiveDirectorTrackLoadDialog({
   canOpenLoader: boolean;
   onCycleOutputLayout: () => void;
   audioOutputLabel: string;
-  onOpenAudioOutput: () => void;
+  /** Sin él no se muestra el botón: abierto desde Ensayar el Live Director suena siempre en estéreo. */
+  onOpenAudioOutput?: () => void;
   onSafeSelection: () => void;
   onToggleTrack: (track: TrackLoadDetail) => void;
   onOpenLoader: () => void;
@@ -155,15 +156,17 @@ export function LiveDirectorTrackLoadDialog({
         </div>
 
         <div className={`shrink-0 border-t border-white/8 bg-black/16 ${useWideTrackLoadModal ? 'px-5 py-4' : 'px-4 py-3'}`}>
-          <button
-            type="button"
-            onClick={onOpenAudioOutput}
-            aria-label={`Salida de audio: ${audioOutputLabel}`}
-            className="ui-pressable-soft mb-3 flex w-full items-center justify-between gap-3 rounded-[1rem] border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left hover:bg-white/[0.07]"
-          >
-            <span className="text-[0.56rem] font-black uppercase tracking-[0.18em] text-white/55">Salida de audio</span>
-            <span className="truncate text-[0.78rem] font-semibold text-white/85">{audioOutputLabel}</span>
-          </button>
+          {onOpenAudioOutput && (
+            <button
+              type="button"
+              onClick={onOpenAudioOutput}
+              aria-label={`Salida de audio: ${audioOutputLabel}`}
+              className="ui-pressable-soft mb-3 flex w-full items-center justify-between gap-3 rounded-[1rem] border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left hover:bg-white/[0.07]"
+            >
+              <span className="text-[0.56rem] font-black uppercase tracking-[0.18em] text-white/55">Salida de audio</span>
+              <span className="truncate text-[0.78rem] font-semibold text-white/85">{audioOutputLabel}</span>
+            </button>
+          )}
           <div className="flex items-center gap-3">
             {canOpenLoader && (
               <button
