@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import CardCancion from '../components/CardCancion.astro';
 import BuscadorPredictivo from '../components/BuscadorPredictivo.astro';
+import RepertorioSongSheet from '../components/RepertorioSongSheet.astro';
 import OnboardingRoot from '../components/onboarding/OnboardingRoot';
 import { createSupabaseUserClient } from '../lib/server/supabase-user-client.js';
 import { pickPreferredVoicePayload } from '../utils/voicePayload.js';
@@ -131,17 +132,17 @@ const firstTourResourcesId =
   </header>
 
  <!-- UI Controles -->
- <section id="searchControls" data-tour="repertorio-search" class="repertoire-search-bar sticky z-40 max-w-7xl mx-auto mb-3 md:mb-6 bg-surface/95 backdrop-blur-xl border border-border rounded-2xl px-2.5 py-2.5 md:px-4 md:py-4 shadow-lg anim-fade-in-up anim-stagger" style="--delay: 220ms; top: max(calc(env(safe-area-inset-top) + 0.65rem), 0.75rem);">
- <div class="flex items-end gap-2 md:grid md:grid-cols-[minmax(16rem,1fr)_auto] md:gap-3">
- <div class="min-w-0 flex-1">
- <label for="search-input" class="hidden md:block text-sm font-medium text-content mb-1.5">Buscar</label>
-  <BuscadorPredictivo idInput="searchInput" placeholder="Buscar canci&oacute;n o artista..." />
- </div>
- <button id="btnToggleFilters" type="button" aria-expanded="false" aria-controls="mobileFiltersDialog" class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-bold text-content transition-colors hover:bg-surface">
-  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></svg>
-  <span>Filtros</span>
-  <span id="activeFiltersBadge" class="hidden min-w-5 rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-black leading-none text-white">0</span>
- </button>
+ <section id="searchControls" data-tour="repertorio-search" class="repertoire-search-bar sticky z-40 max-w-7xl mx-auto mb-2 md:mt-4 md:mb-4 bg-background/95 backdrop-blur-xl -mx-4 px-4 py-2 md:mx-auto md:px-0" style="top: env(safe-area-inset-top);">
+ <div class="rep-search-field flex h-12 items-center gap-2.5 rounded-[14px] bg-surface pl-3.5 pr-1.5 text-content-muted">
+  <svg xmlns="http://www.w3.org/2000/svg" class="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+  <div class="min-w-0 flex-1">
+   <BuscadorPredictivo idInput="searchInput" placeholder="Buscar canci&oacute;n o artista..." />
+  </div>
+  <button id="btnToggleFilters" type="button" aria-expanded="false" aria-controls="mobileFiltersDialog" class="rep-filters-btn relative inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[10px] px-3 text-sm font-bold text-content">
+   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></svg>
+   <span>Filtros</span>
+   <span id="activeFiltersBadge" class="hidden min-w-[18px] rounded-full bg-action px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">0</span>
+  </button>
  </div>
 
  <div id="advancedFilters" class:list={["repertorio-advanced-filters mt-0 md:grid md:gap-3", showSinFiltrosLibrary ? "md:grid-cols-5" : "md:grid-cols-4"]} data-open="false" inert>
@@ -204,14 +205,12 @@ const firstTourResourcesId =
 
  <dialog id="mobileFiltersDialog" class="mobile-filters-dialog" aria-labelledby="mobileFiltersTitle">
   <div class="mobile-filters-layout">
+   <span class="mobile-filters-grab" aria-hidden="true"></span>
    <header class="mobile-filters-header">
-    <div class="min-w-0">
-     <p class="text-[11px] font-black uppercase tracking-[0.18em] text-brand">Repertorio</p>
-     <h2 id="mobileFiltersTitle" class="mt-1 text-2xl font-black tracking-tight text-content">Filtrar canciones</h2>
-     <p class="mt-1 text-sm text-content-muted">Elige los criterios y apl&iacute;calos cuando est&eacute;s listo.</p>
-    </div>
+    <button id="btnResetMobileFilters" type="button" class="mobile-filters-link">Restablecer</button>
+    <h2 id="mobileFiltersTitle" class="text-[17px] font-bold text-content">Filtros</h2>
     <button id="btnCloseMobileFilters" type="button" class="mobile-filters-close" aria-label="Cerrar filtros">
-     <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
    </header>
 
@@ -266,11 +265,7 @@ const firstTourResourcesId =
    </div>
 
    <footer class="mobile-filters-actions">
-    <button id="btnResetMobileFilters" type="button" class="mobile-filters-secondary">Limpiar</button>
-    <button id="btnApplyMobileFilters" type="button" class="mobile-filters-primary">
-     <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></svg>
-     Aplicar filtros
-    </button>
+    <button id="btnApplyMobileFilters" type="button" class="mobile-filters-primary">Aplicar filtros</button>
    </footer>
   </div>
  </dialog>
@@ -326,40 +321,24 @@ const firstTourResourcesId =
  </script>
 
  <!-- Estado vacío — sin resultados de filtros -->
-<div id="emptyFilterState" class="hidden max-w-7xl mx-auto px-4 py-6">
-  <div class="relative overflow-hidden rounded-[2rem] border border-dashed border-zinc-200 bg-gradient-to-br from-white to-zinc-50/80 dark:border-white/[0.08] dark:from-zinc-900 dark:to-zinc-950/90 px-8 py-16 flex flex-col items-center justify-center text-center gap-5 shadow-[0_8px_40px_rgba(15,23,42,0.04)] dark:shadow-[0_8px_40px_rgba(2,6,23,0.3)]">
-    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(59,130,246,0.07),transparent)] dark:bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(59,130,246,0.12),transparent)]"></div>
-    <div class="relative flex items-center justify-center w-20 h-20 rounded-full bg-zinc-100 dark:bg-zinc-800/80 shadow-inner">
-      <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-400 dark:text-zinc-500"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M8 11h6"/></svg>
-      <span class="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-zinc-200 dark:bg-zinc-700 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" class="text-zinc-500 dark:text-zinc-400"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
-    </div>
-    <div class="relative flex flex-col gap-2 max-w-sm">
-      <p class="text-xl font-black tracking-tight text-zinc-900 dark:text-zinc-50">Sin canciones para esos filtros</p>
-      <p class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">No encontramos canciones con esa combinacion. Intenta con otros filtros o limpia la busqueda.</p>
-    </div>
-    <button id="btnResetFilters" class="relative mt-1 inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-zinc-900 text-white text-sm font-bold hover:bg-zinc-700 transition-all shadow-md dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100">
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-      Limpiar filtros
-    </button>
-  </div>
+<div id="emptyFilterState" class="hidden max-w-7xl mx-auto px-6 py-12 text-center">
+  <p class="text-[17px] font-bold text-content">Ninguna canción con estos filtros</p>
+  <button id="btnResetFilters" type="button" class="mt-3 inline-flex h-10 items-center rounded-full bg-action/10 px-5 text-[15px] font-bold text-action transition-colors hover:bg-action/15">Limpiar filtros</button>
 </div>
 
 <!-- Centinela para Infinite Scroll -->
  <div id="scroll-sentinel" class="h-4 w-full mt-8"></div>
 
  <!-- Panel Flotante Setlist (modo normal) -->
-<div id="setlistPanel" class="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-24 left-3 right-3 md:left-auto md:right-6 bg-background border border-border text-content p-3 md:p-4 rounded-xl md:rounded-2xl shadow-2xl z-50 flex items-center justify-between gap-3 md:gap-4 hidden transition-opacity">
- <div class="font-semibold text-sm md:text-base whitespace-nowrap">
- Setlist: <span id="setlistCount" class="text-blue-500 dark:text-blue-300 font-extrabold">0</span>
- </div>
- <div class="flex items-center gap-2 shrink-0">
- <button id="btnCopySetlist" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-bold transition-colors shadow-[0_0_14px_rgba(37,99,235,0.45)]">Copiar Enlace</button>
- <button id="btnClearSetlist" class="px-3.5 py-2 bg-neutral/20 text-neutral hover:bg-neutral-300 rounded-lg text-sm font-bold transition-colors">Limpiar</button>
- </div>
- </div>
+<div id="setlistPanel" class="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] left-4 right-4 z-50 mx-auto flex h-14 max-w-[560px] items-center gap-3 rounded-[18px] bg-[#1C1C1E] pl-4 pr-2 text-white shadow-[0_12px_28px_rgba(15,23,42,0.28)] hidden transition-opacity lg:bottom-6 lg:left-[calc(232px+1.5rem)] lg:right-6 dark:bg-zinc-800">
+ <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h13M3 12h9M3 18h9"/><path d="M16 18V9l5-1v8"/><circle cx="14" cy="18" r="2"/><circle cx="19" cy="16" r="2"/></svg>
+ <p class="min-w-0 flex-1 truncate text-[15px] font-bold">Setlist <span class="font-medium text-white/70">· <span id="setlistCount">0</span></span></p>
+ <button id="btnClearSetlist" type="button" class="h-10 shrink-0 rounded-xl px-3 text-sm font-semibold text-white/75 transition-colors hover:text-white">Limpiar</button>
+ <button id="btnCopySetlist" type="button" class="h-10 shrink-0 rounded-xl bg-white px-4 text-[15px] font-bold text-[#1C1C1E] transition-colors hover:bg-white/90">Copiar enlace</button>
+</div>
 
  <!-- Barra Flotante Playlist (modo seleccion) - Inyeccion modular -->
-<div id="playlistBar" class="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-[calc(var(--spacing)*21)] left-0 right-0 z-50 bg-surface border-t border-border shadow-[0_-8px_30px_rgba(0,0,0,0.3)] px-4 py-3 hidden">
+<div id="playlistBar" class="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-[calc(var(--spacing)*21)] lg:bottom-0 left-0 lg:left-[232px] right-0 z-50 bg-surface border-t border-border shadow-[0_-8px_30px_rgba(0,0,0,0.3)] px-4 py-3 hidden">
  <div class="playlist-bar-inner max-w-6xl mx-auto flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
  <div class="playlist-summary flex items-start sm:items-center gap-3 min-w-0">
  <div class="playlist-summary-icon w-10 h-10 rounded-full bg-brand/20 flex shrink-0 items-center justify-center">
@@ -387,6 +366,7 @@ const firstTourResourcesId =
  </div>
 </div>
 
+  <RepertorioSongSheet />
   <OnboardingRoot client:idle page="repertorio" userId={userId} />
 </Layout>
 
@@ -3304,6 +3284,287 @@ function filterCards() {
      padding-right: 1.25rem;
      padding-bottom: 1.25rem;
      padding-left: calc(var(--shared-setlist-artwork-size) + 2.25rem);
+   }
+ }
+
+
+ /* ── Rediseño: buscador, filas, filtros ───────────────────────── */
+ .rep-search-field {
+   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+ }
+ .dark .rep-search-field {
+   box-shadow: none;
+   border: 1px solid rgba(255, 255, 255, 0.08);
+ }
+ .rep-search-field .input-ghost-main,
+ .rep-search-field .input-ghost-suggestion {
+   height: 3rem;
+   padding-left: 0;
+   padding-right: 0;
+   border: 0 !important;
+   border-radius: 0;
+   font-size: 16px;
+   box-shadow: none !important;
+ }
+ .rep-search-field .input-ghost-main:focus {
+   outline: none;
+ }
+ .rep-filters-btn {
+   background: #EEF1F6;
+ }
+ .dark .rep-filters-btn {
+   background: rgba(255, 255, 255, 0.1);
+ }
+
+ .compact-song-list .card-header {
+   grid-template-columns: 3rem minmax(0, 1fr) 2.5rem 2.5rem;
+   grid-template-areas:
+     "artwork title add play"
+     "artwork artist add play";
+   min-height: 4.25rem;
+   column-gap: 0.75rem;
+   padding: 0.6rem 0.25rem;
+   cursor: pointer;
+ }
+ .compact-song-list .selection-artwork {
+   width: 3rem;
+   height: 3rem;
+   border: 0;
+   border-radius: 10px;
+   background: #EEF1F6;
+   color: #8A94A6;
+ }
+ .dark .compact-song-list .selection-artwork {
+   background: rgba(255, 255, 255, 0.08);
+ }
+ .compact-song-list .card-title {
+   margin: 0;
+   font-size: 15px;
+   font-weight: 700;
+   letter-spacing: -0.01em;
+ }
+ .compact-song-list .card-artist {
+   margin: 0;
+   font-size: 13px;
+   color: #6E6E73;
+ }
+ .dark .compact-song-list .card-artist {
+   color: rgba(255, 255, 255, 0.55);
+ }
+ .compact-song-list .card-cancion::after {
+   left: 4.05rem;
+   background: #E3E7EE;
+ }
+ .compact-song-list .card-header:hover,
+ .dark .compact-song-list .card-header:hover {
+   background: transparent;
+ }
+ .compact-song-list .card-cancion {
+   transform: none !important;
+ }
+
+ .compact-song-list .card-title-marquee,
+ .compact-song-list .card-artist-marquee,
+ .compact-song-list .card-title.is-overflowing .card-title-marquee,
+ .compact-song-list .card-artist.is-overflowing .card-artist-marquee {
+   display: block;
+   width: auto;
+   max-width: 100%;
+   overflow: hidden;
+   padding-right: 0;
+   white-space: nowrap;
+   text-overflow: ellipsis;
+   animation: none !important;
+   transform: none !important;
+ }
+ body:not(.repertorio-shared-setlist-mode) #gridCanciones.compact-song-list {
+   border-top-width: 0;
+ }
+ .song-more-btn {
+   display: none;
+ }
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode) .compact-song-list .list-play-btn {
+   display: none !important;
+ }
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .song-more-btn {
+   grid-area: play;
+   display: flex;
+   width: 2.25rem;
+   height: 2.25rem;
+   align-items: center;
+   justify-content: center;
+   justify-self: center;
+   border-radius: 9999px;
+   color: #6E6E73;
+ }
+ .dark .compact-song-list .song-more-btn {
+   color: rgba(255, 255, 255, 0.6);
+ }
+ .compact-song-list .btn-add-setlist {
+   width: 2.25rem;
+   height: 2.25rem;
+   justify-self: center;
+   background: #EEF3FF;
+   color: rgb(var(--color-action));
+ }
+ .dark .compact-song-list .btn-add-setlist {
+   background: rgba(58, 136, 254, 0.16);
+   color: #8DB8FF;
+ }
+ .compact-song-list .btn-add-setlist:hover,
+ .dark .compact-song-list .btn-add-setlist:hover {
+   background: #DCE7FF;
+ }
+ .compact-song-list .btn-add-setlist[aria-pressed='true'],
+ .dark .compact-song-list .btn-add-setlist[aria-pressed='true'] {
+   background: rgb(var(--color-action));
+   color: #FFFFFF;
+ }
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .card-content {
+   display: none !important;
+ }
+ body.repertorio-selection-mode .compact-song-list .card-header {
+   grid-template-areas:
+     "artwork title add add"
+     "artwork artist add add";
+ }
+
+ .mobile-filters-dialog {
+   inset: auto 0 0 0;
+   width: 100%;
+   max-width: 560px;
+   height: auto;
+   max-height: 88dvh;
+   margin: auto auto 0;
+   border-radius: 28px 28px 0 0;
+   background: #F5F7FB;
+   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.18);
+   overflow: hidden;
+ }
+ .dark .mobile-filters-dialog {
+   background: rgb(var(--bg-background));
+ }
+ .mobile-filters-dialog::backdrop {
+   background: rgba(10, 14, 25, 0.38);
+   backdrop-filter: none;
+   -webkit-backdrop-filter: none;
+ }
+ .mobile-filters-layout {
+   min-height: 0;
+   max-height: 88dvh;
+   background: transparent;
+   grid-template-rows: auto auto 1fr auto;
+ }
+ .mobile-filters-grab {
+   display: block;
+   width: 36px;
+   height: 5px;
+   margin: 8px auto 0;
+   border-radius: 3px;
+   background: #C7CCD6;
+ }
+ .mobile-filters-header {
+   display: grid;
+   grid-template-columns: 1fr auto 1fr;
+   align-items: center;
+   padding: 6px 16px 4px;
+   border-bottom: 0;
+ }
+ .mobile-filters-link {
+   justify-self: start;
+   padding: 8px 0;
+   font-size: 17px;
+   color: rgb(var(--color-action));
+ }
+ .mobile-filters-close {
+   justify-self: end;
+   width: 30px;
+   height: 30px;
+   border: 0;
+   border-radius: 9999px;
+   background: #E3E7EE;
+   color: #6E6E73;
+ }
+ .dark .mobile-filters-close {
+   background: rgba(255, 255, 255, 0.12);
+   color: rgba(255, 255, 255, 0.7);
+ }
+ .mobile-filters-fields {
+   gap: 0;
+   margin: 16px 16px 0;
+   padding: 0;
+   border-radius: 16px;
+   background: rgb(var(--bg-surface));
+   overflow-y: auto;
+ }
+ .mobile-filters-fields > div {
+   position: relative;
+   display: flex;
+   align-items: center;
+   gap: 12px;
+   min-height: 52px;
+   padding: 0 12px 0 16px;
+ }
+ .mobile-filters-fields > div + div::before {
+   content: "";
+   position: absolute;
+   top: 0;
+   left: 16px;
+   right: 0;
+   border-top: 1px solid #E6E9EF;
+ }
+ .dark .mobile-filters-fields > div + div::before {
+   border-top-color: rgba(255, 255, 255, 0.08);
+ }
+ .mobile-filter-label {
+   flex: 1;
+   margin: 0;
+   font-size: 16px;
+   font-weight: 400;
+ }
+ .mobile-filter-select {
+   width: auto;
+   max-width: 60%;
+   height: 52px;
+   padding: 0 22px 0 0;
+   border: 0;
+   border-radius: 0;
+   background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238A94A6' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5M7 9l5-5 5 5'/%3E%3C/svg%3E") no-repeat right center;
+   color: #6E6E73;
+   font-size: 16px;
+   text-align: right;
+   text-align-last: right;
+   appearance: none;
+   -webkit-appearance: none;
+ }
+ .dark .mobile-filter-select {
+   color: rgba(255, 255, 255, 0.6);
+ }
+ .mobile-filters-actions {
+   display: block;
+   padding: 20px 16px calc(env(safe-area-inset-bottom) + 16px);
+   border-top: 0;
+   background: transparent;
+ }
+ .mobile-filters-primary {
+   width: 100%;
+   min-height: 52px;
+   border: 0;
+   border-radius: 16px;
+   background: rgb(var(--color-action));
+   font-size: 17px;
+   font-weight: 700;
+   box-shadow: none;
+ }
+ @keyframes mobile-filters-enter {
+   from { transform: translateY(100%); }
+   to { transform: translateY(0); }
+ }
+ @media (min-width: 640px) {
+   .mobile-filters-dialog {
+     inset: 0;
+     margin: auto;
+     border-radius: 28px;
    }
  }
 
