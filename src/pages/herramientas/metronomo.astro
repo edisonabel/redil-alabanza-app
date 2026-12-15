@@ -70,12 +70,12 @@ import ToolHeader from '../../components/ToolHeader.astro';
 
         <div class="flex gap-5 w-full justify-between mt-2">
           <button id="btn-tap" class="metronome-pad metronome-pad-tap flex-1 py-5 font-semibold tracking-wide rounded-2xl transition-all border bg-surface text-content" style="touch-action: manipulation;">
-            TAP
+            Tap
           </button>
 
           <button id="btn-play" class="metronome-pad metronome-pad-play flex-1 py-5 font-semibold tracking-wide rounded-2xl transition-all border flex items-center justify-center gap-2 bg-brand text-white" style="touch-action: manipulation;">
             <svg id="icon-play" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-            <span id="text-play">PLAY</span>
+            <span id="text-play">Reproducir</span>
           </button>
         </div>
       </div>
@@ -184,7 +184,7 @@ const bootMetronomePage = async () => {
   function updatePlayButtonUI() {
     if (!btnPlay) return;
     btnPlay.classList.toggle('is-playing', isPlaying);
-    if (txtPlay) txtPlay.textContent = isPlaying ? 'STOP' : 'PLAY';
+    if (txtPlay) txtPlay.textContent = isPlaying ? 'Detener' : 'Reproducir';
     if (icnPlay) {
       icnPlay.innerHTML = isPlaying
         ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
@@ -730,4 +730,118 @@ if (document.readyState === 'loading') {
       min-width: 198px;
     }
   }
- </style>
+ 
+  /* Rediseño: tarjeta blanca sin bordes ni brillos, anillo azul, botones planos. */
+  .metronome-page { background: #F5F7FB; }
+  html.dark .metronome-page { background: #000; }
+  .metronome-panel,
+  html.dark .metronome-panel {
+    max-width: 28rem;
+    margin-top: 0.25rem;
+    border: 0;
+    border-radius: 24px;
+    box-shadow: none;
+    backdrop-filter: none;
+    background: #fff;
+  }
+  html.dark .metronome-panel { background: #1C1C1E; }
+  .metronome-led-strip,
+  .metronome-count-display,
+  .metronome-select-wrap {
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #EEF1F6 !important;
+  }
+  html.dark .metronome-led-strip,
+  html.dark .metronome-count-display,
+  html.dark .metronome-select-wrap { background: rgba(255, 255, 255, 0.08) !important; }
+  .metronome-knob,
+  html.dark .metronome-knob {
+    background: transparent !important;
+    box-shadow: none !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+  }
+  .metronome-knob svg { filter: none !important; }
+  .metronome-knob-track { stroke: #EEF1F6 !important; }
+  html.dark .metronome-knob-track { stroke: rgba(255, 255, 255, 0.1) !important; }
+  #bpm-ring { stroke: rgb(var(--color-action)) !important; stroke-width: 8; }
+  .metronome-knob-center,
+  html.dark .metronome-knob-center {
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+  .metronome-knob-center > div { display: none; }
+  .metronome-bpm-display,
+  html.dark .metronome-bpm-display {
+    font-size: 84px;
+    font-weight: 200;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    text-shadow: none;
+    filter: none;
+  }
+  .metronome-bpm-display { color: #1C1C1E; }
+  html.dark .metronome-bpm-display { color: #fff; }
+  .metronome-bpm-label,
+  html.dark .metronome-bpm-label {
+    margin-top: 0.4rem;
+    font-size: 15px;
+    letter-spacing: 0.04em;
+    text-transform: none;
+    color: #6E6E73;
+  }
+  .metronome-subdivision-switch,
+  html.dark .metronome-subdivision-switch {
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 10px !important;
+    background: #E3E7EE !important;
+  }
+  html.dark .metronome-subdivision-switch { background: rgba(255, 255, 255, 0.08) !important; }
+  .metronome-subdivision-thumb {
+    border-radius: 8px !important;
+    background: #fff !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+  }
+  html.dark .metronome-subdivision-thumb { background: rgba(255, 255, 255, 0.16) !important; }
+  .metronome-pad,
+  html.dark .metronome-pad {
+    border: 0 !important;
+    border-radius: 9999px !important;
+    text-shadow: none !important;
+    font-size: 17px;
+    letter-spacing: 0;
+  }
+  .metronome-pad-tap,
+  html.dark .metronome-pad-tap {
+    box-shadow: none !important;
+    background: #EEF1F6 !important;
+    color: #1C1C1E !important;
+  }
+  html.dark .metronome-pad-tap { background: rgba(255, 255, 255, 0.1) !important; color: #fff !important; }
+  .metronome-pad-play,
+  html.dark .metronome-pad-play {
+    background: rgb(var(--color-action)) !important;
+    box-shadow: 0 12px 26px rgba(58, 136, 254, 0.32) !important;
+  }
+  .metronome-pad-play.is-playing,
+  html.dark .metronome-pad-play.is-playing {
+    background: #1C1C1E !important;
+    box-shadow: none !important;
+  }
+  html.dark .metronome-pad-play.is-playing { background: rgba(255, 255, 255, 0.16) !important; }
+  .metronome-panel { padding: 20px 16px 22px !important; gap: 1.5rem !important; }
+  .metronome-controls { gap: 8px !important; }
+  .metronome-counter-group { flex: 1 1 auto !important; min-width: 0 !important; }
+  .metronome-led-strip { flex: 1 1 auto !important; min-width: 0 !important; justify-content: center; }
+  .metronome-pad { gap: 0.4rem !important; }
+  .metronome-pad-play svg { width: 18px !important; height: 18px !important; }
+  .subdivision-btn,
+  .subdivision-btn.is-active,
+  html.dark .subdivision-btn,
+  html.dark .subdivision-btn.is-active { border: 0 !important; box-shadow: none !important; background: transparent !important; }
+  .subdivision-btn.is-active { color: #1C1C1E !important; }
+  html.dark .subdivision-btn.is-active { color: #fff !important; }
+</style>
