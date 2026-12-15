@@ -653,7 +653,7 @@ const themeColors = brandingData;
   class={`app-safe-main relative isolate w-full bg-background ${
     isAdminRepertorioView
       ? 'box-border flex h-[var(--app-viewport-height)] max-h-[var(--app-viewport-height)] min-h-0 shrink-0 flex-col overflow-x-clip overflow-y-hidden px-0 pb-[calc(env(safe-area-inset-bottom)+0.35rem)]'
-      : 'min-h-screen min-h-[100dvh] flex-1 overflow-x-clip px-4 pb-24 lg:px-8 xl:px-12'
+      : `min-h-screen min-h-[100dvh] flex-1 overflow-x-clip px-4 pb-24 lg:px-8 xl:px-12 ${showBottomNav ? 'lg:ml-[232px] lg:w-[calc(100%-232px)] lg:pb-10' : ''}`
   }`}
  >
  <!-- Contenedor principal (pb-24 evita choque visual con la barra flotante). -->

@@ -111,7 +111,7 @@ const TOOLS = [
     { href: '/herramientas/calentamiento-vocal', photo: '/inicio/calentamiento.webp', title: 'Calentamiento', sub: 'Ejercicios vocales' },
 ];
 
-/** @param {{ usuario?: any; proximosServicios?: any[]; eventosEspeciales?: any[]; cumpleanerosMes?: any[]; cumpleanerosTodos?: any[]; todayLabel?: string; currentMonthLabel?: string; userId?: string | null }} props */
+/** @param {{ usuario?: any; proximosServicios?: any[]; eventosEspeciales?: any[]; cumpleanerosMes?: any[]; cumpleanerosTodos?: any[]; todayLabel?: string; currentMonthLabel?: string; userId?: string | null; canManageOperations?: boolean }} props */
 const DashboardInicio = ({
     usuario,
     proximosServicios = [],
@@ -121,6 +121,7 @@ const DashboardInicio = ({
     todayLabel = '',
     currentMonthLabel = '',
     userId = null,
+    canManageOperations = false,
 }) => {
     const [isDark, setIsDark] = useState(false);
     const [devicePlatform, setDevicePlatform] = useState('other');
@@ -545,6 +546,15 @@ const DashboardInicio = ({
                             label="Ayuda y recorrido"
                             icon={<Icon><circle cx="12" cy="12" r="9" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" /></Icon>}
                         />
+                        {canManageOperations ? (
+                            <div className="lg:hidden">
+                                <ListRow
+                                    href="/configuracion"
+                                    label="Configuración"
+                                    icon={<Icon><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></Icon>}
+                                />
+                            </div>
+                        ) : null}
                         {isAdmin ? (
                             <ListRow
                                 href="/panel"

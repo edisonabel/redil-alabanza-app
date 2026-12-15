@@ -5,218 +5,166 @@ const perfil = Astro.locals.perfil;
 const isAdmin = Boolean(user && perfil?.is_admin);
 const canManageMinistries = Boolean(user && Astro.locals.canManageMinistries);
 const canManageOperations = Boolean(user && Astro.locals.canManageOperations);
+const canSeeEquipo = isAdmin || canManageMinistries || canManageOperations;
+const canSeeConfig = isAdmin || canManageOperations;
 
-const navItems = [
- {
- name: 'Inicio',
- href: '/',
- icon: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`
- },
- {
- name: 'Repertorio',
- href: '/repertorio',
- icon: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`
- },
- {
- name: 'Programaci\u00F3n',
- href: '/programacion',
- icon: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="m9 16 2 2 4-4"/></svg>`
- },
- {
- name: 'Equipo',
- href: '/equipo',
- icon: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
- adminOnly: true
- },
- {
- name: 'Herramientas',
- href: '/herramientas',
- icon: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="12" x2="12" y1="18" y2="22"/></svg>`
- },
- {
- name: 'Configuraci\u00F3n',
- href: '/configuracion',
- icon: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
- adminOnly: true
- },
- {
- name: 'Perfil',
- href: '/perfil',
- icon: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/></svg>`
- }
+const svg = (body: string, size = 22) =>
+ `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+
+const ICONS = {
+ inicio: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"/>',
+ programacion: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+ repertorio: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+ equipo: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+ herramientas: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+ ausencias: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M10 14l4 4M14 14l-4 4"/>',
+ panel: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+ config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+ luna: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+};
+
+const tabs = [
+ { name: 'Inicio', href: '/', icon: ICONS.inicio },
+ { name: 'Programación', href: '/programacion', icon: ICONS.programacion },
+ { name: 'Repertorio', href: '/repertorio', icon: ICONS.repertorio },
+ ...(canSeeEquipo ? [{ name: 'Equipo', href: '/equipo', icon: ICONS.equipo }] : []),
+ { name: 'Herramientas', href: '/herramientas', icon: ICONS.herramientas },
 ];
 
-// Helper to determine exact or path-based active states natively on server
+const sideExtras = [
+ { name: 'Mis ausencias', href: '/perfil#ausencias', icon: ICONS.ausencias },
+ ...(isAdmin ? [{ name: 'Panel admin', href: '/panel', icon: ICONS.panel }] : []),
+];
+
 const isActive = (href: string) => {
+ if (href.includes('#')) return false;
  if (href === '/') return pathname === '/';
  return pathname.startsWith(href);
 };
 
-const visibleNavItems = navItems.filter((item) => (
- !item.adminOnly
- || isAdmin
- || (item.href === '/equipo' && (canManageMinistries || canManageOperations))
- || (item.href === '/configuracion' && canManageOperations)
-));
-const navGridStyle = `grid-template-columns: repeat(${visibleNavItems.length}, minmax(0, 1fr));`;
+const nombre = String(perfil?.nombre || '').trim();
+const primerNombre = nombre.split(/\s+/)[0] || 'Tu perfil';
+const inicial = (primerNombre[0] || 'R').toUpperCase();
+const avatarUrl = perfil?.avatar_url || '';
+const rolTexto = isAdmin ? 'Administrador' : canManageOperations ? 'Líder' : 'Músico';
+const tabGridStyle = `grid-template-columns: repeat(${tabs.length}, minmax(0, 1fr));`;
 ---
 
-<nav data-bottom-nav="true" transition:persist transition:animate="none" class="bottom-nav-shell fixed bottom-0 w-full z-50 bg-surface/85 backdrop-blur-xl border-t border-border pt-1 pb-safe shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.1)]">
- <div class="mx-auto grid w-full max-w-none px-2 md:max-w-xl" style={navGridStyle}>
- {visibleNavItems.map((item) => {
+<nav data-bottom-nav="true" aria-label="Navegación principal" transition:persist transition:animate="none" class="bottom-nav-shell fixed inset-x-3 z-50 mx-auto max-w-[560px] lg:hidden">
+ <div class="grid h-16 rounded-[32px] p-1.5" style={tabGridStyle}>
+ {tabs.map((item) => {
  const active = isActive(item.href);
  return (
- <a 
- href={item.href} 
+ <a
+ href={item.href}
  id={`nav-item-${item.name.toLowerCase()}`}
  data-nav-link="true"
  data-nav-href={item.href}
  data-astro-prefetch="hover"
- class={`nav-link ${active ? 'is-active text-brand ' : 'text-content-muted hover:text-content'} flex min-w-0 flex-col items-center justify-center gap-0.5 py-3 px-1 transition-all duration-300 relative`}
+ aria-current={active ? 'page' : undefined}
+ class={`nav-link ${active ? 'is-active' : ''} flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[26px] px-0.5`}
  >
- <span data-nav-active-indicator class={`absolute top-0 left-1/2 -translate-x-1/2 w-8 h-1 bg-brand rounded-b-full ${active ? '' : 'hidden'}`}></span>
- <span data-nav-icon class="nav-icon mb-1 flex h-6 w-6 origin-center items-center justify-center" set:html={item.icon}></span>
-  <span data-nav-label class={`block w-full truncate text-center text-[10px] font-medium tracking-wide ${active ? 'font-bold' : ''}`}>
-  {item.name}
-  </span>
+ <span data-nav-icon class="nav-icon flex h-6 w-6 items-center justify-center" set:html={svg(item.icon)}></span>
+ <span data-nav-label class="block w-full truncate text-center text-[10px] font-semibold">{item.name}</span>
  </a>
- )
+ );
  })}
  </div>
 </nav>
 
-<style>
- /* Support for mobile safe areas (iOS notches/bars) */
- .pb-safe {
- padding-bottom: calc(env(safe-area-inset-bottom) + 0.75rem);
- }
+<aside data-side-nav="true" aria-label="Navegación principal" transition:persist transition:animate="none" class="side-nav fixed inset-y-0 left-0 z-50 hidden w-[232px] flex-col gap-0.5 border-r px-3 py-5 lg:flex">
+ <a href="/" class="mb-4 flex items-center gap-2.5 px-2">
+ <span class="block h-9 w-9 overflow-hidden rounded-lg bg-white">
+ <img src="/LOGO%20REDIL%20LIGHT.png" alt="" decoding="async" class="h-full w-full object-contain dark:hidden" />
+ <img src="/LOGO%20REDIL.png" alt="" decoding="async" class="hidden h-full w-full object-contain dark:block" />
+ </span>
+ <span class="text-[15px] font-bold text-content">Redil Alabanza</span>
+ </a>
+ {[...tabs, ...sideExtras].map((item) => {
+ const active = isActive(item.href);
+ return (
+ <a
+ href={item.href}
+ data-nav-link="true"
+ data-nav-href={item.href}
+ data-astro-prefetch="hover"
+ aria-current={active ? 'page' : undefined}
+ class={`side-link ${active ? 'is-active' : ''}`}
+ >
+ <span class="flex h-5 w-5 items-center justify-center" set:html={svg(item.icon, 18)}></span>
+ {item.name}
+ </a>
+ );
+ })}
+ <div class="flex-1"></div>
+ <div class="side-link cursor-default">
+ <span class="flex h-5 w-5 items-center justify-center" set:html={svg(ICONS.luna, 18)}></span>
+ <span class="flex-1">Modo oscuro</span>
+ <button type="button" role="switch" aria-checked="false" aria-label="Modo oscuro" data-side-theme-toggle class="side-switch"><span></span></button>
+ </div>
+ {canSeeConfig && (
+ <a href="/configuracion" data-nav-link="true" data-nav-href="/configuracion" data-astro-prefetch="hover" aria-current={isActive('/configuracion') ? 'page' : undefined} class={`side-link ${isActive('/configuracion') ? 'is-active' : ''}`}>
+ <span class="flex h-5 w-5 items-center justify-center" set:html={svg(ICONS.config, 18)}></span>
+ Configuración
+ </a>
+ )}
+ <a href="/perfil" data-nav-link="true" data-nav-href="/perfil" data-astro-prefetch="hover" aria-current={isActive('/perfil') ? 'page' : undefined} class={`side-link h-12 ${isActive('/perfil') ? 'is-active' : ''}`}>
+ <span class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1C1C1E] text-[13px] font-bold text-white dark:bg-white/15">
+ {avatarUrl ? <img src={avatarUrl} alt="" crossorigin="anonymous" decoding="async" class="h-full w-full object-cover" /> : inicial}
+ </span>
+ <span class="flex min-w-0 flex-col leading-tight">
+ <span class="truncate font-semibold">{primerNombre}</span>
+ <span class="text-xs font-normal text-content-muted">{rolTexto}</span>
+ </span>
+ </a>
+</aside>
 
+<style>
  .bottom-nav-shell {
-  isolation: isolate;
-  overflow: hidden;
-  background:
-   linear-gradient(180deg, rgba(255,255,255,0.54), rgba(255,255,255,0.34));
-  border-top-color: rgba(255,255,255,0.36);
-  box-shadow:
-   0 -18px 46px rgba(15,23,42,0.16),
-   0 -1px 0 rgba(15,23,42,0.06),
-   inset 0 1px 0 rgba(255,255,255,0.68),
-   inset 0 -1px 0 rgba(255,255,255,0.24);
+  bottom: calc(env(safe-area-inset-bottom) + 0.25rem);
   transform: translate3d(0, 0, 0);
   opacity: 1;
-  -webkit-backdrop-filter: blur(24px) saturate(2);
-  backdrop-filter: blur(24px) saturate(2);
   will-change: transform, opacity;
   transition:
-   transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
-   opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
+   transform 500ms cubic-bezier(0.22, 1, 0.36, 1),
+   opacity 500ms cubic-bezier(0.22, 1, 0.36, 1);
  }
 
- .bottom-nav-shell::before,
- .bottom-nav-shell::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  pointer-events: none;
-  z-index: 0;
+ .bottom-nav-shell > div {
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #E6EAF2;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(20px) saturate(1.8);
  }
 
- .bottom-nav-shell::before {
-  top: 0;
-  height: 58%;
-  background:
-   linear-gradient(180deg, rgba(255,255,255,0.46), rgba(255,255,255,0.06) 58%, transparent);
-  opacity: 0.82;
- }
-
- .bottom-nav-shell::after {
-  bottom: 0;
-  height: 72%;
-  background:
-   radial-gradient(120% 86% at 50% 100%, rgba(255,255,255,0.22), transparent 64%);
-  opacity: 0.64;
- }
-
- .bottom-nav-shell > * {
-  position: relative;
-  z-index: 1;
- }
-
- :global(.dark) .bottom-nav-shell {
-  background:
-   linear-gradient(180deg, rgba(24,24,27,0.62), rgba(9,9,11,0.48));
-  border-top-color: rgba(255,255,255,0.15);
-  box-shadow:
-   0 -22px 60px rgba(0,0,0,0.46),
-   0 -1px 0 rgba(255,255,255,0.08),
-   inset 0 1px 0 rgba(255,255,255,0.16),
-   inset 0 -1px 0 rgba(255,255,255,0.04);
- }
-
- :global(.dark) .bottom-nav-shell::before {
-  background:
-   linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.03) 58%, transparent);
-  opacity: 0.84;
- }
-
- :global(.dark) .bottom-nav-shell::after {
-  background:
-   radial-gradient(120% 86% at 50% 100%, rgba(59,130,246,0.16), transparent 66%);
-  opacity: 0.66;
- }
-
- @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .bottom-nav-shell {
-   background: rgba(255,255,255,0.92);
-  }
-
-  :global(.dark) .bottom-nav-shell {
-   background: rgba(9,9,11,0.92);
-  }
- }
-
- .bottom-nav-shell.is-hidden {
-  transform: translate3d(0, calc(100% + env(safe-area-inset-bottom) + 1.25rem), 0);
-  opacity: 0;
-  pointer-events: none;
- }
-
- :global(html[data-bottom-nav-hidden='true'] nav[data-bottom-nav='true']),
- :global(html[data-mobile-modal-open='true'] nav[data-bottom-nav='true']) {
-  transform: translate3d(0, calc(100% + env(safe-area-inset-bottom) + 1.25rem), 0) !important;
-  opacity: 0 !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
+ :global(.dark) .bottom-nav-shell > div {
+  background: rgba(28, 28, 30, 0.92);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
  }
 
  .nav-link {
-  will-change: transform, opacity;
-  transform: translateZ(0);
-  transition: transform 220ms cubic-bezier(0.42, 0, 0.58, 1), opacity 220ms cubic-bezier(0.42, 0, 0.58, 1);
+  color: #6E6E73;
+  transition: background-color 200ms ease, color 200ms ease, transform 180ms ease;
  }
 
- .nav-icon {
-  transform: translateY(0) scale(1);
-  transition:
-   transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-   opacity 220ms ease;
-  will-change: transform;
+ :global(.dark) .nav-link {
+  color: rgba(255, 255, 255, 0.6);
  }
 
- .nav-link.is-active .nav-icon {
-  transform: translateY(-1px) scale(1.13);
+ .nav-link.is-active {
+  background: #EAF1FF;
+  color: rgb(var(--color-action));
+ }
+
+ :global(.dark) .nav-link.is-active {
+  background: rgba(58, 136, 254, 0.18);
+  color: #8DB8FF;
  }
 
  .nav-link.nav-link-pressed {
-  transform: translateZ(0) scale(0.93);
- }
-
- .nav-link.nav-link-pressed .nav-icon {
-  transform: translateY(1px) scale(0.8);
- }
-
- .nav-link.nav-link-loading [data-nav-label] {
-  opacity: 0.88;
+  transform: scale(0.94);
  }
 
  .nav-link.nav-link-loading [data-nav-icon] {
@@ -229,23 +177,92 @@ const navGridStyle = `grid-template-columns: repeat(${visibleNavItems.length}, m
   100% { transform: scale(1); }
  }
 
+ .bottom-nav-shell.is-hidden,
+ :global(html[data-bottom-nav-hidden='true'] nav[data-bottom-nav='true']),
+ :global(html[data-mobile-modal-open='true'] nav[data-bottom-nav='true']) {
+  transform: translate3d(0, calc(100% + env(safe-area-inset-bottom) + 1.25rem), 0) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+ }
+
+ :global(html[data-bottom-nav-hidden='true'] nav[data-bottom-nav='true']),
+ :global(html[data-mobile-modal-open='true'] nav[data-bottom-nav='true']) {
+  visibility: hidden !important;
+ }
+
+ .side-nav {
+  background: #F5F5F7;
+  border-color: #E5E5EA;
+ }
+
+ :global(.dark) .side-nav {
+  background: #161618;
+  border-color: rgba(255, 255, 255, 0.08);
+ }
+
+ .side-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: rgb(var(--text-base));
+  transition: background-color 150ms ease;
+ }
+
+ a.side-link:hover {
+  background: rgba(0, 0, 0, 0.04);
+ }
+
+ .side-link.is-active {
+  background: rgba(0, 0, 0, 0.07);
+  font-weight: 600;
+ }
+
+ :global(.dark) a.side-link:hover {
+  background: rgba(255, 255, 255, 0.05);
+ }
+
+ :global(.dark) .side-link.is-active {
+  background: rgba(255, 255, 255, 0.1);
+ }
+
+ .side-switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: #D1D1D6;
+  transition: background-color 200ms ease;
+ }
+
+ .side-switch span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: left 200ms ease;
+ }
+
+ .side-switch[aria-checked='true'] {
+  background: rgb(var(--color-action));
+ }
+
+ .side-switch[aria-checked='true'] span {
+  left: 18px;
+ }
+
  @media (prefers-reduced-motion: reduce) {
-  .bottom-nav-shell {
+  .bottom-nav-shell,
+  .nav-link {
    transition-duration: 1ms;
-  }
-
-  .nav-icon,
-  .nav-link.nav-link-pressed .nav-icon,
-  .nav-link.is-active .nav-icon {
-   transition: transform 80ms linear;
-  }
-
-  .nav-link.is-active .nav-icon {
-   transform: scale(1.08);
-  }
-
-  .nav-link.nav-link-pressed .nav-icon {
-   transform: scale(0.96);
   }
  }
 </style>
@@ -279,23 +296,36 @@ const navGridStyle = `grid-template-columns: repeat(${visibleNavItems.length}, m
 
  const syncActiveState = () => {
  const currentPath = window.location.pathname;
- navLinks.forEach((link) => {
+ document.querySelectorAll<HTMLAnchorElement>('a[data-nav-link="true"]').forEach((link) => {
  const href = link.dataset.navHref || link.getAttribute('href') || '';
  if (!href) return;
- const active = href === '/' ? currentPath === '/' : currentPath.startsWith(href);
-
+ const active = href === '/' ? currentPath === '/' : currentPath.startsWith(href.split('#')[0]) && !href.includes('#');
  link.classList.toggle('is-active', active);
- link.classList.toggle('text-brand', active);
- link.classList.toggle('text-content-muted', !active);
- link.classList.toggle('hover:text-content', !active);
-
- const indicator = link.querySelector('[data-nav-active-indicator]');
- if (indicator) indicator.classList.toggle('hidden', !active);
-
- const label = link.querySelector('[data-nav-label]');
- if (label) label.classList.toggle('font-bold', active);
+ if (active) link.setAttribute('aria-current', 'page');
+ else link.removeAttribute('aria-current');
  });
  };
+
+ const themeToggle = document.querySelector<HTMLButtonElement>('[data-side-theme-toggle]');
+ if (themeToggle && themeToggle.dataset.bound !== 'true') {
+ const syncTheme = () => {
+ const dark = document.documentElement.classList.contains('dark');
+ themeToggle.setAttribute('aria-checked', dark ? 'true' : 'false');
+ };
+ themeToggle.addEventListener('click', () => {
+ const next = !document.documentElement.classList.contains('dark');
+ const manager = (window as any).__REDIL_THEME_MANAGER__;
+ if (manager?.setTheme) manager.setTheme(next ? 'dark' : 'light');
+ else {
+ document.documentElement.classList.toggle('dark', next);
+ localStorage.setItem('theme', next ? 'dark' : 'light');
+ }
+ syncTheme();
+ });
+ window.addEventListener('redil:theme-changed', syncTheme);
+ syncTheme();
+ themeToggle.dataset.bound = 'true';
+ }
 
  const setBottomNavHiddenState = (hidden: boolean) => {
  const nav = document.querySelector('nav[data-bottom-nav="true"]');
