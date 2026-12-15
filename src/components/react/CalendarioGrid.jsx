@@ -177,6 +177,8 @@ export default function CalendarioGrid({
     // --- ESTADOS REACTIVOS PRINCIPALES ---
     const [eventos, setEventos] = useState(initialEvents || []);
     const [viewMode, setViewMode] = useState('tarjeta'); // 'tarjeta', 'lista', 'calendario'
+    const [fabMenuOpen, setFabMenuOpen] = useState(false);
+    const [rowMenuId, setRowMenuId] = useState(null);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [loadMoreError, setLoadMoreError] = useState('');
     const [hasMoreEventos, setHasMoreEventos] = useState(Boolean(hasMoreInitialEvents));
@@ -898,149 +900,115 @@ export default function CalendarioGrid({
         }
 
 
-        const listHighlightClass = isUsuarioAsignado ? 'border-brand/30 bg-brand/10' : 'border-border bg-surface hover:bg-background border-solid';
-
-        let miRolBadge = null;
-        if (miAsignacion) {
-            const rolText = dictRoles.find((r) => r.id === miAsignacion.rol_id)?.nombre || 'Banda';
-            miRolBadge = (
-                <span className="inline-flex items-center gap-1.5 md:gap-2 bg-brand/10 md:bg-surface text-brand md:text-brand border border-brand/30 md:border-brand/30 md:px-5 md:py-1.5 text-[10px] md:text-xs font-bold px-2.5 py-1 rounded-md md:rounded-[10px] uppercase tracking-wider max-w-[50vw] sm:max-w-none shadow-sm" title={`Tú: ${rolText}`}>
-                    <strong className="font-extrabold flex items-center">TÚ:</strong>
-                    <span className="truncate">{rolText}</span>
-                </span>
-            );
-        }
-
-        let dirListStr = (
-            <span className="inline-flex items-center md:bg-surface text-content-muted text-[10px] md:text-xs font-bold px-2.5 md:px-5 md:py-1.5 py-1 rounded-md md:rounded-[10px] border border-border md:border-border/80 bg-background uppercase tracking-wider italic shadow-sm">Dirección vacía</span>
-        );
+        const rolText = miAsignacion ? (dictRoles.find((r) => r.id === miAsignacion.rol_id)?.nombre || 'Banda') : '';
         const asignadoLider = rosterDb.find((r) => dictRoles.find((ro) => ro.id === r.rol_id && ro.codigo === 'lider_alabanza'));
-        if (asignadoLider && asignadoLider.perfiles) {
-            const shortName = asignadoLider.perfiles.nombre.split(' ')[0];
-            dirListStr = (
-                <span className="inline-flex items-center gap-1.5 md:gap-2 bg-rol-dir/10 md:bg-surface text-rol-dir md:text-rol-dir border border-rol-dir md:border-rol-dir md:px-5 md:py-1.5 text-[10px] md:text-xs font-bold px-2.5 py-1 rounded-md md:rounded-[10px] uppercase tracking-wider max-w-[50vw] sm:max-w-none shadow-sm" title={`Dirige: ${shortName}`}>
-                    <strong className="font-extrabold flex items-center">DIRIGE:</strong>
-                    <span className="truncate">{shortName}</span>
-                </span>
-            );
-        }
+        const liderName = asignadoLider?.perfiles?.nombre ? asignadoLider.perfiles.nombre.split(' ')[0] : '';
+        const whoLabel = miAsignacion ? `Tú: ${rolText}` : (liderName ? `Dirige: ${liderName}` : 'Dirección vacía');
+        const isDraft = String(estado).toLowerCase() === 'borrador';
+        const statusLabel = isSuspended ? 'Suspendido' : (isDraft ? 'Borrador' : '');
+        const openEdit = (e) => {
+            e.stopPropagation();
+            window.toggleModalGlobal?.(true, 'edit', {
+                id: cardData.id,
+                fecha: cardData.fecha,
+                titulo,
+                tema: cardData.dbData?.tema_predicacion || '',
+                predicador: cardData.dbData?.predicador || '',
+                estado,
+                es_acustico: esAcustico,
+                hora_fin: cardData.dbData?.hora_fin || '',
+                serie_id: cardData.dbData?.serie_id || '',
+                moderator: !isAdmin && (isModerator || isMinistryLeader || canManageAllRosters) ? 'true' : 'false',
+                can_manage_rehearsal: canManageRehearsal,
+                dbData: cardData.dbData
+            });
+        };
+        const openDetail = () => {
+            if (cardData.dbData?.id && !cardData.isVirtual) {
+                if (window.openDetalleReact) {
+                    window.openDetalleReact(cardData);
+                } else if (window.openDetalleGlobal) {
+                    window.openDetalleGlobal(cardData.dbData.id);
+                } else {
+                    window.location.href = `/repertorio?seleccionar_para=${cardData.dbData.id}`;
+                }
+            } else {
+                alert("Guarda / GESTIONA este evento virtual primero.");
+            }
+        };
+        const canDeleteRow = isAdmin && !cardData.isVirtual;
+        const hasRowActions = canManage || canEditTema || canDeleteRow;
+        const rowIconBtn = 'prog-row-icon inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-content-muted transition-colors hover:bg-content/5 hover:text-content';
 
         return (
             <div
                 key={cardData.id}
-                className={`relative flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 md:py-6 md:px-8 md:gap-8 rounded-2xl md:rounded-[24px] border ${listHighlightClass} ${isSinFiltros ? 'programacion-sin-filtros-surface' : ''} transition-colors group cursor-pointer`}
-                onClick={() => {
-                    if (cardData.dbData?.id && !cardData.isVirtual) {
-                        if (window.openDetalleReact) {
-                            window.openDetalleReact(cardData);
-                        } else if (window.openDetalleGlobal) {
-                            window.openDetalleGlobal(cardData.dbData.id);
-                        } else {
-                            // Fallback to navigating
-                            window.location.href = `/repertorio?seleccionar_para=${cardData.dbData.id}`;
-                        }
-                    } else {
-                        alert("Guarda / GESTIONA este evento virtual primero.");
-                    }
-                }}
+                role="button"
+                tabIndex={0}
+                className={`prog-row group relative flex min-h-[72px] cursor-pointer items-center gap-3 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/50 rounded-lg ${rowMenuId === cardData.id ? 'z-30' : ''}`}
+                onClick={openDetail}
+                onKeyDown={(e) => { if (e.key === 'Enter') openDetail(); }}
             >
-                {/* --- BOTON ELIMINAR --- */}
-                {isAdmin && !cardData.isVirtual && (
-                    <button
-                        onClick={(e) => handleDeleteEventClick(e, cardData.dbData.id, cardData.isVirtual)}
-                        className="absolute -top-3 -right-3 md:-top-3 md:-right-3 z-[60] w-8 h-8 flex items-center justify-center bg-red-500 hover:bg-red-600 text-white rounded-full transition-all duration-200 md:opacity-0 group-hover:opacity-100 shadow-xl transform hover:scale-110 border-[3px] border-white"
-                        title="Eliminar Evento"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
-                    </button>
+                <span className={`flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-[14px] leading-none ${isUsuarioAsignado ? 'bg-action text-white' : 'bg-[#EEF1F6] text-content dark:bg-white/10'} ${isSinFiltros && !isUsuarioAsignado ? 'bg-[#E3EDFF] dark:bg-[#1E3A59]' : ''}`}>
+                    <span className={`text-[11px] font-bold uppercase ${isUsuarioAsignado ? 'text-white/85' : 'text-content-muted'}`}>{mesStr.replace('.', '')}</span>
+                    <span className="mt-0.5 text-[22px] font-extrabold">{diaStr}</span>
+                </span>
+
+                <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-[15px] font-bold ${isSuspended ? 'text-content-muted line-through' : 'text-content'}`}>
+                        {temaPrincipal}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[13px] text-content-muted">
+                        {predicador ? `${predicador} · ` : ''}{timeString} · <span className={miAsignacion ? 'font-semibold text-action' : ''}>{whoLabel}</span>
+                    </span>
+                    <span className="prog-row-rehearsal mt-0.5 block truncate">{renderRehearsalSummary(cardData)}</span>
+                </span>
+
+                {statusLabel && (
+                    <span className={`max-w-[84px] shrink-0 text-right text-[11px] font-bold ${isSuspended ? 'text-red-500' : 'text-amber-600 dark:text-amber-300'}`}>{statusLabel}</span>
                 )}
 
-                {isUsuarioAsignado && (
-                    <div className="w-3 md:w-3.5 h-3 md:h-3.5 rounded-full bg-brand shadow-[0_0_8px_rgba(20,184,166,0.6)] absolute -left-1.5 md:-left-[7px] top-1/2 -translate-y-1/2"></div>
-                )}
-
-                <div className="flex items-center gap-5 md:gap-10 min-w-0 flex-1">
-                    <div className="flex flex-col items-center justify-center shrink-0 w-16 md:w-auto px-3 py-2 md:p-0 bg-background md:bg-transparent rounded-xl md:rounded-none border border-border/50 md:border-transparent">
-                        <span className="text-2xl md:text-[32px] font-black md:font-extrabold text-content leading-none tracking-tight">{diaStr}</span>
-                        <span className="text-[10px] md:text-xs font-bold md:font-semibold text-content-muted md:text-content-muted/80 uppercase tracking-widest mt-0.5 md:mt-1">{mesStr}</span>
-                    </div>
-
-                    <div className="min-w-0 flex flex-col justify-center">
-                        <div className="flex items-start md:items-center justify-between gap-2 md:gap-3 md:mb-1">
-                            <div className="min-w-0 flex-1">
-                                <div className="flex min-w-0 items-end gap-3">
-                                    <div className={`min-w-0 ${predicador ? 'flex-[0_1_65%] max-w-[65%]' : 'flex-1 max-w-full'}`}>
-                                        <h4 className={`min-w-0 line-clamp-2 font-extrabold text-[1.02rem] md:text-[1.18rem] md:tracking-tight leading-[1.02] ${isSuspended ? 'text-content-muted line-through' : 'text-content'}`}>
-                                            {temaPrincipal}
-                                        </h4>
-                                    </div>
-                                    {predicador && (
-                                        <div className="min-w-0 flex-[1_1_35%] self-end border-l border-white/12 pl-2.5 md:pl-3">
-                                            <p className="min-w-0 text-left line-clamp-2 text-[14px] md:text-[15px] font-light leading-[1.08] text-content dark:text-white">
-                                                {predicador}
-                                            </p>
-                                        </div>
+                {hasRowActions ? (
+                    <div className="relative shrink-0">
+                        <button
+                            type="button"
+                            className={rowIconBtn}
+                            aria-label={`Más opciones de ${temaPrincipal}`}
+                            aria-haspopup="menu"
+                            aria-expanded={rowMenuId === cardData.id}
+                            onClick={(e) => { e.stopPropagation(); setRowMenuId((id) => (id === cardData.id ? null : cardData.id)); }}
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+                        </button>
+                        {rowMenuId === cardData.id && (
+                            <>
+                                <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-40 cursor-default bg-transparent" onClick={(e) => { e.stopPropagation(); setRowMenuId(null); }} />
+                                <div role="menu" className="prog-fab-menu absolute right-0 top-10 z-50 w-52 overflow-hidden rounded-2xl" onClick={(e) => e.stopPropagation()}>
+                                    {canManage && (
+                                        <button type="button" role="menuitem" className="prog-fab-item" onClick={(e) => { setRowMenuId(null); openEdit(e); }}>
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+                                            Gestionar
+                                        </button>
+                                    )}
+                                    {!canManage && canEditTema && (
+                                        <button type="button" role="menuitem" className="prog-fab-item" onClick={(e) => { e.stopPropagation(); setRowMenuId(null); openTemaModal(cardData.id, cardData.dbData?.tema_predicacion || '', cardData.dbData?.predicador || ''); }}>
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+                                            Editar tema
+                                        </button>
+                                    )}
+                                    {canDeleteRow && (
+                                        <button type="button" role="menuitem" className="prog-fab-item prog-fab-item-danger" onClick={(e) => { setRowMenuId(null); handleDeleteEventClick(e, cardData.dbData.id, cardData.isVirtual); }}>
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></svg>
+                                            Eliminar
+                                        </button>
                                     )}
                                 </div>
-                            </div>
-                            {!canManage && canEditTema && (
-                                <button
-                                    className="ml-auto shrink-0 p-1.5 md:p-2 text-content-muted hover:text-content hover:bg-background/80 dark:text-white/80 dark:hover:text-white dark:hover:bg-white/10 rounded-lg transition-colors"
-                                    title="Editar Tema de Predicación"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        openTemaModal(
-                                            cardData.id,
-                                            cardData.dbData?.tema_predicacion || '',
-                                            cardData.dbData?.predicador || ''
-                                        );
-                                    }}
-                                >
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" className="md:w-3.5 md:h-3.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
-                                </button>
-                            )}
-                            {canManage && (
-                                <button
-                                    className="ml-auto shrink-0 p-1.5 md:p-2 text-content-muted hover:text-content hover:bg-background/80 dark:text-white/80 dark:hover:text-white dark:hover:bg-white/10 md:bg-transparent rounded-lg transition-colors"
-                                    title="Gestionar Evento"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (window.toggleModalGlobal) {
-                                            window.toggleModalGlobal(true, 'edit', {
-                                                id: cardData.id,
-                                                fecha: cardData.fecha,
-                                                titulo,
-                                                tema: cardData.dbData?.tema_predicacion || '',
-                                                predicador: cardData.dbData?.predicador || '',
-                                                estado,
-                                                es_acustico: esAcustico,
-                                                hora_fin: cardData.dbData?.hora_fin || '',
-                                                serie_id: cardData.dbData?.serie_id || '',
-                                                moderator: !isAdmin && (isModerator || isMinistryLeader || canManageAllRosters) ? 'true' : 'false',
-                                                can_manage_rehearsal: canManageRehearsal,
-                                                dbData: cardData.dbData
-                                            });
-                                        }
-                                    }}
-                                >
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" className="md:w-3.5 md:h-3.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
-                                </button>
-                            )}
-                        </div>
-                        <p className="text-xs md:text-sm text-content-muted md:text-content-muted flex items-center gap-2 mt-1 md:mt-0 md:font-medium">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" className="opacity-70 md:w-3.5 md:h-3.5" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
-                            {timeString}
-                            <span aria-hidden="true" className="text-content-muted/50">·</span>
-                            {renderRehearsalSummary(cardData)}
-                            {isSuspended && <span className="ml-2 text-red-500 font-bold uppercase md:tracking-widest md:text-[10px]">SUSPENDIDO</span>}
-                        </p>
+                            </>
+                        )}
                     </div>
-                </div>
-
-                <div className="flex items-center gap-2 md:gap-4 flex-wrap border-t md:border-t-0 md:border-l border-border/80 pt-2 md:pt-0 md:pl-6 shrink-0 md:ml-4">
-                    {dirListStr}
-                    {miRolBadge}
-                </div>
+                ) : (
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-content-muted/60" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                )}
             </div>
         );
     };
@@ -1317,7 +1285,7 @@ export default function CalendarioGrid({
         return (
             <div className="w-full hidden md:flex flex-col animate-in fade-in duration-300">
                 <div className="flex items-center justify-between mb-4 px-2">
-                    <h2 className="text-2xl font-bold text-content capitalize">{monthYearLabel}</h2>
+                    <h2 className="text-2xl font-bold text-content first-letter:uppercase">{monthYearLabel}</h2>
                     <div className="flex items-center gap-1 bg-surface border border-border rounded-xl p-1 shadow-sm">
                         <button onClick={goToToday} className="px-4 py-1.5 text-sm font-bold text-content-muted hover:text-content hover:bg-background rounded-lg transition-colors">Hoy</button>
                         <div className="w-px h-4 bg-neutral/20 mx-1"></div>
@@ -1372,7 +1340,7 @@ export default function CalendarioGrid({
                             return (
                                 <div key={idx} className={`min-h-[140px] border-r border-b border-border p-2 lg:p-3 relative group transition-colors ${cell.isCurrentMonth ? 'bg-surface hover:bg-background/30' : 'bg-background/80'}`}>
                                     <div className="flex justify-between items-start mb-2">
-                                        <span className={`w-8 h-8 flex items-center justify-center rounded-full text-sm font-bold ${isToday(cell.date) ? 'bg-red-500 text-white shadow-md' : (cell.isCurrentMonth ? 'text-neutral-700' : 'text-content-muted')}`}>
+                                        <span className={`w-8 h-8 flex items-center justify-center rounded-full text-sm font-bold ${isToday(cell.date) ? 'bg-action text-white shadow-md' : (cell.isCurrentMonth ? 'text-neutral-700' : 'text-content-muted')}`}>
                                             {cell.date.getDate()}
                                         </span>
                                     </div>
@@ -1417,28 +1385,34 @@ export default function CalendarioGrid({
     return (
         <div className="w-full">
 
-            {/* HEADER DE GRID / CONTROLES DE VISTA AQUI (Migrado desde programacion.astro HTML) */}
-            <div data-tour="programacion-header" className="flex items-center justify-center md:justify-end gap-2 mb-4 md:mb-6 mt-1 md:mt-2 w-full">
-                <div data-tour="programacion-view-mode" className="flex bg-background p-1 rounded-2xl border border-border/60 shadow-inner">
+            {/* CONTROLES DE VISTA: control segmentado estilo iOS */}
+            <div data-tour="programacion-header" className="mb-5 mt-1 flex w-full items-center md:mb-7 md:mt-2">
+                <div data-tour="programacion-view-mode" role="tablist" aria-label="Vista de programación" className="prog-seg w-full md:w-auto">
                     <button
+                        type="button"
+                        role="tab"
+                        aria-selected={viewMode === 'tarjeta'}
                         onClick={() => setViewMode('tarjeta')}
-                        className={`ui-pressable-soft flex items-center justify-center px-4 py-2 ${viewMode === 'tarjeta' ? 'bg-surface text-orange-500 shadow-sm border border-border/50' : 'bg-transparent text-content-muted border border-transparent hover:text-neutral-700'} text-xs sm:text-sm font-bold rounded-xl transition-all`}
+                        className={`prog-seg-btn ${viewMode === 'tarjeta' ? 'is-on' : ''}`}
                     >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" className="inline-block mr-1.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2" /><line x1="3" y1="9" x2="21" y2="9" /><line x1="9" y1="21" x2="9" y2="9" /></svg>
-                        Tarjeta
+                        Próximos
                     </button>
                     <button
+                        type="button"
+                        role="tab"
+                        aria-selected={viewMode === 'lista'}
                         onClick={() => setViewMode('lista')}
-                        className={`ui-pressable-soft flex items-center justify-center px-4 py-2 ${viewMode === 'lista' ? 'bg-surface text-orange-500 shadow-sm border border-border/50' : 'bg-transparent text-content-muted border border-transparent hover:text-neutral-700'} text-xs sm:text-sm font-bold rounded-xl transition-all`}
+                        className={`prog-seg-btn ${viewMode === 'lista' ? 'is-on' : ''}`}
                     >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" className="inline-block mr-1.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></svg>
                         Lista
                     </button>
                     <button
+                        type="button"
+                        role="tab"
+                        aria-selected={viewMode === 'calendario'}
                         onClick={() => setViewMode('calendario')}
-                        className={`ui-pressable-soft hidden md:flex items-center justify-center px-4 py-2 ${viewMode === 'calendario' ? 'bg-surface text-orange-500 shadow-sm border border-border/50' : 'bg-transparent text-content-muted border border-transparent hover:text-neutral-700'} text-xs sm:text-sm font-bold rounded-xl transition-all`}
+                        className={`prog-seg-btn prog-seg-desktop ${viewMode === 'calendario' ? 'is-on' : ''}`}
                     >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" className="inline-block mr-1.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2" /><line x1="16" x2="16" y1="2" y2="6" /><line x1="8" x2="8" y1="2" y2="6" /><line x1="3" x2="21" y1="10" y2="10" /><path d="M8 14h.01" /><path d="M12 14h.01" /><path d="M16 14h.01" /><path d="M8 18h.01" /><path d="M12 18h.01" /><path d="M16 18h.01" /></svg>
                         Calendario
                     </button>
                 </div>
@@ -1544,7 +1518,7 @@ export default function CalendarioGrid({
 
                     {/* VISTA LISTA (DRIVE MODO) */}
                     {viewMode === 'lista' && (
-                        <div className="flex flex-col gap-3 max-w-7xl mx-auto w-full px-4 shrink-0 transition-opacity animate-in fade-in duration-300">
+                        <div className="prog-list flex flex-col max-w-3xl w-full shrink-0 transition-opacity animate-in fade-in duration-300">
                             {tarjetasGeneradas.map(card => renderListRow(card))}
                         </div>
                     )}
@@ -1580,30 +1554,49 @@ export default function CalendarioGrid({
                 </>
             )}
 
-            {/* FAB AÃ‘ADIR EVENTO */}
-            <button
-                onClick={() => {
-                    if (window.toggleModalGlobal) window.toggleModalGlobal(true, 'new');
-                }}
-                className="fixed bottom-24 right-4 md:bottom-28 md:right-8 bg-brand hover:bg-brand text-white w-14 h-14 md:w-auto md:px-6 rounded-full shadow-2xl flex items-center justify-center gap-2 transition-transform hover:scale-105 z-40 group"
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:rotate-90 transition-transform duration-300"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
-                <span className="hidden md:block font-ui-strong text-base">Añadir Evento</span>
-            </button>
-
-            {/* FAB GENERAR SERIE (SOLO ADMIN) */}
-            {isAdmin && (
-                <button
-                    onClick={() => {
-                        if (window.openSerieModal) window.openSerieModal();
-                    }}
-                    className="fixed bottom-40 right-4 md:bottom-44 md:right-8 bg-rol-dir hover:bg-rol-dir/90 text-white w-14 h-14 md:w-auto md:px-5 rounded-full shadow-2xl flex items-center justify-center gap-2 transition-transform hover:scale-105 z-40 group"
-                    title="Generar Serie de Eventos"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:rotate-180 transition-transform duration-500"><path d="M17 2.1l4 4-4 4" /><path d="M3 12.2v-2a4 4 0 0 1 4-4h12.8M7 21.9l-4-4 4-4" /><path d="M21 11.8v2a4 4 0 0 1-4 4H4.2" /></svg>
-                    <span className="hidden md:block font-ui-strong text-sm">Generar Serie</span>
-                </button>
+            {/* BOTÓN FLOTANTE: nuevo servicio (y serie, si es admin) */}
+            {fabMenuOpen && (
+                <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-40 cursor-default bg-transparent" onClick={() => setFabMenuOpen(false)} />
             )}
+            <div className="prog-fab fixed right-4 z-40 flex flex-col items-end gap-3 md:right-8">
+                {fabMenuOpen && (
+                    <div role="menu" className="prog-fab-menu w-56 overflow-hidden rounded-2xl animate-in fade-in zoom-in-95 duration-150">
+                        <button
+                            type="button"
+                            role="menuitem"
+                            className="prog-fab-item"
+                            onClick={() => { setFabMenuOpen(false); window.toggleModalGlobal?.(true, 'new'); }}
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4" /></svg>
+                            Nuevo servicio
+                        </button>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            className="prog-fab-item"
+                            onClick={() => { setFabMenuOpen(false); window.openSerieModal?.(); }}
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 2.1l4 4-4 4" /><path d="M3 12.2v-2a4 4 0 0 1 4-4h12.8M7 21.9l-4-4 4-4" /><path d="M21 11.8v2a4 4 0 0 1-4 4H4.2" /></svg>
+                            Generar serie
+                        </button>
+                    </div>
+                )}
+                <button
+                    type="button"
+                    onClick={() => {
+                        if (isAdmin) {
+                            setFabMenuOpen((open) => !open);
+                        } else if (window.toggleModalGlobal) {
+                            window.toggleModalGlobal(true, 'new');
+                        }
+                    }}
+                    aria-label={isAdmin ? 'Añadir' : 'Añadir evento'}
+                    aria-expanded={isAdmin ? fabMenuOpen : undefined}
+                    className="flex h-14 w-14 items-center justify-center rounded-full bg-action text-white shadow-[0_10px_24px_rgb(var(--color-action)/0.4)] transition-transform hover:scale-105 active:scale-95"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform duration-200 ${fabMenuOpen ? 'rotate-45' : ''}`}><path d="M5 12h14" /><path d="M12 5v14" /></svg>
+                </button>
+            </div>
             {/* DELETE CONFIRMATION MODAL PRO */}
             {deleteConfirmTarget && (
                 <div className="fixed inset-0 z-[200] bg-overlay/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">

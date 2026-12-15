@@ -128,7 +128,7 @@ if (ssrUser) {
   </script>
 
   <div class="max-w-6xl mx-auto px-4 mt-4 md:mt-8 w-full">
-    <h1 class="sr-only">Programaci&oacute;n</h1>
+    <h1 class="sr-only lg:not-sr-only lg:mb-5 lg:block lg:text-[30px] lg:font-extrabold lg:tracking-tight lg:text-content">Programaci&oacute;n</h1>
 
     <CalendarioGrid
         client:load
@@ -156,6 +156,120 @@ if (ssrUser) {
   </div>
 
   <style is:global>
+    /* Control segmentado estilo iOS */
+    .prog-seg {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      gap: 3px;
+      height: 36px;
+      padding: 3px;
+      border-radius: 10px;
+      background: #E9ECF2;
+    }
+    .dark .prog-seg {
+      background: rgb(255 255 255 / 0.08);
+    }
+    @media (max-width: 767px) {
+      /* deja libre la campana de notificaciones (arriba a la derecha) */
+      .prog-seg {
+        width: calc(100% - 3.75rem);
+      }
+      .prog-seg-btn.prog-seg-desktop {
+        display: none;
+      }
+    }
+    @media (min-width: 768px) {
+      .prog-seg {
+        grid-auto-columns: 8.5rem;
+      }
+    }
+    .prog-seg-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600 !important;
+      color: rgb(var(--text-muted));
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+    .prog-seg-btn.is-on {
+      background: #FFFFFF;
+      color: rgb(var(--text-base));
+      font-weight: 700 !important;
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+    }
+    .dark .prog-seg-btn.is-on {
+      background: rgb(255 255 255 / 0.16);
+    }
+
+    /* Lista: filas planas con separador, sin cajas */
+    .prog-list .prog-row + .prog-row {
+      border-top: 1px solid rgb(var(--border-base) / 0.7);
+    }
+    .prog-row-rehearsal:empty {
+      display: none;
+    }
+
+    /* Botón flotante y su menú */
+    .prog-fab {
+      bottom: calc(env(safe-area-inset-bottom) + 6rem);
+    }
+    @media (min-width: 768px) {
+      .prog-fab {
+        bottom: 7rem;
+      }
+    }
+    @media (min-width: 1024px) {
+      .prog-fab {
+        bottom: 2rem;
+      }
+      body:has(#mp3MiniPlayer:not(.hidden)) .prog-fab {
+        bottom: calc(4.75rem + 1.25rem);
+      }
+    }
+    @media (max-width: 1023px) {
+      body:has(#mp3MiniPlayer:not(.hidden)) .prog-fab {
+        bottom: calc(env(safe-area-inset-bottom) + 10.75rem);
+      }
+    }
+    .prog-fab-menu {
+      background: rgb(255 255 255 / 0.96);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 12px 32px rgb(15 23 42 / 0.18);
+      border: 1px solid rgb(var(--border-base) / 0.6);
+    }
+    .dark .prog-fab-menu {
+      background: rgb(44 44 46 / 0.96);
+    }
+    .prog-fab-item {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 3rem;
+      padding: 0 1rem;
+      font-size: 15px;
+      font-weight: 500 !important;
+      color: rgb(var(--text-base));
+      text-align: left;
+    }
+    .prog-fab-item svg {
+      color: rgb(var(--color-action));
+    }
+    .prog-fab-item + .prog-fab-item {
+      border-top: 1px solid rgb(var(--border-base) / 0.6);
+    }
+    .prog-fab-item-danger,
+    .prog-fab-item-danger svg {
+      color: #E5484D !important;
+    }
+    .prog-fab-item:hover {
+      background: rgb(var(--color-action) / 0.06);
+    }
+
     .programacion-sin-filtros-surface {
       background-color: color-mix(in srgb, rgb(var(--bg-surface)) 70%, rgb(191 219 254) 30%);
       border-color: color-mix(in srgb, rgb(var(--border-base)) 58%, rgb(147 197 253) 42%) !important;
