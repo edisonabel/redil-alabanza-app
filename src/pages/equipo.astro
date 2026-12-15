@@ -12,31 +12,26 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
 ---
 
 <Layout title="Gestion de Equipo - Redil">
- <h1 class="sr-only">Gesti&oacute;n de equipo</h1>
- <header class="w-full flex items-center justify-between gap-3 py-2 md:py-4 px-4 md:px-8 mb-2 border-b border-border">
- <div class="flex min-w-0 items-center gap-3">
- <a href="/programacion" aria-label="Volver a programaci&oacute;n" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-content-muted hover:text-content hover:bg-background dark:text-white transition-colors">
- <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
- <path d="m15 18-6-6 6-6"/>
- </svg>
- </a>
- <span id="equipos-counter-top" class="hidden text-xs font-bold text-content-muted bg-background px-2 py-1 rounded-full">0/10 Equipos</span>
+ <header class="mx-auto flex w-full max-w-6xl items-end justify-between gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:px-6 md:pt-6 lg:px-8">
+ <div class="min-w-0 pr-14 md:pr-0">
+ <h1 class="text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">Equipo</h1>
+ <span id="equipos-counter-top" class="hidden text-[15px] text-content-muted">0 de 10 equipos</span>
  </div>
  <div class="flex items-center gap-3">
- <button id="btn-open-team-builder" data-admin-only class="hidden md:flex items-center gap-2 bg-neutral-900 text-white px-4 py-2.5 rounded-xl font-bold hover:bg-neutral-800 dark:bg-background transition-colors shadow-sm text-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-neutral-900 dark:disabled:bg-surface">
- <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" class="opacity-80" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
- Crear Equipo
+ <button id="btn-open-team-builder" data-admin-only class="hidden h-10 items-center gap-2 rounded-full bg-[#E9EEF6] px-4 text-[14px] !font-semibold text-content transition-colors hover:bg-[#DFE5EF] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white/10 dark:hover:bg-white/15 md:flex">
+ <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+ Crear equipo
  </button>
  </div>
  </header>
  
  <!-- BotÃ³n Flotante Mobile para Plantillas -->
- <button id="fab-team-builder" data-admin-only class="md:hidden fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-r from-neutral-900 to-neutral-800 text-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all z-40">
- <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+ <button id="fab-team-builder" data-admin-only aria-label="Crear equipo" class="equipo-fab-secundario md:hidden fixed right-5 w-12 h-12 bg-white text-content rounded-full flex items-center justify-center shadow-[0_6px_18px_rgba(15,23,42,0.16)] active:scale-95 transition-transform z-40 dark:bg-[#2C2C2E]">
+ <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
  </button>
 
  <!-- Botón Flotante para Añadir Músico -->
- <button id="fab-add-musico" data-admin-only class="fixed bottom-32 right-4 md:bottom-32 md:right-8 bg-action hover:bg-action/80 text-white w-14 h-14 md:w-auto md:px-6 rounded-full shadow-2xl flex items-center justify-center gap-2 transition-transform hover:scale-105 z-40 group">
+ <button id="fab-add-musico" data-admin-only aria-label="Añadir músico" class="equipo-fab fixed right-4 md:right-8 bg-action hover:bg-action/80 text-white w-14 h-14 md:w-auto md:px-6 rounded-full shadow-2xl flex items-center justify-center gap-2 transition-transform hover:scale-105 z-40 group">
  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="group-hover:rotate-90 transition-transform duration-300"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
  <span class="hidden md:block font-bold text-base">A&#241;adir M&#250;sico</span>
  </button>
@@ -1889,6 +1884,10 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
    transition-duration: 0.01ms !important;
   }
  }
+ .equipo-fab { bottom: calc(env(safe-area-inset-bottom) + 6rem); }
+ .equipo-fab-secundario { bottom: calc(env(safe-area-inset-bottom) + 10.25rem); }
+ @media (min-width: 768px) { .equipo-fab { bottom: 7rem; } }
+ @media (min-width: 1024px) { .equipo-fab { bottom: 2rem; } }
 </style>
 </Layout>
 
@@ -2097,7 +2096,7 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  const currentCount = equiposMaster ? equiposMaster.length : 0;
  
  if(headCounter) {
- headCounter.textContent = `${currentCount}/10 Equipos`;
+ headCounter.textContent = `${currentCount} de 10 equipos`;
  headCounter.classList.remove('hidden');
  }
  
