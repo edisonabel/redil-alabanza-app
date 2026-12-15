@@ -1,22 +1,26 @@
-﻿import {
-  Activity,
-  AlertTriangle,
-  AudioWaveform,
-  ChevronLeft,
-  ChevronRight,
-  FolderOpen,
-  ListMusic,
-  Pause,
-  Play,
-  Radio,
-  SkipBack,
-  SlidersVertical,
-  Smartphone,
-  Upload,
-  X,
-} from 'lucide-react';
+import {readEventArrangementForRehearsal} from '../../utils/rehearsalDeviceData';
+import {useLiveDirectorEntryCount} from '../../hooks/useLiveDirectorEntryCount';
+import {useLiveDirectorMusicalNavigation} from '../../hooks/useLiveDirectorMusicalNavigation';
+import {ENTRY_COUNT_BARS, entryCountPlan} from '../../utils/liveDirectorEntryCount';
+import {queueNumberFromKey} from '../../utils/liveDirectorEntryCount';
+import { useLiveDirectorEventAdvance, type EventPlaybackRequest, type QueueSelectionOptions } from '../../hooks/useLiveDirectorEventAdvance';
+import { useLiveDirectorSongLevel } from '../../hooks/useLiveDirectorSongLevel';
+import { VirtualClickPlayer, type VirtualClickJump } from '../../services/VirtualClickPlayer';
+import { fetchEventSongTransitions, saveEventSongTransitions } from '../../utils/liveDirectorEventTransitions';
+import { LiveDirectorSongLevel } from './live-director/LiveDirectorSongLevel';
+import { useLiveDirectorEventArrangement } from '../../hooks/useLiveDirectorEventArrangement';
+import { describeLiveDirectorError } from '../../utils/liveDirectorErrorHelp';
+import { repairArrangementWithoutInstructions } from '../../utils/liveDirectorArrangement';
+import { useLiveDirectorArrangement } from '../../hooks/useLiveDirectorArrangement';
+import { LiveDirectorArrangementEditor } from './live-director/LiveDirectorArrangementEditor';
+import { buildSectionWavePath as buildWavePath, SECTION_WAVE_BAR_WIDTH_PX, SECTION_WAVE_BAR_GAP_PX } from '../../utils/liveDirectorSectionWave';
+import { resolveArrangement, arrangementTimeline, arrangementElapsed, arrangementSourceAt, arrangementDuration, type ArrangementEntry } from '../../utils/liveDirectorArrangement';
+import { useLiveDirectorDynamicGuide } from '../../hooks/useLiveDirectorDynamicGuide';
+import { GUIDE_INSTRUCTION_OPTIONS } from '../../utils/guideSectionCatalog';
+import { useLiveDirectorSectionJump } from '../../hooks/useLiveDirectorSectionJump';
 import { Capacitor } from '@capacitor/core';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   canUseAdvancedStreamingEngine,
   canUseSharedStreamingTelemetry,
@@ -25,10 +29,57 @@ import {
 import { useLiveDirectorManualTempoTransport } from '../../hooks/useLiveDirectorManualTempoTransport';
 import { useNativeIOSMultitrackEngine } from '../../hooks/useNativeIOSMultitrackEngine';
 import type { MultitrackEngineLoadWarning, SongStructure, TrackData } from '../../services/MultitrackEngine';
-import type { SharedStreamingTelemetry } from '../../services/StreamingMultitrackEngine';
-import { ChannelStrip, FaderThumb } from './live-director/ChannelStrip';
-import { EnsayoQueueAddCard, EnsayoQueueCard } from './live-director/EnsayoQueueCard';
+import { buildTrackOutputRouteMap, readStableStreamingTelemetryTime, toResolvedSession } from '../../utils/liveDirectorEngineSessionHelpers';
+import { LiveDirectorGroupMixer, type SavedMixGroups } from './live-director/LiveDirectorGroupMixer';
+import { LiveDirectorClickMixer } from './live-director/LiveDirectorClickMixer';
+import { type GeneratedClickSettings } from '../../utils/liveDirectorGeneratedClick';
+import {
+  DEFAULT_VIRTUAL_LEVELS,
+  VIRTUAL_CLICK_TRACK_ID,
+  VIRTUAL_GUIDE_TRACK_ID,
+  VIRTUAL_LEVELS_STORAGE_KEY,
+  isClickLikeTrack,
+  isGuideLikeTrack,
+  preparedVirtualClick,
+  readVirtualLevels,
+  type VirtualLevel,
+  type VirtualLevels,
+} from '../../utils/liveDirectorVirtualChannels';
+import { ChannelStrip } from './live-director/ChannelStrip';
+import PadPlayerPanel from './live-director/PadPlayerPanel';
+import type { KeyChangeControl } from './live-director/KeyChangePanel';
+import { newestClickPreference, readDeviceClickPreference, writeDeviceClickPreference, type ClickPreference } from '../../utils/liveDirectorClickPreference';
+import { DEFAULT_PAD_VOLUME, PAD_KITS, findPadKit, padKeyForSongKey, padUrlFor, readDevicePadKit, readPadAuto, readPadVolume, writeDevicePadKit, writePadAuto, writePadVolume, type PadKey } from '../../utils/padKits';
+import { isClickCarrierUrl } from '../../utils/silentClickCarrier.js';
+import {
+  DEFAULT_SONG_TRANSITION, SONG_BLEND_SECONDS, readSongTransitions, transitionAllowsPad, writeSongTransitions,
+  type SongTransition,
+} from '../../utils/liveDirectorSongTransitions';
+import { useLiveDirectorRehearsalDownload } from '../../hooks/useLiveDirectorRehearsalDownload';
 import { ManualTempoSongModal } from './live-director/ManualTempoSongModal';
+import { CONGREGATION_FADE_MS } from './live-director/LiveDirectorControlBits';
+import { LiveDirectorBackConfirmDialog, LiveDirectorGuideChooserDialog, LiveDirectorRedownloadConfirmDialog } from './live-director/LiveDirectorConfirmDialogs';
+import { LiveDirectorEventMixSaveStatus, LiveDirectorLoadWarningBanner, LiveDirectorSuspensionNotice, LiveDirectorTrackLimitNotice } from './live-director/LiveDirectorNotices';
+import { LiveDirectorEntryCountOverlay, LiveDirectorEventAdvanceOverlay, LiveDirectorPreparationOverlay } from './live-director/LiveDirectorOverlays';
+import { LiveDirectorAudioErrorDialog } from './live-director/LiveDirectorAudioErrorDialog';
+import { LiveDirectorStemsActionDialog } from './live-director/LiveDirectorStemsActionDialog';
+import { LiveDirectorTrackLoadDialog } from './live-director/LiveDirectorTrackLoadDialog';
+import { LiveDirectorAudioOutputDialog } from './live-director/LiveDirectorAudioOutputDialog';
+import { readAudioOutputSettings } from '../../utils/audioOutputChannels';
+import { useMonitorChannelNaming } from '../../hooks/useMonitorChannelNaming';
+import { LiveDirectorLoadPanel } from './live-director/LiveDirectorLoadPanel';
+import { LiveDirectorPortraitNotice, LiveDirectorSongRequiredNotice } from './live-director/LiveDirectorFullScreenNotices';
+import { LiveDirectorSectionControls } from './live-director/LiveDirectorSectionControls';
+import { LiveDirectorMasterFader } from './live-director/LiveDirectorMasterFader';
+import { LiveDirectorStatusControls } from './live-director/LiveDirectorStatusControls';
+import { LiveDirectorToolbarTools, type LiveDirectorBroadcastState } from './live-director/LiveDirectorToolbarTools';
+import { LiveDirectorTransportControls } from './live-director/LiveDirectorTransportControls';
+import { LiveDirectorSongOverview } from './live-director/LiveDirectorSongOverview';
+import { LiveDirectorEventQueue, type LiveDirectorQueueSong } from './live-director/LiveDirectorEventQueue';
+import { LiveDirectorSectionBar } from './live-director/LiveDirectorSectionBar';
+import { LiveDirectorSectionLane, type SectionLaneSegment } from './live-director/LiveDirectorSectionLane';
+import { LiveDirectorSectionMinimap } from './live-director/LiveDirectorSectionMinimap';
+import { LiveDirectorAutoFollowNotice, LiveDirectorNextSectionNotice, LiveDirectorSectionOffsetPanel } from './live-director/LiveDirectorSectionOverlays';
 import {
   isNativeLiveDirectorEngineAvailable,
   NativeLiveDirectorEngine,
@@ -44,7 +95,7 @@ import type {
   LiveDirectorPersistedSession,
   LiveDirectorSectionVisual,
 } from '../../utils/liveDirectorSongSession';
-import { applyLiveDirectorSectionOffset } from '../../utils/liveDirectorSongSession';
+import { applyLiveDirectorSectionOffset, resolveLiveDirectorSessionSections, resolveLiveDirectorTerminalSectionEnd, resolveLiveDirectorReaperTransportTiming } from '../../utils/liveDirectorSongSession';
 import { canOpenLiveDirectorSongLoader } from '../../utils/liveDirectorLoadAccess';
 import {
   sampleActivityEnvelope,
@@ -55,6 +106,9 @@ import {
   fetchLiveDirectorUploadPermission,
   requestLiveDirectorUploadTarget,
   saveLiveDirectorSectionOffset,
+  saveLiveDirectorGuideMode,
+  saveLiveDirectorClickPreference,
+  saveLiveDirectorPadKit,
   saveLiveDirectorSongSession,
   uploadFileToLiveDirectorTarget,
 } from '../../utils/liveDirectorUploadClient';
@@ -69,8 +123,8 @@ import {
   type LiveDirectorOutputLayout,
   type TrackOutputRoute,
 } from '../../utils/liveDirectorTrackRouting';
-import { getPadUrlForSongKey } from '../../utils/padAudio';
 import { extractCoverArtFromMp3 } from '../../utils/mp3CoverArt';
+import { supportsArrangementPreparedJump, supportsPreparedSectionJump } from '../../utils/liveDirectorEnginePolicy';
 import {
   isLiveDiagnosticsEnabled,
   logLiveDiagnostic,
@@ -86,14 +140,17 @@ import type {
   LiveDirectorManualTempo,
 } from '../../utils/liveDirectorManualSongs';
 import { getManualPulseBpm } from '../../utils/liveDirectorManualSongs';
-
-type MixerTrackMeta = {
-  id: string;
-  label: string;
-  shortLabel: string;
-  accent: string;
-  defaultVolume: number;
-};
+import { clamp, formatClock, formatCompact } from '../../utils/liveDirectorTimeFormat';
+import { isCongregationCueTrack, mixerRoleRank, stemPriorityRank } from '../../utils/liveDirectorStemPriority';
+import { MIXER_TRACKS, buildMixerTrackMeta, type MixerTrackMeta } from '../../utils/liveDirectorMixerTrackMeta';
+import {
+  INSTRUCTION_KEYS,
+  INSTRUCTION_SHIFT_KEYS,
+  pressLiveDirectorControl,
+  shouldIgnoreDragScrollTarget,
+  shouldIgnoreKeyboardShortcutTarget,
+  shouldIgnoreSectionKeyboardTarget,
+} from '../../utils/liveDirectorKeyboard';
 
 type SectionVisual = SongStructure & {
   id: string;
@@ -101,19 +158,6 @@ type SectionVisual = SongStructure & {
   accent: string;
   surface: string;
   border: string;
-};
-
-type SectionLaneSegment = {
-  section: LiveDirectorSectionVisual;
-  wavePath: string;
-  waveViewBoxWidth: number;
-  widthPx: number;
-  leftPx: number;
-  // Precomputed style variants so the render map doesn't rebuild these
-  // objects on every visual-clock tick. `activeStyle` is used when the
-  // segment is the currently-playing section; `inactiveStyle` otherwise.
-  activeStyle: CSSProperties;
-  inactiveStyle: CSSProperties;
 };
 
 type DragScrollState = {
@@ -124,18 +168,9 @@ type DragScrollState = {
   startScrollLeft: number;
 };
 
-type SurfaceView = 'mix' | 'sections';
+type SurfaceView = 'mix' | 'sections' | 'groups';
 type LiveDirectorMode = 'director' | 'ensayo';
 type LiveDirectorEngineSurface = 'web' | 'ios-native';
-
-type LiveDirectorQueueSong = {
-  id: string;
-  title: string;
-  subtitle?: string;
-  mp3?: string;
-  kind?: string;
-  manualTempo?: LiveDirectorManualTempo;
-};
 
 type LiveDirectorOperationalChip = {
   id: string;
@@ -154,6 +189,10 @@ type LiveDirectorPlaybackSnapshot = {
   currentTimeRaw?: number;
   sectionOffsetSeconds?: number;
   isPlaying: boolean;
+  // LIVE lead: the next sections in played order (arrangement jumps included), each with
+  // its start on the markers' timeline and the seconds until it plays.
+  upcoming?: Array<{ startTime: number; inSec: number }>;
+  capturedAt?: number;
 };
 
 type CapacitorBridgeLike = {
@@ -182,30 +221,44 @@ type LiveDirectorEventMixPayload = {
     enabled: boolean;
     volume: number;
   }>;
+  songLevelDb?: number;
 };
 
 type EventMixSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
-type LiveDirectorBroadcastState = 'off' | 'checking' | 'occupied' | 'active' | 'unavailable';
 
 type LiveDirectorViewProps = {
+  experimentalTools?: boolean;
+  eventId?: string;
+  eventTitle?: string;
   tracks?: TrackData[];
   sections?: Array<SectionVisual | LiveDirectorSectionVisual>;
   title?: string;
   subtitle?: string;
   bpm?: number;
+  generatedClickGrid?: Pick<GeneratedClickSettings, 'bpm' | 'originSeconds'>;
   className?: string;
   songId?: string;
   songTitle?: string;
   songMp3?: string;
+  songArtworkUrl?: string;
+  timeSignature?: { numerator: number; denominator: number };
   songKey?: string;
   initialSession?: LiveDirectorPersistedSession | null;
+  /** Cambiar tono en este evento; solo llega para administradores, director y líder asignados. */
+  eventKeyControl?: KeyChangeControl | null;
   requiresSongContext?: boolean;
   mode?: LiveDirectorMode;
   engineSurface?: LiveDirectorEngineSurface;
   maxWebActiveTracks?: number;
   queueSongs?: LiveDirectorQueueSong[];
   activeQueueSongId?: string;
-  onSelectQueueSong?: (songId: string) => void;
+  onPrepareQueueSong?: (songId:string) => Promise<LiveDirectorPersistedSession>;
+  /** Enabled stems of a queue song with its event mix, without selecting it. */
+  onResolveQueueSongTracks?: (songId:string) => Promise<TrackData[]>;
+  onSelectQueueSong?: (songId: string, options?: QueueSelectionOptions) => void;
+  autoPlayRequest?: EventPlaybackRequest | null;
+  onCancelAutoPlay?: () => void;
+  onAutoPlayHandled?: (token: number) => void;
   canAddQueueSong?: boolean;
   onAddQueueSong?: (input: LiveDirectorManualSongInput) => void;
   onRemoveQueueSong?: (songId: string) => void;
@@ -242,51 +295,21 @@ const IOS_SAFARI_WEB_MAX_ACTIVE_TRACKS = 4;
 const SAFARI_WEB_MAX_ACTIVE_TRACKS = 9;
 const WEB_ENGINE_MAX_ACTIVE_TRACKS = 11;
 const INTERNAL_PAD_TRACK_ID = '__internal-pad__';
+const DEFAULT_DEVICE_PAD_KIT = findPadKit(null).id;
 const MANUAL_CLICK_TRACK_ID = '__manual-click__';
 const DISABLE_BACKWARD_SEEK_WHILE_PLAYING = true;
+const LIVE_DIRECTOR_COMBINED_MIN_HEIGHT = 900;
+const LIVE_DIRECTOR_COMPACT_MAX_HEIGHT = 700;
+const CHAIN_MIN_PREPARE_SECONDS = 4;
+const MASTER_VOLUME_STORAGE_KEY = 'redil:live-director:master-volume:v1';
+// Preparar la siguiente canción toma unos segundos: si la última sección es más corta (un «Final» de 2
+// compases), se prepara desde la sección anterior. El cambio igual cae al final de la canción.
+const CHAIN_LEAD_SECONDS = 12;
 // The internal pad masters are intentionally lush, but their raw gain is too hot
 // for live control. Apply a fixed -8 dB trim before the pad reaches either engine.
 const INTERNAL_PAD_GAIN_TRIM = Math.pow(10, -8 / 20);
-const INTERNAL_PAD_CROSSFADE_SECONDS = 5;
+const INTERNAL_PAD_CROSSFADE_SECONDS = 6;
 const INTERNAL_PAD_CROSSFADE_MS = INTERNAL_PAD_CROSSFADE_SECONDS * 1000;
-
-// Priority buckets for auto-disabling extras when a session has more
-// enabled stems than the platform can run. Lower number = more important
-// (kept in the mix). Names are matched case-insensitively; anything not
-// matched falls into the generic bucket and loses ties to recognized
-// roles. The list mirrors the roles that are essential for live worship:
-// click → guide → rhythm section → voices → harmonic → colour.
-const STEM_PRIORITY_RULES: Array<{ rank: number; pattern: RegExp }> = [
-  { rank: 0, pattern: /\b(click|clic|clcik|tempo|metro|metronom[oe]?)\b/i },
-  { rank: 1, pattern: /\b(gu[ií]a|guide|cue|count[- ]?in|count)\b/i },
-  { rank: 2, pattern: /\b(bater[ií]a|drum|kick|snare|toms?|overhead|cymbal|hi-?hat|hat|percu)/i },
-  { rank: 3, pattern: /\b(bajo|bass)\b/i },
-  { rank: 4, pattern: /\b(voz|lead|vocal|voice|singer)\b/i },
-  { rank: 5, pattern: /\b(coros?|backing|bv|harmon[ií]a|harmony)\b/i },
-  { rank: 6, pattern: /\b(piano|keys?|rhodes|organ[oa]?|synth|wurl)\b/i },
-  { rank: 7, pattern: /\b(guit(arra)?|gtr|ac[uú]stica|el[eé]ctrica)\b/i },
-  { rank: 8, pattern: /\b(pad|strings?|cuerda|orchestr|viol)/i },
-  { rank: 9, pattern: /\b(fx|sfx|efecto|effect)/i },
-];
-
-function stemPriorityRank(track: { name?: string; label?: string; id?: string }): number {
-  const haystack = `${track.label ?? ''} ${track.name ?? ''} ${track.id ?? ''}`.toLowerCase();
-  for (const rule of STEM_PRIORITY_RULES) {
-    if (rule.pattern.test(haystack)) return rule.rank;
-  }
-  return 10;
-}
-
-function isCongregationCueTrack(track: { name?: string; label?: string; id?: string }): boolean {
-  return stemPriorityRank(track) <= 1;
-}
-
-function mixerRoleRank(track: { name?: string; label?: string; id?: string }): number {
-  const priority = stemPriorityRank(track);
-  if (priority === 0) return 0;
-  if (priority === 1) return 1;
-  return 2;
-}
 
 type MixerTrackView = MixerTrackMeta & {
   volume: number;
@@ -300,26 +323,6 @@ type MixerTrackView = MixerTrackMeta & {
   outputRoute: TrackOutputRoute;
   showRouteFlip: boolean;
 };
-
-const MIXER_TRACKS: MixerTrackMeta[] = [
-  { id: 'click', label: 'Click', shortLabel: 'CLK', accent: '#5ccfe6', defaultVolume: 0.34 },
-  { id: 'guide', label: 'Guide', shortLabel: 'GDE', accent: '#73d1f8', defaultVolume: 0.72 },
-  { id: 'cues', label: 'Cues', shortLabel: 'CUE', accent: '#95b7ff', defaultVolume: 0.62 },
-  { id: 'drums', label: 'Drums', shortLabel: 'DRM', accent: '#66d4f0', defaultVolume: 0.83 },
-  { id: 'percussion', label: 'Percussion', shortLabel: 'PRC', accent: '#80d7e6', defaultVolume: 0.72 },
-  { id: 'bass', label: 'Bass', shortLabel: 'BSS', accent: '#7bd8ef', defaultVolume: 0.76 },
-  { id: 'synth-bass', label: 'Synth Bass', shortLabel: 'SB', accent: '#73dfe9', defaultVolume: 0.7 },
-  { id: 'acoustic-gtr', label: 'Acoustic Gtr', shortLabel: 'AG', accent: '#6ed0eb', defaultVolume: 0.69 },
-  { id: 'electric-gtr', label: 'Electric Gtr', shortLabel: 'EG', accent: '#77d9f4', defaultVolume: 0.63 },
-  { id: 'keys', label: 'Keys', shortLabel: 'KEY', accent: '#81ddf5', defaultVolume: 0.74 },
-  { id: 'piano', label: 'Piano', shortLabel: 'PNO', accent: '#8be1fb', defaultVolume: 0.72 },
-  { id: 'organ', label: 'Organ', shortLabel: 'ORG', accent: '#7ed8e7', defaultVolume: 0.68 },
-  { id: 'pad', label: 'Pad', shortLabel: 'PAD', accent: '#99c6ff', defaultVolume: 0.66 },
-  { id: 'strings', label: 'Strings', shortLabel: 'STR', accent: '#a992ff', defaultVolume: 0.66 },
-  { id: 'synth', label: 'Synth', shortLabel: 'SYN', accent: '#8fe1ff', defaultVolume: 0.68 },
-  { id: 'background-vocals', label: 'Background Vocals', shortLabel: 'BGV', accent: '#f29fd3', defaultVolume: 0.78 },
-  { id: 'choir', label: 'Choir', shortLabel: 'CHR', accent: '#ffb2d0', defaultVolume: 0.76 },
-];
 
 const DEFAULT_SECTIONS: SectionVisual[] = [
   { id: 'intro', name: 'Intro', shortLabel: 'I', startTime: 0, endTime: 4, accent: '#7cc7ea', surface: 'rgba(33, 42, 48, 0.9)', border: 'rgba(124, 199, 234, 0.25)' },
@@ -335,256 +338,36 @@ const SECTION_LANE_MIN_WIDTH_PX = 118;
 const SECTION_LANE_GAP_PX = 14;
 const SECTION_LANE_PLAYHEAD_MIN_OFFSET_PX = 92;
 const SECTION_LANE_PLAYHEAD_MAX_OFFSET_PX = 360;
-const SECTION_WAVE_BAR_WIDTH_PX = 6;
-const SECTION_WAVE_BAR_GAP_PX = 4;
 const SECTION_WAVE_BAR_INSET_PX = 16;
 const SECTION_WAVE_BAR_MIN_COUNT = 7;
 const SECTION_TRANSITION_FADE_OUT_MS = 170;
 const SECTION_TRANSITION_FADE_IN_MS = 180;
-const CONGREGATION_FADE_MS = 5000;
 const SECTIONS_AUTO_FOLLOW_RESUME_MS = 5000;
 const SECTION_DRAG_CLICK_SUPPRESS_THRESHOLD_PX = 8;
 const SEQUENCE_FILE_ACCEPT = LIVE_DIRECTOR_M4A_ACCEPT;
 
-const CONTROL_CARD =
-  'ui-pressable-soft flex items-center justify-center rounded-[1.55rem] border border-white/8 bg-[linear-gradient(180deg,rgba(26,27,29,0.96),rgba(17,18,20,0.96))] shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_24px_40px_rgba(0,0,0,0.25)] transition-all duration-200';
-
-function KeyboardHint({ children }: { children: string }) {
-  return (
-    <span className="pointer-events-none absolute right-1.5 top-1.5 z-10 rounded-md border border-white/12 bg-black/58 px-1.5 py-0.5 text-[0.5rem] font-black leading-none text-white/76 opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
-      {children}
-    </span>
-  );
-}
-
-function CongregationFadeIcon({ muted, fading }: { muted: boolean; fading: boolean }) {
-  const fillClip = muted ? 'inset(0 100% 0 0)' : 'inset(0 0% 0 0)';
-
-  return (
-    <span className="relative block h-7 w-9" aria-hidden="true">
-      <svg viewBox="0 0 36 28" className="absolute inset-0 h-full w-full text-white/28">
-        <path
-          d="M4 4 C10 4 12 8 17 13 C22 18 26 21 32 22"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-        />
-        <path d="M4 4 C10 4 12 8 17 13 C22 18 26 21 32 22 L32 24 L4 24 Z" fill="currentColor" opacity="0.2" />
-        <path d="M4 24 H32" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
-      <svg
-        viewBox="0 0 36 28"
-        className={`absolute inset-0 h-full w-full text-cyan-200 ${fading ? 'drop-shadow-[0_0_7px_rgba(129,221,245,0.62)]' : ''}`}
-        style={{
-          clipPath: fillClip,
-          transitionProperty: 'clip-path',
-          transitionDuration: `${CONGREGATION_FADE_MS}ms`,
-          transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)',
-        }}
-      >
-        <path
-          d="M4 4 C10 4 12 8 17 13 C22 18 26 21 32 22"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-        />
-        <path d="M4 4 C10 4 12 8 17 13 C22 18 26 21 32 22 L32 24 L4 24 Z" fill="currentColor" opacity="0.34" />
-        <path d="M4 24 H32" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
-    </span>
-  );
-}
-
-const GENERIC_TRACK_ACCENTS = ['#81ddf5', '#7ed8e7', '#9f7cff', '#43c477', '#c98bff', '#73d1f8'];
-const TRACK_META_BY_ID = new Map(MIXER_TRACKS.map((track) => [track.id, track]));
 const PASSIVE_LIVE_SYNC_SNAPSHOT_INTERVAL_MS = 250;
 const PASSIVE_TELEMETRY_UI_INTERVAL_MS = 1000 / 24;
 
-const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
-
-const formatClock = (timeInSeconds: number) => {
-  const safeValue = Math.max(0, Math.floor(timeInSeconds));
-  const minutes = Math.floor(safeValue / 60);
-  const seconds = safeValue % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-};
-
-const formatCompact = (timeInSeconds: number) => {
-  const safeValue = Math.max(0, Math.floor(timeInSeconds));
-  const minutes = Math.floor(safeValue / 60);
-  const seconds = safeValue % 60;
-  return `${minutes}:${String(seconds).padStart(2, '0')}`;
-};
-
-const readStableStreamingTelemetryTime = (telemetry: SharedStreamingTelemetry) => {
-  let before = 0;
-  let after = 0;
-  let currentTime = 0;
-
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    before = Atomics.load(telemetry.sequence, 0);
-    currentTime = telemetry.currentTime[0] || 0;
-    after = Atomics.load(telemetry.sequence, 0);
-
-    if (before === after && before % 2 === 0) {
-      break;
-    }
-  }
-
-  return currentTime;
-};
-
-const shouldIgnoreDragScrollTarget = (target: EventTarget | null) => {
-  return target instanceof Element &&
-    Boolean(
-      target.closest(
-        'button, input, a, label, textarea, select, [role="button"], [role="slider"], [data-no-drag-scroll="true"]',
-      ),
-    );
-};
-
-const shouldIgnoreKeyboardShortcutTarget = (target: EventTarget | null) => {
-  return target instanceof Element &&
-    Boolean(
-      target.closest(
-        'input, textarea, select, button, a, [contenteditable="true"], [role="textbox"], [data-live-director-shortcuts="off"]',
-      ),
-    );
-};
-
-const shouldIgnoreSectionKeyboardTarget = (target: EventTarget | null) => {
-  return target instanceof Element &&
-    Boolean(
-      target.closest(
-        'input, textarea, select, [contenteditable="true"], [role="textbox"], [role="slider"], [data-live-director-shortcuts="off"]',
-      ),
-    );
-};
-
-const buildWaveBars = (seed: number, count = 24) =>
-  Array.from({ length: count }, (_, index) => {
-    const value = Math.abs(Math.sin((index + 1) * (seed + 1) * 0.58));
-    return 18 + value * 72;
-  });
-
-const buildWavePath = (seed: number, count: number) => {
-  const barStride = SECTION_WAVE_BAR_WIDTH_PX + SECTION_WAVE_BAR_GAP_PX;
-  const bottom = 96;
-  const bars = buildWaveBars(seed, count);
-
-  return {
-    path: bars
-      .map((height, index) => {
-        const x = index * barStride + SECTION_WAVE_BAR_WIDTH_PX / 2;
-        return `M${x.toFixed(1)} ${bottom}V${Math.max(4, bottom - height).toFixed(1)}`;
-      })
-      .join(' '),
-    viewBoxWidth: Math.max(
-      SECTION_WAVE_BAR_WIDTH_PX,
-      count * barStride - SECTION_WAVE_BAR_GAP_PX,
-    ),
-  };
-};
-
-const getTrackBaseId = (trackId: string) => trackId.replace(/-\d+$/, '');
-
-const buildShortTrackLabel = (value: string) => {
-  const words = String(value || '')
-    .split(/\s+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-  if (words.length === 0) {
-    return 'TRK';
-  }
-
-  if (words.length === 1) {
-    return words[0].slice(0, 3).toUpperCase();
-  }
-
-  return words
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || '')
-    .join('');
-};
-
-const buildMixerTrackMeta = (
-  track: Pick<TrackData, 'id' | 'name' | 'volume'>,
-  index: number,
-): MixerTrackMeta => {
-  const baseId = getTrackBaseId(track.id);
-  const knownMeta = TRACK_META_BY_ID.get(baseId);
-
-  if (knownMeta) {
-    return {
-      ...knownMeta,
-      id: track.id,
-      label: track.name || knownMeta.label,
-    };
-  }
-
-  return {
-    id: track.id,
-    label: track.name || `Track ${index + 1}`,
-    shortLabel: buildShortTrackLabel(track.name || track.id),
-    accent: GENERIC_TRACK_ACCENTS[index % GENERIC_TRACK_ACCENTS.length],
-    defaultVolume: track.volume,
-  };
-};
-
-const buildTrackOutputRouteMap = (
-  tracks: Array<Pick<TrackData, 'id' | 'name' | 'sourceFileName' | 'outputRoute'>>,
-  layout: LiveDirectorOutputLayout = 'guide-left',
-): Record<string, TrackOutputRoute> => (
-  tracks.reduce<Record<string, TrackOutputRoute>>((routes, track) => {
-    routes[track.id] = resolveTrackOutputRouteForLayout(track, layout);
-    return routes;
-  }, {})
-);
-
-const toResolvedSession = (
-  session: LiveDirectorPersistedSession,
-): LiveDirectorResolvedSession => ({
-  songId: session.songId,
-  mode: session.mode,
-  sessionLabel: session.songTitle || 'Saved Session',
-  tracks: session.tracks.map((track) => ({
-    id: track.id,
-    name: track.name,
-    url: track.url,
-    iosUrl: track.iosUrl,
-    nativeUrl: track.nativeUrl,
-    optimizedUrl: track.optimizedUrl,
-    cafUrl: track.cafUrl,
-    pcmUrl: track.pcmUrl,
-    volume: track.volume,
-    isMuted: track.isMuted,
-    enabled: track.enabled !== false,
-    sourceFileName: track.sourceFileName,
-    outputRoute: resolveTrackOutputRoute(track),
-    activityEnvelope: track.activityEnvelope,
-  })),
-  objectUrls: [],
-  unmatchedFiles: session.unmatchedFiles || [],
-  sectionOffsetSeconds: Number.isFinite(Number(session.sectionOffsetSeconds))
-    ? Number(session.sectionOffsetSeconds)
-    : 0,
-});
-
 export function LiveDirectorView({
+  experimentalTools = false,
   tracks,
   sections = DEFAULT_SECTIONS,
   title = 'Sunday AM',
   subtitle = 'Battle Belongs',
-  bpm = 81,
+  bpm: catalogBpm = 81,
+  generatedClickGrid: catalogClickGrid,
   className = '',
+  eventId = '',
+  eventTitle = '',
   songId = '',
   songTitle = '',
   songMp3 = '',
+  songArtworkUrl = '',
+  timeSignature: catalogTimeSignature,
   songKey = '',
   initialSession = null,
+  eventKeyControl = null,
   requiresSongContext = false,
   mode = 'director',
   engineSurface = 'web',
@@ -592,6 +375,11 @@ export function LiveDirectorView({
   queueSongs = EMPTY_QUEUE_SONGS,
   activeQueueSongId = '',
   onSelectQueueSong,
+  onPrepareQueueSong,
+  onResolveQueueSongTracks,
+  autoPlayRequest = null,
+  onCancelAutoPlay,
+  onAutoPlayHandled,
   canAddQueueSong = false,
   onAddQueueSong,
   onRemoveQueueSong,
@@ -626,7 +414,10 @@ export function LiveDirectorView({
   const singleStemInputRef = useRef<HTMLInputElement | null>(null);
   const sectionsLaneScrollRef = useRef<HTMLDivElement | null>(null);
   const sectionsLaneScrollLeftRef = useRef(0);
+  const passiveSectionIndexRef = useRef<number | null>(null);
+  const [passiveActiveSectionIndex, setPassiveActiveSectionIndex] = useState<number | null>(null);
   const sectionsMinimapViewportRef = useRef<HTMLDivElement | null>(null);
+  const updateSectionsMinimapViewportRef = useRef<((scrollLeft: number) => void) | null>(null);
   const sectionsDragStateRef = useRef<DragScrollState>({
     active: false,
     captured: false,
@@ -670,6 +461,7 @@ export function LiveDirectorView({
     handleToggleGuideTrackRoute: (trackId: string) => void;
     setIsPadActive: (value: boolean | ((previous: boolean) => boolean)) => void;
     isPadActive: boolean;
+    setVirtualLevel: (kind: keyof VirtualLevels, change: (level: VirtualLevel) => VirtualLevel) => void;
   } | null>(null);
   const channelStripCallbacksRef = useRef<Map<string, {
     onVolumeChange: (volume: number) => void;
@@ -677,8 +469,8 @@ export function LiveDirectorView({
     onSolo: () => void;
     onToggleOutputRoute: () => void;
   }>>(new Map());
-  const masterVolumeRef = useRef(0.82);
-  const appliedMasterVolumeRef = useRef(0.82);
+  const masterVolumeRef = useRef(experimentalTools ? 1 : 0.82);
+  const appliedMasterVolumeRef = useRef(experimentalTools ? 1 : 0.82);
   const masterVolumeFadeFrameRef = useRef<number | null>(null);
   const masterVolumeFadeResolveRef = useRef<(() => void) | null>(null);
   const congregationMutedRef = useRef(false);
@@ -701,6 +493,15 @@ export function LiveDirectorView({
   const passiveMixerLevelRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const passiveSectionPlayheadRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const passiveMinimapPlayheadRef = useRef<HTMLDivElement | null>(null);
+  // Mapa de secciones (barra de toda la canción bajo el carril): desplegable y oculto por defecto para
+  // ganar alto y quitar ruido. Se recuerda en este dispositivo.
+  const [showSectionMap, setShowSectionMap] = useState(() => {
+    try { return typeof localStorage !== 'undefined' && localStorage.getItem('live-director:section-map') === 'open'; } catch { return false; }
+  });
+  const toggleSectionMap = useCallback(() => setShowSectionMap(previous => {
+    try { localStorage.setItem('live-director:section-map', previous ? 'closed' : 'open'); } catch { /* solo se pierde el recuerdo */ }
+    return !previous;
+  }), []);
   const passiveFpsMonitorRef = useRef({
     lastSampleAt: 0,
     frames: 0,
@@ -731,9 +532,12 @@ export function LiveDirectorView({
   const [hasResolvedEngineCapability, setHasResolvedEngineCapability] = useState(false);
   const passiveStreamingTelemetryEnabled =
     !isIOSNativeEngineSurface && useStreamingEngine && canUseSharedStreamingTelemetry();
+  // Multicanal solo en el Live Director: abierto desde Ensayar suena en estéreo por la salida del sistema.
+  const usesAudioOutputSettings = mode !== 'ensayo';
   const webMultitrackEngine = useMultitrackEngine({
     useStreamingEngine,
     passiveTelemetry: passiveStreamingTelemetryEnabled,
+    useAudioOutputSettings: usesAudioOutputSettings,
   });
   const nativeIOSMultitrackEngine = useNativeIOSMultitrackEngine();
   const selectedMultitrackEngine = isIOSNativeEngineSurface
@@ -849,6 +653,30 @@ export function LiveDirectorView({
   const unlockAudioForUserGesture = 'unlockAudioForUserGesture' in selectedMultitrackEngine
     ? selectedMultitrackEngine.unlockAudioForUserGesture
     : async () => {};
+  const eventAdvanceRef = useRef<{ cancel: () => boolean; complete: () => void } | null>(null);
+  const eventArrangementBlockedRef = useRef(false);
+  const musicalNavigationRef = useRef<{cancel:()=>boolean}|null>(null);
+  const musicalNavigationPendingRef = useRef(false);
+  const sectionJumpActiveRef = useRef(false);
+  const entryCountCancelRef = useRef<(() => boolean) | null>(null);
+  const entryCountStartRef = useRef<(() => Promise<void>) | null>(null);
+  const entryCountNeedsRef = useRef<(() => boolean) | null>(null);
+  const cancelGestureConsumedRef = useRef(false);
+  const cancelAutomaticAdvancePointer = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    // A new physical gesture always clears any click left over from cancellation.
+    cancelGestureConsumedRef.current = false;
+    if (!eventAdvanceRef.current?.cancel()) return;
+    cancelGestureConsumedRef.current = true;
+    event.preventDefault(); event.stopPropagation();
+  }, []);
+  const cancelAutomaticAdvanceClick = useCallback((event: import('react').MouseEvent<HTMLDivElement>) => {
+    const consumed = cancelGestureConsumedRef.current;
+    cancelGestureConsumedRef.current = false;
+    if (!consumed && !eventAdvanceRef.current?.cancel()) return;
+    event.preventDefault(); event.stopPropagation();
+  }, []);
+  const currentSessionPreparedRef = useRef(false);
+  const prepareArrangementPlayRef = useRef<(() => boolean) | null>(null);
   const isTransportCueBusyRef = useRef(false);
   const getVisualClockTime = useCallback(() => (
     isManualTempoMode
@@ -857,7 +685,9 @@ export function LiveDirectorView({
   ), [isManualTempoMode, manualTempoTransport.getCurrentTimeSnapshot, selectedMultitrackEngine]);
 
   const handleTogglePlaybackFromGesture = useCallback(() => {
-    if (isTransportCueBusyRef.current) {
+    if (eventAdvanceRef.current?.cancel()) return;
+    if (entryCountCancelRef.current?.()) return;
+    if (!currentSessionPreparedRef.current || isTransportCueBusyRef.current || eventArrangementBlockedRef.current) {
       return;
     }
 
@@ -866,16 +696,22 @@ export function LiveDirectorView({
       return;
     }
 
+    // Aquí, dentro del gesto (iOS lo exige): el pad entra suave bajo el conteo o el primer compás.
+    autoPadStartRef.current();
+
     if (isManualTempoMode) {
-      if (autoStartPadWithTransport) {
-        autoPadStartRef.current();
-      }
       void play().catch((error) => {
         console.warn('[LiveDirectorView] No se pudo iniciar el click manual.', error);
       });
       return;
     }
 
+    if (prepareArrangementPlayRef.current?.()) return;
+    if (entryCountNeedsRef.current?.() && entryCountStartRef.current) {
+      void unlockAudioForUserGesture();
+      void entryCountStartRef.current().catch(error => { if(error?.name !== 'AbortError') console.warn('[LiveDirectorView] Entry count failed.',error); });
+      return;
+    }
     const contextUnlockPromise = unlockAudioForUserGesture();
     const sessionUnlockPromise = audioSessionService.unlockFromUserGesture();
 
@@ -886,7 +722,7 @@ export function LiveDirectorView({
       console.warn('[LiveDirectorView] No se pudo iniciar reproducción tras el gesto.', error);
     });
     void Promise.allSettled([contextUnlockPromise, sessionUnlockPromise]);
-  }, [autoStartPadWithTransport, isManualTempoMode, isPlaying, pause, play, unlockAudioForUserGesture]);
+  }, [isManualTempoMode, isPlaying, pause, play, unlockAudioForUserGesture]);
 
   useEffect(() => {
     visualClockReaderRef.current = getVisualClockTime;
@@ -914,7 +750,8 @@ export function LiveDirectorView({
     stopEngineRef.current = stopEngine;
   }, [initializeEngine, stopEngine]);
 
-  const transportIdentity = `${String(activeQueueSongId || songId || '').trim()}:${isManualTempoMode ? 'tempo' : 'stems'}`;
+  const transportIdentity = `${eventId}:${String(activeQueueSongId || songId || '').trim()}:${isManualTempoMode ? 'tempo' : 'stems'}`;
+  const transportIdentityRef = useRef(transportIdentity); transportIdentityRef.current = transportIdentity;
   useEffect(() => {
     autoPadStartedForTransportRef.current = '';
     setOutputLayout('guide-left');
@@ -976,6 +813,17 @@ export function LiveDirectorView({
   const [isPortrait, setIsPortrait] = useState(false);
   const [isCompactLandscape, setIsCompactLandscape] = useState(false);
   const [isUltraCompactLandscape, setIsUltraCompactLandscape] = useState(false);
+  // Teléfono en horizontal: la tira de canciones se abre con «Canciones» (como la lista de Playback)
+  // para que los faders y la columna lateral quepan completos.
+  const [showPhoneSongStrip, setShowPhoneSongStrip] = useState(false);
+  const [hasFinePointer, setHasFinePointer] = useState(false);
+  useEffect(() => {
+    const query = typeof window.matchMedia === 'function' ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
+    if (!query) return;
+    const update = () => setHasFinePointer(query.matches);
+    update(); query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  }, []);
   const [isNativeIosShell, setIsNativeIosShell] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -992,6 +840,10 @@ export function LiveDirectorView({
   const [manualSession, setManualSession] = useState<LiveDirectorResolvedSession | null>(
     initialSession ? toResolvedSession(initialSession) : null,
   );
+  const reaperTransport = !isManualTempoMode ? resolveLiveDirectorReaperTransportTiming(manualSession) : null;
+  const bpm = reaperTransport?.bpm ?? catalogBpm;
+  const generatedClickGrid = reaperTransport?.clickGrid ?? catalogClickGrid;
+  const timeSignature = reaperTransport?.timeSignature ?? catalogTimeSignature;
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sectionOffsetSaveError, setSectionOffsetSaveError] = useState<string | null>(null);
   const [dismissedLoadWarningKey, setDismissedLoadWarningKey] = useState<string | null>(null);
@@ -1004,6 +856,7 @@ export function LiveDirectorView({
   } | null>(null);
   const [dismissedTrackLimitNoticeKey, setDismissedTrackLimitNoticeKey] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => { passiveSectionIndexRef.current = null; setPassiveActiveSectionIndex(null); }, [songId, reloadKey]);
   const [isInitializingSession, setIsInitializingSession] = useState(false);
   const [isSectionSeekBusy, setIsSectionSeekBusy] = useState(false);
   const [canManageLiveDirectorUploads, setCanManageLiveDirectorUploads] = useState(!hasPersistedSongContext);
@@ -1013,6 +866,7 @@ export function LiveDirectorView({
   // When the user taps Back while audio is playing, defer the navigation and
   // show a confirmation modal. Prevents disastrous accidental exits live.
   const [showBackConfirm, setShowBackConfirm] = useState(false);
+  const [showRedownloadConfirm, setShowRedownloadConfirm] = useState(false);
   const [showManualTempoModal, setShowManualTempoModal] = useState(false);
 
   useEffect(() => {
@@ -1037,6 +891,7 @@ export function LiveDirectorView({
   }, []);
 
   const exitLiveDirector = useCallback(async () => {
+    eventAdvanceRef.current?.cancel();
     setShowBackConfirm(false);
     if (usesEventMixPersistence) {
       eventMixFlushRef.current();
@@ -1083,9 +938,47 @@ export function LiveDirectorView({
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [mutedTrackIds, setMutedTrackIds] = useState<Set<string>>(new Set());
   const [outputLayout, setOutputLayout] = useState<LiveDirectorOutputLayout>('guide-left');
+  const [showAudioOutputDialog, setShowAudioOutputDialog] = useState(false);
+  const outputLayoutRef = useRef(outputLayout); outputLayoutRef.current = outputLayout;
+  const [virtualLevels, setVirtualLevels] = useState<VirtualLevels>(readVirtualLevels);
+  const virtualLevelsRef = useRef(virtualLevels); virtualLevelsRef.current = virtualLevels;
+  const setVirtualLevel = useCallback((kind: keyof VirtualLevels, change: (level: VirtualLevel) => VirtualLevel) => {
+    setVirtualLevels(previous => {
+      const next = { ...previous, [kind]: change(previous[kind]) };
+      try { localStorage.setItem(VIRTUAL_LEVELS_STORAGE_KEY, JSON.stringify(next)); } catch { /* vale para esta sesión */ }
+      return next;
+    });
+  }, []);
+  // Lo que suena por los canales digitales: su fader, su silencio y su lado (como la guía o el click de siempre).
+  const readVirtualState = (kind: keyof VirtualLevels) => () => {
+    const level = virtualLevelsRef.current[kind];
+    return { gain: level.muted ? 0 : level.volume, route: resolveTrackOutputRouteForLayout({ id: kind, name: kind === 'guide' ? 'Guide' : 'Click' }, outputLayoutRef.current) };
+  };
   const [trackOutputRoutes, setTrackOutputRoutes] = useState<Record<string, TrackOutputRoute>>({});
   const [soloTrackIds, setSoloTrackIds] = useState<Set<string>>(() => new Set());
-  const [masterVolume, setMasterVolumeState] = useState(0.82);
+  // El Master es la salida de este equipo: se recuerda en el equipo.
+  const [masterVolume, setMasterVolumeState] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem(MASTER_VOLUME_STORAGE_KEY) ?? Number.NaN);
+      if (Number.isFinite(saved) && saved >= 0 && saved <= 1) return saved;
+    } catch { /* sin almacenamiento: el nivel de siempre */ }
+    return experimentalTools ? 1 : 0.82;
+  });
+  useEffect(() => {
+    try { localStorage.setItem(MASTER_VOLUME_STORAGE_KEY, String(masterVolume)); } catch { /* vale para esta sesión */ }
+  }, [masterVolume]);
+  const [masterMeterTarget, setMasterMeterTarget] = useState<HTMLDivElement | null>(null);
+  const songLevel = useLiveDirectorSongLevel(`${eventId || 'independent'}:${songId || activeQueueSongId || songTitle}`,
+    usesEventMixPersistence ? (initialSession as { songLevelDb?: number } | null | undefined)?.songLevelDb : undefined);
+  // Nivel canción va en la mezcla del evento: al moverlo se guarda como un fader más.
+  const songLevelDbRef = useRef(songLevel.db);
+  useEffect(() => {
+    if (songLevelDbRef.current === songLevel.db) return undefined;
+    songLevelDbRef.current = songLevel.db;
+    if (!usesEventMixPersistence) return undefined;
+    const timer = window.setTimeout(() => eventMixFlushRef.current(), 400);
+    return () => window.clearTimeout(timer);
+  }, [songLevel.db, usesEventMixPersistence]);
   const [congregationFadeState, setCongregationFadeState] = useState<
     'normal' | 'fading-out' | 'muted' | 'fading-in'
   >('normal');
@@ -1103,6 +996,7 @@ export function LiveDirectorView({
   const [isReturnToStartBusy, setIsReturnToStartBusy] = useState(false);
   const isTransportCueBusy = isReturnToStartBusy || isSectionSeekBusy;
   isTransportCueBusyRef.current = isTransportCueBusy;
+  useEffect(() => { setIsReturnToStartBusy(false); isTransportCueBusyRef.current = false; }, [transportIdentity]);
   const offsetModalInitialValueRef = useRef<number | null>(null);
   const [isPadActive, setIsPadActive] = useState(false);
 
@@ -1111,7 +1005,8 @@ export function LiveDirectorView({
       setSurfaceView('mix');
     }
   }, [isManualTempoMode]);
-  const [internalPadVolumeState, setInternalPadVolumeState] = useState(0.34);
+  const [internalPadVolumeState, setInternalPadVolumeState] = useState(DEFAULT_PAD_VOLUME);
+  useEffect(() => { setInternalPadVolumeState(readPadVolume()); }, []);
   const [songCoverArtUrl, setSongCoverArtUrl] = useState<string | null>(null);
   const [queueSongCoverArtMap, setQueueSongCoverArtMap] = useState<Record<string, string | null>>({});
   const getLivePlaybackTime = useCallback(() => {
@@ -1144,20 +1039,41 @@ export function LiveDirectorView({
     0,
     1,
   );
-  const resolvedPadUrl = useMemo(() => getPadUrlForSongKey(songKey), [songKey]);
+  // Kits de pads: el de la canción (si tiene uno guardado) o el elegido en este equipo. Con LINK el pad
+  // sigue la tonalidad de cada canción; tocar otra tonalidad en el Pad Player lo suelta.
+  const [devicePadKitId, setDevicePadKitId] = useState(DEFAULT_DEVICE_PAD_KIT);
+  useEffect(() => { setDevicePadKitId(readDevicePadKit()); }, []);
+  const [padKitChoice, setPadKitChoice] = useState<{ songId: string; kitId: string | null } | null>(null);
+  const songPadKitId = padKitChoice?.songId === songId ? padKitChoice.kitId : manualSession?.padKitId ?? null;
+  const activePadKit = findPadKit(songPadKitId ?? devicePadKitId);
+  const [padLinked, setPadLinked] = useState(true);
+  const [padManualKey, setPadManualKey] = useState<PadKey | null>(null);
+  const songPadKey = useMemo(() => padKeyForSongKey(songKey), [songKey]);
+  const selectedPadKey = padLinked ? songPadKey : padManualKey ?? songPadKey;
+  const resolvedPadUrl = useMemo(() => padUrlFor(activePadKit.id, selectedPadKey), [activePadKit.id, selectedPadKey]);
+  const [padAutoEnabled, setPadAutoEnabled] = useState(true);
+  useEffect(() => { setPadAutoEnabled(readPadAuto()); }, []);
+  const padAutoEnabledRef = useRef(padAutoEnabled); padAutoEnabledRef.current = padAutoEnabled;
+  const [showPadPlayer, setShowPadPlayer] = useState(false);
+  // Mantener PAD abre el Pad Player; el toque corto sigue prendiendo y apagando el pad.
+  const padHoldRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; opened: boolean }>({ timer: null, opened: false });
+  const [padPlayerNotice, setPadPlayerNotice] = useState('');
   const shouldUseNativePadBridge = Boolean(isIOSNativeEngineSurface && isEnsayoMode && resolvedPadUrl);
   const setPadActiveFromGesture = useCallback((
     nextValue: boolean | ((previous: boolean) => boolean),
+    // El Pad Player enciende el pad ya en la tonalidad tocada (el estado cambia después del render).
+    startUrl?: string | null,
   ) => {
     const resolvedNextValue = typeof nextValue === 'function'
       ? nextValue(isPadActive)
       : nextValue;
+    const gestureUrl = startUrl ?? resolvedPadUrl;
 
-    if (resolvedNextValue && !isIOSNativeEngineSurface && resolvedPadUrl) {
+    if (resolvedNextValue && !isIOSNativeEngineSurface && gestureUrl) {
       // Start while WebKit still recognizes the tap/key as a user gesture.
-      padGestureStartUrlRef.current = resolvedPadUrl;
+      padGestureStartUrlRef.current = gestureUrl;
       void independentPadPlayerRef.current?.switchTo(
-        resolvedPadUrl,
+        gestureUrl,
         effectiveInternalPadVolume,
       ).then((result) => {
         if (result.status === 'failed') {
@@ -1171,10 +1087,20 @@ export function LiveDirectorView({
     }
     setIsPadActive(resolvedNextValue);
   }, [effectiveInternalPadVolume, isIOSNativeEngineSurface, isPadActive, resolvedPadUrl]);
+  // El pad a mano decide también lo automático: apagado queda apagado en este equipo; prendido vuelve a entrar solo.
+  const setPadByUser = useCallback((
+    nextValue: boolean | ((previous: boolean) => boolean),
+    startUrl?: string | null,
+  ) => {
+    const resolved = typeof nextValue === 'function' ? nextValue(isPadActive) : nextValue;
+    setPadAutoEnabled(resolved); writePadAuto(resolved);
+    autoPadOwnedByFallbackRef.current = false;
+    setPadActiveFromGesture(resolved, startUrl);
+  }, [isPadActive, setPadActiveFromGesture]);
   autoPadStartRef.current = () => {
     const songIdentity = String(activeQueueSongId || songId || '').trim();
     if (
-      !autoStartPadWithTransport
+      (!autoStartPadWithTransport && !padAutoEnabled)
       || !songIdentity
       || !resolvedPadUrl
       || isPadActive
@@ -1188,7 +1114,7 @@ export function LiveDirectorView({
     setPadActiveFromGesture(true);
   };
   useEffect(() => {
-    if (autoStartPadWithTransport || !autoPadOwnedByFallbackRef.current) {
+    if (autoStartPadWithTransport || padAutoEnabledRef.current || !autoPadOwnedByFallbackRef.current) {
       return;
     }
 
@@ -1206,7 +1132,9 @@ export function LiveDirectorView({
       `${clamp(baseRem * layoutScale, minRem, maxRem).toFixed(3)}rem`,
     [layoutScale],
   );
-  const isToolbarCompactLandscape = viewportWidth > 0 && viewportWidth < 760;
+  // Teléfono en horizontal: barra en una fila de anchos fijos. La cuadrícula por porcentajes del escritorio
+  // no alcanza para LIVE, Canciones, Editar y Stems en 22 % y los encimaba sobre el transporte.
+  const isToolbarCompactLandscape = (viewportWidth > 0 && viewportWidth < 760) || isUltraCompactLandscape;
   const headerMinWidth = useMemo(
     () => (
       isUltraCompactLandscape
@@ -1223,12 +1151,12 @@ export function LiveDirectorView({
         ? { minWidth: headerMinWidth }
         : {
           minWidth: headerMinWidth,
-          gridTemplateColumns: showLiveBroadcastControl
-            ? '33% 2% 47% 2% 16%'
-            : '35% 3% 49% 5% 8%',
+          gridTemplateColumns: experimentalTools
+            ? (showLiveBroadcastControl ? '31% 2% 43% 2% 22%' : '33% 2% 47% 2% 16%')
+            : showLiveBroadcastControl ? '33% 2% 47% 2% 16%' : '35% 3% 49% 5% 8%',
         }
     ),
-    [headerMinWidth, isToolbarCompactLandscape, showLiveBroadcastControl],
+    [experimentalTools, headerMinWidth, isToolbarCompactLandscape, showLiveBroadcastControl],
   );
   const mixerLayoutColumns = useMemo(
     () =>
@@ -1249,6 +1177,7 @@ export function LiveDirectorView({
     },
     [hasProvidedTracks, manualSession?.songId, manualSession?.tracks, songId, tracks],
   );
+  useMonitorChannelNaming(sessionTracks, usesAudioOutputSettings);
 
   const trackRouteSeedSignature = useMemo(
     () => sessionTracks
@@ -1263,9 +1192,9 @@ export function LiveDirectorView({
   );
 
   const activeTrackWarningThreshold = useMemo(() => {
-    const synchronizedStreamingActive = diagnostics
-      ? diagnostics.engineRoute === 'streaming-worker'
-      : useStreamingEngine && canRunAdvancedStreamingEngine;
+    // Runtime diagnostics change during startup and fallback. They must not
+    // change the requested track set and cancel/restart the load in progress.
+    const synchronizedStreamingActive = useStreamingEngine && canRunAdvancedStreamingEngine;
 
     if (synchronizedStreamingActive) {
       return Number.MAX_SAFE_INTEGER;
@@ -1297,7 +1226,7 @@ export function LiveDirectorView({
       return SAFARI_WEB_MAX_ACTIVE_TRACKS;
     }
     return WEB_ENGINE_MAX_ACTIVE_TRACKS;
-  }, [canRunAdvancedStreamingEngine, diagnostics, hasResolvedEngineCapability, isIOSNativeEngineSurface, maxWebActiveTracks, useStreamingEngine]);
+  }, [canRunAdvancedStreamingEngine, hasResolvedEngineCapability, isIOSNativeEngineSurface, maxWebActiveTracks, useStreamingEngine]);
   const sessionActiveTrackLimit = Math.max(1, activeTrackWarningThreshold);
   const synchronizedStreamingExpected = diagnostics
     ? diagnostics.engineRoute === 'streaming-worker'
@@ -1352,6 +1281,8 @@ export function LiveDirectorView({
       outputRoute: trackOutputRoutes[track.id] ?? resolveTrackOutputRoute(track),
     }));
   }, [activeTracks, isIOSNativeEngineSurface, trackOutputRoutes]);
+  const engineMixAtLoadEndRef = useRef({ tracks: activeEngineTracks, setVolume: setEngineTrackVolume });
+  engineMixAtLoadEndRef.current = { tracks: activeEngineTracks, setVolume: setEngineTrackVolume };
 
   const hasSessionTracks = sessionTracks.length > 0;
   const hasTrackSession = activeTracks.length > 0;
@@ -1374,12 +1305,17 @@ export function LiveDirectorView({
     && hasPersistedSongContext
     && manualSession?.mode === 'folder'
     && sessionTracks.length > 0;
-  const canManageStemSelection = canAddSingleStem;
+  const canManageStemSelection = canAddSingleStem || (experimentalTools && canToggleTrackLoad);
   const canUseStemsToolbar = canManageStemSelection || canOpenStemsActionModal;
   const isStemsToolbarActive = canToggleTrackLoad && enabledSessionTracks.length !== sessionTracks.length;
   const useWideTrackLoadModal = !isPortrait;
-  const showSectionsPanel = surfaceView === 'sections' && !isManualTempoMode;
-  const displayBpm = Number.isFinite(Number(bpm)) ? Math.max(0, Math.round(Number(bpm))) : 0;
+  // Secciones y mezcla juntas solo con pantalla de 1080 o más (≈900 px útiles con el navegador maximizado).
+  // En pantallas menores (768, 800, 900) las secciones se abren con el botón «Secciones» (V).
+  const desktopCombined = experimentalTools && !isManualTempoMode && viewportWidth >= 1100 && viewportHeight >= LIVE_DIRECTOR_COMBINED_MIN_HEIGHT;
+  const showSectionsPanel = (desktopCombined || surfaceView === 'sections') && !isManualTempoMode;
+  const showGroupsPanel = surfaceView === 'groups' && experimentalTools && !isManualTempoMode;
+  const showMixReturn = !desktopCombined && (showSectionsPanel || showGroupsPanel);
+  const displayBpm = Number.isFinite(Number(bpm)) ? Math.max(0, Math.round(Number(bpm) * 1000) / 1000) : 0;
   const canTogglePulseSubdivision = isManualTempoMode && displayBpm > 0;
   const displayedPulseBpm = canTogglePulseSubdivision
     ? getManualPulseBpm(displayBpm, manualTempoTransport.pulseSubdivision)
@@ -1389,11 +1325,6 @@ export function LiveDirectorView({
     : manualTempoTransport.pulseMultiplier === 4
       ? 'SEMICORCHEAS'
       : 'NEGRAS';
-  const compactPulseSubdivisionLabel = manualTempoTransport.pulseMultiplier === 2
-    ? 'COR.'
-    : manualTempoTransport.pulseMultiplier === 4
-      ? 'SEM.'
-      : 'NEG.';
   const bpmControlLabel = canTogglePulseSubdivision
     ? manualTempoTransport.pulseMultiplier === 2
       ? `${displayedPulseBpm} pulsos por minuto en corcheas. Tocar para volver a negras.`
@@ -1430,14 +1361,83 @@ export function LiveDirectorView({
   const sectionOffsetSeconds = Number.isFinite(Number(manualSession?.sectionOffsetSeconds))
     ? Number(manualSession?.sectionOffsetSeconds)
     : 0;
-  const resolvedSections = useMemo(
-    () =>
-      applyLiveDirectorSectionOffset(
-        (sections || DEFAULT_SECTIONS) as LiveDirectorSectionVisual[],
-        sectionOffsetSeconds,
-      ) || ((sections || DEFAULT_SECTIONS) as LiveDirectorSectionVisual[]),
-    [sectionOffsetSeconds, sections],
+  const sourceAudioDuration = selectedMultitrackEngine.getDurationSnapshot?.() ?? playbackDuration;
+  const sourceSections = useMemo(
+    () => {
+      const sessionSections = resolveLiveDirectorSessionSections(manualSession, sections)
+        || DEFAULT_SECTIONS as LiveDirectorSectionVisual[];
+      const shifted = applyLiveDirectorSectionOffset(sessionSections, sectionOffsetSeconds) || sessionSections;
+      return experimentalTools ? resolveLiveDirectorTerminalSectionEnd(shifted, sourceAudioDuration) : shifted;
+    },
+    [experimentalTools, sourceAudioDuration, sectionOffsetSeconds, sections, manualSession?.sectionMarkers],
   );
+  // RPP instructions share the section offset; they are spoken cues, never section cards.
+  const guideInstructions = useMemo(
+    () => (manualSession?.instructionMarkers || []).map(cue => ({ ...cue, startSec: Math.max(0, cue.startSec + sectionOffsetSeconds) })),
+    [manualSession?.instructionMarkers, sectionOffsetSeconds],
+  );
+
+  const eventArrangement = useLiveDirectorEventArrangement(isManualTempoMode ? '' : eventId, songId);
+  const arrangementIdentity = `${eventId}:${songId}:${reloadKey}:${sectionOffsetSeconds}`;
+  const [arrangementState, setArrangementState] = useState<{ key: string; entries: ArrangementEntry[] | null }>({ key: '', entries: null });
+  // An arrangement saved when «Baja intensidad»/«Hits» still counted as sections drops those
+  // entries (the section before them now covers them); anything else missing needs a rebuild.
+  const savedArrangementEntries = useMemo(
+    () => repairArrangementWithoutInstructions(sourceSections, eventArrangement.entries, manualSession?.instructionMarkers, sectionOffsetSeconds),
+    [sourceSections, eventArrangement.entries, manualSession?.instructionMarkers, sectionOffsetSeconds],
+  );
+  const savedArrangementBroken = Boolean(eventArrangement.entries && !savedArrangementEntries && manualSession?.songId === songId);
+  const arrangementEntries = arrangementState.key === arrangementIdentity ? arrangementState.entries : savedArrangementEntries;
+  const [showArrangementEditor, setShowArrangementEditor] = useState(false);
+  const [outdatedNoticeDismissed, setOutdatedNoticeDismissed] = useState(false);
+  useEffect(() => {
+    setShowArrangementEditor(false);
+    setOutdatedNoticeDismissed(false);
+    setArrangementState({ key: '', entries: null });
+  }, [arrangementIdentity]);
+  eventArrangementBlockedRef.current = showArrangementEditor || eventArrangement.loading || Boolean(eventArrangement.error);
+  const arrangementCursor = useRef(0);
+  const manualArrangementNavigation = useRef(false);
+  const resolvedSections = useMemo(() => arrangementEntries ? resolveArrangement(sourceSections, arrangementEntries) : sourceSections, [sourceSections, arrangementEntries]);
+  // The sections changed after the event's arrangement was saved: the song plays in its original order,
+  // and the editor starts from the old arrangement with only the sections that still exist.
+  const outdatedArrangement = arrangementState.key === arrangementIdentity ? null
+    : eventArrangement.outdatedEntries ?? (savedArrangementBroken ? eventArrangement.entries : null);
+  const outdatedArrangementDraft = useMemo(() => {
+    if (!outdatedArrangement) return null;
+    const available = new Set(sourceSections.map(section => section.id));
+    const kept = outdatedArrangement.filter(entry => available.has(entry.sectionId));
+    return kept.length ? kept : null;
+  }, [outdatedArrangement, sourceSections]);
+  const arrangementJumpRef = useRef<((target: number) => Promise<boolean | void>) | null>(null);
+  const canPrepareArrangementJumps = diagnostics?.engineRoute === 'streaming-worker' && supportsArrangementPreparedJump(readLiveBrowserCapabilities());
+  const arrangement = useLiveDirectorArrangement({
+    enabled: experimentalTools && Boolean(arrangementEntries), resetKey: `${arrangementIdentity}:${arrangementEntries?.map(entry => entry.id).join('|') ?? 'original'}`,
+    sections: resolvedSections, playing: isPlaying, ready: isReady, busy: isSectionSeekBusy || isCongregationFading,
+    cursor: arrangementCursor, manualNavigation: manualArrangementNavigation,
+    getTime: selectedMultitrackEngine.getCurrentTimeSnapshot, pause: selectedMultitrackEngine.pause,
+    prepare: canPrepareArrangementJumps ? selectedMultitrackEngine.prepareArrangementJump : undefined, cancel: selectedMultitrackEngine.cancelSectionJump,
+    jump: target => arrangementJumpRef.current?.(target) ?? Promise.resolve(false),
+    jumpLeadSeconds: SECTION_TRANSITION_FADE_OUT_MS / 1000,
+    scheduleEnd: selectedMultitrackEngine.scheduleSectionEnd,
+    onCompleted: () => eventAdvanceRef.current?.complete(),
+  });
+
+  prepareArrangementPlayRef.current = () => {
+    if (!arrangementEntries || !resolvedSections.length) return false;
+    const time = selectedMultitrackEngine.getCurrentTimeSnapshot();
+    const section = resolvedSections[arrangementCursor.current];
+    if (section && time >= section.startTime && time < section.endTime) return false;
+    const first = resolvedSections[0];
+    void Promise.allSettled([unlockAudioForUserGesture(), audioSessionService.unlockFromUserGesture()]);
+    isTransportCueBusyRef.current = true;
+    arrangement.focus(first.id);
+    const identity = transportIdentityRef.current;
+    void seekTo(first.startTime, { wasPlayingBeforeUiSeek: false }).then(() => { if (transportIdentityRef.current !== identity) return; return entryCountStartRef.current?.() ?? play(); }).catch(reason => {
+      setLoadError(reason instanceof Error ? reason.message : 'No se pudo preparar el arreglo.');
+    }).finally(() => { isTransportCueBusyRef.current = false; });
+    return true;
+  };
 
   const sectionTimelineDuration = useMemo(
     () => resolvedSections.reduce((maxTime, section) => Math.max(maxTime, section.endTime), 0),
@@ -1447,7 +1447,11 @@ export function LiveDirectorView({
     () => Math.max(sectionTimelineDuration, hasTrackSession ? playbackDuration : 0, hasTrackSession ? currentTime : 0),
     [currentTime, hasTrackSession, playbackDuration, sectionTimelineDuration],
   );
-  const sectionTimelineTailDuration = Math.max(0, playbackTimelineDuration - sectionTimelineDuration);
+  const navigationDuration = arrangementEntries ? arrangementDuration(resolvedSections) : playbackTimelineDuration;
+  const navigationSections = useMemo(() => arrangementEntries ? arrangementTimeline(resolvedSections) : resolvedSections, [arrangementEntries, resolvedSections]);
+  const getNavigationTime = useCallback((sourceTime: number) => arrangementEntries ? arrangementElapsed(resolvedSections, arrangementCursor.current, sourceTime) : sourceTime, [arrangementEntries, resolvedSections]);
+  const navigationTime = getNavigationTime(currentTime);
+  const sectionTimelineTailDuration = arrangementEntries ? 0 : Math.max(0, playbackTimelineDuration - sectionTimelineDuration);
   const sectionLaneTailWidthPx = Math.max(
     0,
     Math.ceil(sectionTimelineTailDuration * SECTION_LANE_PIXELS_PER_SECOND),
@@ -1544,6 +1548,11 @@ export function LiveDirectorView({
 
   const getSectionIndexAtTime = useCallback((timeInSeconds: number) => {
     const safeTime = Math.max(0, Number(timeInSeconds) || 0);
+    if (arrangementEntries) {
+      const index = arrangementCursor.current;
+      const section = resolvedSections[index];
+      if (section && (safeTime >= section.startTime && safeTime <= section.endTime || index === 0 && safeTime < section.startTime)) return index;
+    }
     const nextIndex = resolvedSections.findIndex(
       (section) => safeTime >= section.startTime && safeTime < section.endTime,
     );
@@ -1557,7 +1566,7 @@ export function LiveDirectorView({
     }
 
     return 0;
-  }, [resolvedSections, sectionTimelineDuration]);
+  }, [arrangementEntries, resolvedSections, sectionTimelineDuration]);
 
   const publishPlaybackSnapshot = useCallback((timeInSeconds: number, playing: boolean) => {
     if (!songId || !onPlaybackSnapshot) {
@@ -1565,15 +1574,28 @@ export function LiveDirectorView({
     }
 
     const rawTime = Math.max(0, Number(timeInSeconds) || 0);
+    const sectionIndex = getSectionIndexAtTime(rawTime);
+    const upcoming: Array<{ startTime: number; inSec: number }> = [];
+    const current = resolvedSections[sectionIndex];
+    if (playing && current && rawTime < current.endTime) {
+      let inSec = current.endTime - rawTime;
+      for (let index = sectionIndex + 1; index < resolvedSections.length && upcoming.length < 6; index += 1) {
+        const section = resolvedSections[index];
+        upcoming.push({ startTime: Math.max(0, section.startTime - sectionOffsetSeconds), inSec });
+        inSec += Math.max(0, section.endTime - section.startTime);
+      }
+    }
     onPlaybackSnapshot({
       songId,
-      sectionIndex: getSectionIndexAtTime(rawTime),
+      sectionIndex,
       currentTime: Math.max(0, rawTime - sectionOffsetSeconds),
       currentTimeRaw: rawTime,
       sectionOffsetSeconds,
       isPlaying: playing,
+      upcoming,
+      capturedAt: performance.now(),
     });
-  }, [getSectionIndexAtTime, onPlaybackSnapshot, sectionOffsetSeconds, songId]);
+  }, [getSectionIndexAtTime, onPlaybackSnapshot, resolvedSections, sectionOffsetSeconds, songId]);
 
   const getSectionLaneProgressPxAtTime = useCallback((timeInSeconds: number) => {
     const safeTime = Math.max(0, Number(timeInSeconds) || 0);
@@ -1589,7 +1611,7 @@ export function LiveDirectorView({
       return activeSegment.leftPx;
     }
 
-    if (safeTime >= sectionTimelineDuration) {
+    if (!arrangementEntries && safeTime >= sectionTimelineDuration) {
       const lastSegment = sectionLaneSegments[sectionLaneSegments.length - 1];
       const overflowDuration = Math.max(
         0,
@@ -1609,9 +1631,20 @@ export function LiveDirectorView({
     );
 
     return activeSegment.leftPx + activeSegment.widthPx * progressWithinSection;
-  }, [getSectionIndexAtTime, playbackTimelineDuration, sectionLaneSegments, sectionTimelineDuration]);
+  }, [arrangementEntries, getSectionIndexAtTime, playbackTimelineDuration, sectionLaneSegments, sectionTimelineDuration]);
 
-  const progressPercent = playbackTimelineDuration > 0 ? clamp(currentTime / playbackTimelineDuration, 0, 1) * 100 : 0;
+  const progressPercent = navigationDuration > 0 ? clamp(navigationTime / navigationDuration, 0, 1) * 100 : 0;
+
+  // Passive playback writes these labels directly. Reconcile them after
+  // pausing or changing the arrangement even when React's old text is equal.
+  useEffect(() => {
+    if (isPlaying) return;
+    if (passiveClockTextRef.current) passiveClockTextRef.current.textContent = formatClock(navigationTime);
+    const label = `${formatCompact(navigationTime)} / ${isManualTempoMode ? 'LIBRE' : formatCompact(navigationDuration)}`;
+    if (passiveCompactClockTextRef.current) passiveCompactClockTextRef.current.textContent = label;
+    if (passiveProgressTextRef.current) passiveProgressTextRef.current.textContent = label;
+    if (passiveProgressBarRef.current) passiveProgressBarRef.current.style.transform = `scaleX(${Math.max(hasTrackSession ? progressPercent / 100 : 0, hasTrackSession ? .04 : 0)})`;
+  }, [isPlaying, isManualTempoMode, navigationTime, navigationDuration, hasTrackSession, progressPercent]);
 
   const stopPassiveTelemetryLoop = useCallback(() => {
     if (passiveTelemetryFrameRef.current !== null) {
@@ -1634,6 +1667,22 @@ export function LiveDirectorView({
     };
     lastPassiveLiveSyncSnapshotAtRef.current = 0;
     lastPassiveUiFrameAtRef.current = 0;
+    // Each frame only writes values that changed; identical writes still cost
+    // style recalculation, text relayout and paint on every meter tick.
+    const writtenVuLevels = new WeakMap<HTMLElement, string>();
+    // The level variable goes on the meter bar itself, its only consumer, so a
+    // tick restyles one element instead of the whole inherited strip subtree.
+    const vuMeterTargets = new WeakMap<HTMLElement, HTMLElement>();
+    const resolveVuMeterTarget = (strip: HTMLElement) => {
+      const cached = vuMeterTargets.get(strip);
+      if (cached?.isConnected && strip.contains(cached)) return cached;
+      const meter = strip.querySelector<HTMLElement>('.live-director-track-activity-meter') ?? strip;
+      vuMeterTargets.set(strip, meter);
+      return meter;
+    };
+    const writeText = (element: HTMLElement | null, text: string) => {
+      if (element && element.textContent !== text) element.textContent = text;
+    };
 
     const drawPassiveTelemetry = (frameTime: number) => {
       passiveTelemetryFrameRef.current = window.requestAnimationFrame(drawPassiveTelemetry);
@@ -1687,9 +1736,12 @@ export function LiveDirectorView({
       const telemetry = getSharedTelemetry();
 
       if (telemetry) {
+        // Read layout before this frame's writes so it never forces a sync reflow.
+        const minimapWidth = passiveMinimapPlayheadRef.current?.parentElement?.clientWidth || 0;
         const nextTime = readStableStreamingTelemetryTime(telemetry);
-        const duration = Math.max(playbackTimelineDuration, nextTime, 0.001);
-        const progress = hasTrackSession ? clamp(nextTime / duration, 0, 1) * 100 : 0;
+        const visibleTime = getNavigationTime(nextTime);
+        const duration = Math.max(navigationDuration, visibleTime, 0.001);
+        const progress = hasTrackSession ? clamp(visibleTime / duration, 0, 1) * 100 : 0;
 
         passiveCurrentTimeRef.current = nextTime;
         if (
@@ -1707,28 +1759,27 @@ export function LiveDirectorView({
           setVisualSectionTimeState(null);
         }
 
-        if (passiveClockTextRef.current) {
-          passiveClockTextRef.current.textContent = formatClock(nextTime);
-        }
-        if (passiveCompactClockTextRef.current) {
-          passiveCompactClockTextRef.current.textContent = `${formatCompact(nextTime)} / ${formatCompact(duration)}`;
-        }
-        if (passiveProgressTextRef.current) {
-          passiveProgressTextRef.current.textContent = `${formatCompact(nextTime)} / ${formatCompact(duration)}`;
-        }
+        writeText(passiveClockTextRef.current, formatClock(visibleTime));
+        const compactProgressText = `${formatCompact(visibleTime)} / ${formatCompact(duration)}`;
+        writeText(passiveCompactClockTextRef.current, compactProgressText);
+        writeText(passiveProgressTextRef.current, compactProgressText);
         if (passiveProgressBarRef.current) {
           passiveProgressBarRef.current.style.transform = `scaleX(${Math.max(hasTrackSession ? progress / 100 : 0, hasTrackSession ? 0.04 : 0)})`;
         }
 
         if (passiveMinimapPlayheadRef.current) {
-          const minimapWidth = passiveMinimapPlayheadRef.current.parentElement?.clientWidth || 0;
-          passiveMinimapPlayheadRef.current.style.left = '0px';
-          passiveMinimapPlayheadRef.current.style.transform = `translate3d(${minimapWidth * (progress / 100)}px, 0, 0)`;
+          if (passiveMinimapPlayheadRef.current.style.left !== '0px') passiveMinimapPlayheadRef.current.style.left = '0px';
+          passiveMinimapPlayheadRef.current.style.transform = `translate3d(${minimapWidth * (progress / 100) - 1}px, 0, 0)`;
         }
 
+        const liveSectionIndex = getSectionIndexAtTime(nextTime);
+        if (passiveSectionIndexRef.current !== liveSectionIndex) {
+          passiveSectionIndexRef.current = liveSectionIndex;
+          setPassiveActiveSectionIndex(liveSectionIndex);
+        }
         if (showSectionsPanel) {
           const progressPx = getSectionLaneProgressPxAtTime(nextTime);
-          const activeSectionIndex = getSectionIndexAtTime(nextTime);
+          const activeSectionIndex = liveSectionIndex;
           const scrollContainer = sectionsLaneScrollRef.current;
 
           if (scrollContainer && !isUserScrollingSectionsRef.current) {
@@ -1751,11 +1802,16 @@ export function LiveDirectorView({
             if (index === activeSectionIndex) {
               const x = clamp(progressPx - segment.leftPx - 1, 0, Math.max(0, segment.widthPx - 2));
               element.style.transform = `translate3d(${x}px, 0, 0)`;
-              element.style.opacity = '1';
-              element.style.backgroundColor = `${segment.section.accent}cc`;
-              element.style.boxShadow = `0 0 14px ${segment.section.accent}66`;
-              element.style.willChange = 'transform';
+              // Colour and glow change only when the section (or its accent) changes.
+              if (element.style.opacity !== '1' || element.dataset.playheadAccent !== segment.section.accent) {
+                element.dataset.playheadAccent = segment.section.accent;
+                element.style.opacity = '1';
+                element.style.backgroundColor = `${segment.section.accent}cc`;
+                element.style.boxShadow = `0 0 14px ${segment.section.accent}66`;
+                element.style.willChange = 'transform';
+              }
             } else if (element.style.opacity !== '0') {
+              delete element.dataset.playheadAccent;
               element.style.opacity = '0';
               element.style.backgroundColor = 'transparent';
               element.style.boxShadow = 'none';
@@ -1771,7 +1827,14 @@ export function LiveDirectorView({
 
           const level = clamp(telemetry.levels[index] || 0);
           const levelScale = level > 0.002 ? Math.min(1, 0.08 + Math.pow(level, 0.72) * 0.92) : 0;
-          element.style.setProperty('--ld-vu-level', levelScale.toFixed(4));
+          // The custom property is inherited by the whole strip, so skip no-op updates
+          // (silent or muted stems). A 0.001 step is below one pixel of meter height.
+          const vuLevel = levelScale.toFixed(3);
+          const meterTarget = resolveVuMeterTarget(element);
+          if (writtenVuLevels.get(meterTarget) !== vuLevel) {
+            writtenVuLevels.set(meterTarget, vuLevel);
+            meterTarget.style.setProperty('--ld-vu-level', vuLevel);
+          }
         }
       }
 
@@ -1790,6 +1853,8 @@ export function LiveDirectorView({
     getSectionLaneProgressPxAtTime,
     passiveStreamingTelemetryActive,
     playbackTimelineDuration,
+    navigationDuration,
+    getNavigationTime,
     publishPlaybackSnapshot,
     sectionLaneSegments,
     showSectionsPanel,
@@ -1914,8 +1979,9 @@ export function LiveDirectorView({
 
   const sectionVisualTime = visualSectionTime ?? currentTime;
   const activeSectionIndex = useMemo(
-    () => getSectionIndexAtTime(sectionVisualTime),
-    [getSectionIndexAtTime, sectionVisualTime],
+    () => passiveStreamingTelemetryActive && isPlaying && visualSectionTime === null && passiveActiveSectionIndex !== null
+      ? passiveActiveSectionIndex : getSectionIndexAtTime(sectionVisualTime),
+    [getSectionIndexAtTime, sectionVisualTime, passiveStreamingTelemetryActive, isPlaying, visualSectionTime, passiveActiveSectionIndex],
   );
   const activeSection = resolvedSections[activeSectionIndex] || resolvedSections[0] || null;
 
@@ -1984,30 +2050,41 @@ export function LiveDirectorView({
   // This domain (time, not px) lets the minimap stay aligned with the real
   // playhead regardless of gaps in the big lane.
   const sectionLaneMinimapSegments = useMemo(() => {
-    if (playbackTimelineDuration <= 0 || resolvedSections.length === 0) {
+    if (navigationDuration <= 0 || navigationSections.length === 0) {
       return [] as Array<{
         id: string;
         leftPct: number;
         widthPct: number;
         accent: string;
+        name: string;
       }>;
     }
-    return resolvedSections.map((section) => {
-      const startFrac = clamp(section.startTime / playbackTimelineDuration, 0, 1);
-      const endFrac = clamp(section.endTime / playbackTimelineDuration, 0, 1);
+    return navigationSections.map((section) => {
+      const startFrac = clamp(section.startTime / navigationDuration, 0, 1);
+      const endFrac = clamp(section.endTime / navigationDuration, 0, 1);
       return {
         id: section.id,
         leftPct: startFrac * 100,
         widthPct: Math.max(0, (endFrac - startFrac) * 100),
         accent: section.accent,
+        name: section.name,
       };
     });
-  }, [playbackTimelineDuration, resolvedSections]);
+  }, [navigationDuration, navigationSections]);
 
   const sectionLaneMinimapPlayheadPct = useMemo(() => {
-    if (playbackTimelineDuration <= 0) return 0;
-    return clamp(currentTime / playbackTimelineDuration, 0, 1) * 100;
-  }, [currentTime, playbackTimelineDuration]);
+    if (navigationDuration <= 0) return 0;
+    return clamp(navigationTime / navigationDuration, 0, 1) * 100;
+  }, [navigationTime, navigationDuration]);
+
+  // Both the passive playback clock and paused React updates write the same
+  // transform. Never combine a percentage left with an old pixel transform.
+  useEffect(() => {
+    const marker = passiveMinimapPlayheadRef.current;
+    if (!marker) return;
+    const width = marker.parentElement?.clientWidth || 0;
+    marker.style.transform = `translate3d(${width * sectionLaneMinimapPlayheadPct / 100 - 1}px, 0, 0)`;
+  }, [sectionLaneMinimapPlayheadPct, sectionsLaneViewportWidth, showSectionsPanel, showSectionMap]);
 
   // Project the big lane's scrolled viewport onto the timeline fraction.
   // Simplification: we treat the scrollable track as linear over
@@ -2040,6 +2117,9 @@ export function LiveDirectorView({
   const sectionLaneMinimapViewport = getSectionLaneMinimapViewport(
     sectionsLaneScrollLeftRef.current,
   );
+  useEffect(() => {
+    if (showSectionMap) updateSectionsMinimapViewportRef.current?.(sectionsLaneScrollLeftRef.current);
+  }, [showSectionMap]);
   const updateSectionsMinimapViewport = useCallback((scrollLeft: number) => {
     const marker = sectionsMinimapViewportRef.current;
     sectionsLaneScrollLeftRef.current = Math.max(0, scrollLeft);
@@ -2053,6 +2133,7 @@ export function LiveDirectorView({
     marker.style.width = `${viewport.widthPct}%`;
     marker.style.transform = `translate3d(${minimapWidth * (viewport.leftPct / 100)}px, 0, 0)`;
   }, [getSectionLaneMinimapViewport]);
+  updateSectionsMinimapViewportRef.current = updateSectionsMinimapViewport;
 
   const omittedWarningByTrackId = useMemo(() => {
     const warningMap = new Map<string, MultitrackEngineLoadWarning>();
@@ -2064,6 +2145,10 @@ export function LiveDirectorView({
     return warningMap;
   }, [loadWarnings]);
 
+  // Sin pista Guide hay guía digital (si hay secciones); sin pista Click, click digital (si hay tempo).
+  const digitalChannelsAvailable = experimentalTools && !isManualTempoMode && activeTracks.length > 0 && diagnostics?.engineRoute === 'streaming-worker';
+  const virtualGuideWanted = digitalChannelsAvailable && !activeTracks.some(isGuideLikeTrack) && resolvedSections.length > 0;
+  const virtualClickWanted = digitalChannelsAvailable && !activeTracks.some(isClickLikeTrack) && bpm > 0;
   const mixerView = useMemo<MixerTrackView[]>(() => {
     const sourceTracks =
       isManualTempoMode
@@ -2132,6 +2217,18 @@ export function LiveDirectorView({
 
     resolvedMixerTracks.sort((a, b) => mixerRoleRank(a) - mixerRoleRank(b));
 
+    // Canales digitales: la canción no trae Click o Guide, pero igual hay click y guía, y se regulan aquí.
+    const virtualStrip = (id: string, kind: keyof VirtualLevels, label: string, shortLabel: string, accent: string): MixerTrackView => ({
+      id, label, shortLabel, accent, defaultVolume: DEFAULT_VIRTUAL_LEVELS[kind].volume,
+      volume: virtualLevels[kind].volume, level: 0, muted: virtualLevels[kind].muted, soloed: false, dimmed: false,
+      disabled: false, disabledReason: undefined, disabledTitle: undefined,
+      outputRoute: resolveTrackOutputRouteForLayout({ id: kind, name: label }, outputLayout), showRouteFlip: false,
+    });
+    const digitalStrips: MixerTrackView[] = [];
+    if (virtualClickWanted) digitalStrips.push(virtualStrip(VIRTUAL_CLICK_TRACK_ID, 'click', 'Click', 'CLK', '#5ccfe6'));
+    if (virtualGuideWanted) digitalStrips.push(virtualStrip(VIRTUAL_GUIDE_TRACK_ID, 'guide', 'Guía', 'GDE', '#73d1f8'));
+    resolvedMixerTracks.unshift(...digitalStrips);
+
     if (resolvedPadUrl || isPadActive) {
       const padEnvelope = trackEnvelopes[INTERNAL_PAD_TRACK_ID];
       const padEnvelopeLevel = isPlaying && isPadActive
@@ -2170,19 +2267,54 @@ export function LiveDirectorView({
     }
 
     return resolvedMixerTracks;
-  }, [activeTracks, congregationPadGain, currentTime, isManualTempoMode, isPadActive, isPlaying, manualTempoTransport.muted, manualTempoTransport.volume, mutedTrackIds, omittedWarningByTrackId, resolvedInternalPadVolume, resolvedPadUrl, soloTrackIds, trackEnvelopes, trackLevels, trackOutputRoutes, trackVolumes]);
+  }, [activeTracks, congregationPadGain, currentTime, isManualTempoMode, isPadActive, isPlaying, manualTempoTransport.muted, manualTempoTransport.volume, mutedTrackIds, omittedWarningByTrackId, resolvedInternalPadVolume, resolvedPadUrl, soloTrackIds, trackEnvelopes, trackLevels, trackOutputRoutes, trackVolumes, virtualLevels, virtualClickWanted, virtualGuideWanted, outputLayout]);
 
   // Precompute the mixer scroll container style so it isn't re-created on
   // every tick of the visual clock. The grid template only actually changes
   // when the track count or the landscape breakpoint changes.
+  // Canales que no caben: el ancho se reparte para que siempre se vean canales enteros (nunca uno partido
+  // contra la columna lateral), el desplazamiento se detiene en el borde de un canal y un degradado en el
+  // borde avisa que hay más.
+  const [mixerFit, setMixerFit] = useState({ width: 0, left: false, right: false });
+  // El mezclador se monta y desmonta con la vista elegida: se mide el nodo que esté montado.
+  const [mixerNode, setMixerNode] = useState<HTMLDivElement | null>(null);
+  const attachMixerScroll = useCallback((node: HTMLDivElement | null) => { mixerScrollRef.current = node; setMixerNode(node); }, []);
+  useEffect(() => {
+    const node = mixerNode;
+    if (!node) return undefined;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const width = node.clientWidth, left = node.scrollLeft > 2, right = node.scrollLeft + width < node.scrollWidth - 2;
+        setMixerFit(previous => previous.width === width && previous.left === left && previous.right === right ? previous : { width, left, right });
+      });
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(node);
+    node.addEventListener('scroll', measure, { passive: true });
+    return () => { cancelAnimationFrame(frame); observer?.disconnect(); node.removeEventListener('scroll', measure); };
+  }, [mixerNode, mixerView.length]);
   const mixerScrollStyle = useMemo(
-    () => ({
-      gridTemplateColumns: `repeat(${Math.max(1, mixerView.length)}, minmax(${isUltraCompactLandscape ? '6.7rem' : isCompactLandscape ? '7.45rem' : '8.5rem'}, 1fr))`,
-      touchAction: 'pan-x pinch-zoom' as const,
-      overscrollBehaviorX: 'contain' as const,
-      WebkitOverflowScrolling: 'touch' as const,
-    }),
-    [mixerView.length, isUltraCompactLandscape, isCompactLandscape],
+    () => {
+      const minimum = (isUltraCompactLandscape ? 6.7 : isCompactLandscape ? 7.45 : 8.5) * 16;
+      const gap = isUltraCompactLandscape ? 4 : isCompactLandscape ? 6 : 12, inner = mixerFit.width - 4;
+      const fits = inner > 0 ? Math.max(1, Math.floor((inner + gap) / (minimum + gap))) : 0;
+      const column = fits && mixerView.length > fits ? `${((inner - gap * (fits - 1)) / fits).toFixed(2)}px` : `minmax(${minimum / 16}rem, 1fr)`;
+      const fade = mixerFit.left && mixerFit.right ? 'linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent)'
+        : mixerFit.right ? 'linear-gradient(to right, #000 calc(100% - 1.25rem), transparent)'
+          : mixerFit.left ? 'linear-gradient(to right, transparent, #000 1.25rem)' : undefined;
+      return {
+        gridTemplateColumns: `repeat(${Math.max(1, mixerView.length)}, ${column})`,
+        touchAction: 'pan-x pinch-zoom' as const,
+        overscrollBehaviorX: 'contain' as const,
+        WebkitOverflowScrolling: 'touch' as const,
+        scrollSnapType: 'x proximity' as const,
+        maskImage: fade, WebkitMaskImage: fade,
+      };
+    },
+    [mixerView.length, isUltraCompactLandscape, isCompactLandscape, mixerFit],
   );
 
   // Memoize the mixer scroll container's Tailwind className. The string only
@@ -2194,9 +2326,7 @@ export function LiveDirectorView({
     () =>
       `hide-scrollbar grid min-h-0 ${
         isUltraCompactLandscape ? 'gap-1' : isCompactLandscape ? 'gap-1.5' : 'gap-3'
-      } overflow-x-auto overflow-y-hidden rounded-[2rem] border border-white/7 bg-[linear-gradient(180deg,rgba(32,34,35,0.98),rgba(27,29,30,0.98))] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] ${
-        isUltraCompactLandscape ? 'px-0.5 py-0.5' : isCompactLandscape ? 'px-1 py-0.5' : 'px-3 py-4'
-      }`,
+      } overflow-x-auto overflow-y-hidden p-0.5 [&>*]:snap-start`,
     [isUltraCompactLandscape, isCompactLandscape],
   );
 
@@ -2212,6 +2342,17 @@ export function LiveDirectorView({
       return cached;
     }
     const isInternalPadTrack = trackId === INTERNAL_PAD_TRACK_ID;
+    const virtualKind = trackId === VIRTUAL_GUIDE_TRACK_ID ? 'guide' : trackId === VIRTUAL_CLICK_TRACK_ID ? 'click' : null;
+    if (virtualKind) {
+      const callbacks = {
+        onVolumeChange: (volume: number) => channelStripHandlersRef.current?.setVirtualLevel(virtualKind, level => ({ ...level, volume, muted: volume > 0 ? false : level.muted })),
+        onMute: () => channelStripHandlersRef.current?.setVirtualLevel(virtualKind, level => ({ ...level, muted: !level.muted })),
+        onSolo: () => undefined,
+        onToggleOutputRoute: () => undefined,
+      };
+      cache.set(trackId, callbacks);
+      return callbacks;
+    }
     const callbacks = {
       onVolumeChange: (nextVolume: number) => {
         const handlers = channelStripHandlersRef.current;
@@ -2467,12 +2608,16 @@ export function LiveDirectorView({
   useEffect(() => {
     let cancelled = false;
 
+    if (songArtworkUrl) { setSongCoverArtUrl(songArtworkUrl); return; }
     if (!songMp3) {
       setSongCoverArtUrl(null);
       return () => {
         cancelled = true;
       };
     }
+
+    // Embedded covers are optional; never compete with audio startup.
+    if (!isReady || sessionPreparationPending) return;
 
     void extractCoverArtFromMp3(songMp3).then((coverUrl) => {
       if (!cancelled) {
@@ -2483,7 +2628,7 @@ export function LiveDirectorView({
     return () => {
       cancelled = true;
     };
-  }, [songMp3]);
+  }, [songMp3, songArtworkUrl, isReady, sessionPreparationPending]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2497,28 +2642,27 @@ export function LiveDirectorView({
       };
     }
 
-    void Promise.all(
-      ensayoQueueSongs.map(async (song) => {
-        const coverUrl = song.mp3 ? await extractCoverArtFromMp3(song.mp3) : null;
-        return [song.id, coverUrl] as const;
-      }),
-    ).then((entries) => {
-      if (cancelled) {
-        return;
-      }
+    setQueueSongCoverArtMap(Object.fromEntries(
+      ensayoQueueSongs.map((song) => [song.id, song.artworkUrl || null]),
+    ));
+    if (!isReady || sessionPreparationPending) return;
 
-      setQueueSongCoverArtMap(
-        entries.reduce<Record<string, string | null>>((accumulator, [songId, coverUrl]) => {
-          accumulator[songId] = coverUrl;
-          return accumulator;
-        }, {}),
-      );
-    });
+    // Reuse stored artwork immediately. Scan missing embedded covers one at a
+    // time after audio is ready so cosmetic requests cannot starve the engine.
+    void (async () => {
+      for (const song of ensayoQueueSongs) {
+        if (cancelled) return;
+        if (song.artworkUrl || !song.mp3) continue;
+        const coverUrl = await extractCoverArtFromMp3(song.mp3);
+        if (cancelled) return;
+        setQueueSongCoverArtMap((previous) => ({ ...previous, [song.id]: coverUrl }));
+      }
+    })();
 
     return () => {
       cancelled = true;
     };
-  }, [ensayoQueueSongs]);
+  }, [ensayoQueueSongs, isReady, sessionPreparationPending]);
 
   useEffect(() => {
     publishPlaybackSnapshot(currentTime, isPlaying);
@@ -2731,7 +2875,8 @@ export function LiveDirectorView({
       setViewportHeight(nextViewportHeight);
       setViewportWidth(nextViewportWidth);
       setIsPortrait(portrait);
-      setIsCompactLandscape(!portrait && nextViewportHeight <= 560);
+      // El diseño normal necesita ~685 px de alto: PCs de 768/800 e iPads en horizontal usan el compacto.
+      setIsCompactLandscape(!portrait && nextViewportHeight <= LIVE_DIRECTOR_COMPACT_MAX_HEIGHT);
       setIsUltraCompactLandscape(!portrait && nextViewportHeight <= 450);
     };
 
@@ -2782,23 +2927,18 @@ export function LiveDirectorView({
     };
   }, []);
 
+  const [preparedSessionKey, setPreparedSessionKey] = useState('');
   const failedSessionLoadRef = useRef<{ key: string; message: string } | null>(null);
   const sessionLoadKey = `${songId}:${reloadKey}:${enabledSessionTracks.map(track => `${track.id}:${track.optimizedUrl || track.url}`).join('|')}`;
   const trackSignature = useMemo(() => (
     activeEngineTracks.map(track => `${track.id}:${track.url}`).join('|')
   ), [activeEngineTracks]);
+  const currentSessionPrepared = isReady && !sessionPreparationPending && !isInitializingSession &&
+    (isManualTempoMode || (hasTrackSession && preparedSessionKey === `${sessionLoadKey}:${trackSignature}`));
+  currentSessionPreparedRef.current = currentSessionPrepared;
 
   useEffect(() => {
-    if (!isInitializingSession) {
-      return;
-    }
-    if (loadProgress && loadProgress.total > 0) {
-      const label = isIOSNativeEngineSurface ? 'Preparando motor Apple' : useStreamingEngine ? 'Preparando motor' : 'Cargando audio';
-      setBusyMessage(`${label} ${loadProgress.loaded}/${loadProgress.total}...`);
-    }
-  }, [isIOSNativeEngineSurface, isInitializingSession, loadProgress, useStreamingEngine]);
-
-  useEffect(() => {
+    setPreparedSessionKey('');
     if (sessionPreparationPending) {
       return undefined;
     }
@@ -2847,6 +2987,15 @@ export function LiveDirectorView({
           return;
         }
 
+        // Event volumes can arrive while the same audio URLs are loading.
+        // Apply that latest mix before enabling transport or autosave; changing
+        // a fader later must never reload the audio session.
+        const latestMix = engineMixAtLoadEndRef.current;
+        for (const track of latestMix.tracks) {
+          const loaded = activeEngineTracks.find(candidate => candidate.id === track.id);
+          if (loaded && loaded.volume !== track.volume) latestMix.setVolume(track.id, track.volume);
+        }
+        setPreparedSessionKey(`${sessionLoadKey}:${trackSignature}`);
         setIsInitializingSession(false);
         setBusyMessage(null);
         logLiveDiagnostic('live-director:tracks-initialized', {
@@ -2874,7 +3023,7 @@ export function LiveDirectorView({
       stopEngineRef.current();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionLoadKey, trackSignature, hasResolvedEngineCapability, isIOSNativeEngineSurface, isWebTrackLimitExceeded, reloadKey, sessionActiveTrackLimit, sessionPreparationPending, useStreamingEngine]);
+  }, [sessionLoadKey, trackSignature, hasResolvedEngineCapability, isIOSNativeEngineSurface, reloadKey, sessionPreparationPending, useStreamingEngine]);
 
   const loadWarningsKey = useMemo(() => {
     if (!loadWarnings || loadWarnings.length === 0) {
@@ -2909,7 +3058,10 @@ export function LiveDirectorView({
     trackLimitNotice && dismissedTrackLimitNoticeKey !== trackLimitNotice.key
   );
 
+  const audioMasterFadeCancelRef = useRef<(() => void) | null>(null);
   const stopMasterVolumeFade = useCallback(() => {
+    audioMasterFadeCancelRef.current?.();
+    audioMasterFadeCancelRef.current = null;
     if (masterVolumeFadeFrameRef.current !== null) {
       window.cancelAnimationFrame(masterVolumeFadeFrameRef.current);
       masterVolumeFadeFrameRef.current = null;
@@ -2936,8 +3088,21 @@ export function LiveDirectorView({
     setMasterVolume(safeVolume);
   }, [setMasterVolume]);
 
-  const fadeMasterVolume = useCallback((targetVolume: number, durationMs: number, transitionToken: number) => (
-    new Promise<void>((resolve) => {
+  const scheduleEngineMasterFade = !isManualTempoMode ? selectedMultitrackEngine.fadeMasterVolume : undefined;
+  const fadeMasterVolume = useCallback((targetVolume: number, durationMs: number, transitionToken: number) => {
+    if (scheduleEngineMasterFade) {
+      stopMasterVolumeFade();
+      const fade = scheduleEngineMasterFade(targetVolume, durationMs);
+      if (fade) {
+        audioMasterFadeCancelRef.current = fade.cancel;
+        return fade.finished.then(() => {
+          if (sectionTransitionTokenRef.current === transitionToken) appliedMasterVolumeRef.current = targetVolume;
+        }).finally(() => {
+          if (audioMasterFadeCancelRef.current === fade.cancel) audioMasterFadeCancelRef.current = null;
+        });
+      }
+    }
+    return new Promise<void>((resolve) => {
       stopMasterVolumeFade();
 
       const safeTarget = clamp(targetVolume, 0, 1);
@@ -2986,8 +3151,8 @@ export function LiveDirectorView({
 
       masterVolumeFadeResolveRef.current = complete;
       masterVolumeFadeFrameRef.current = window.requestAnimationFrame(animate);
-    })
-  ), [applyMasterVolume, stopMasterVolumeFade]);
+    });
+  }, [applyMasterVolume, stopMasterVolumeFade, scheduleEngineMasterFade]);
 
   const stopCongregationTrackFade = useCallback(() => {
     if (congregationFadeFrameRef.current !== null) {
@@ -3144,6 +3309,14 @@ export function LiveDirectorView({
   }, [applyMasterVolume, masterVolume, stopMasterVolumeFade]);
 
   useEffect(() => {
+    if (!experimentalTools || !isReady || isManualTempoMode) return;
+    // The first requested value can precede creation of the audio graph.
+    // Reapply once ready so the audible master matches the visible fader.
+    appliedMasterVolumeRef.current = NaN;
+    applyMasterVolume(masterVolumeRef.current);
+  }, [experimentalTools, isReady, isManualTempoMode, applyMasterVolume]);
+
+  useEffect(() => {
     if (isManualTempoMode) {
       manualTempoTransport.setMasterVolume(masterVolume);
     }
@@ -3173,6 +3346,9 @@ export function LiveDirectorView({
   }, [stopCongregationTrackFade, stopMasterVolumeFade]);
 
   const handleSectionSeek = useCallback(async (nextTime: number) => {
+    eventAdvanceRef.current?.cancel();
+    entryCountCancelRef.current?.();
+    musicalNavigationRef.current?.cancel();
     if (!hasTrackSession || isCongregationFading) {
       return;
     }
@@ -3250,7 +3426,10 @@ export function LiveDirectorView({
         }
       }
     } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return false;
       console.warn('[LiveDirectorView] Section seek failed.', error);
+      setLoadError(error instanceof Error ? error.message : 'No se pudo preparar el salto de sección.');
+      return false;
     } finally {
       pendingSectionSeekTargetRef.current = null;
       pendingSectionSeekWasPlayingRef.current = null;
@@ -3271,7 +3450,395 @@ export function LiveDirectorView({
     setVisualSectionTime,
   ]);
 
+  arrangementJumpRef.current = handleSectionSeek;
+  const sectionJump = useLiveDirectorSectionJump({
+    getSectionAtTime: arrangementEntries ? time => {
+      const section = resolvedSections[getSectionIndexAtTime(time)];
+      return section && time >= section.startTime && time < section.endTime ? section : undefined;
+    } : undefined,
+    enabled: experimentalTools, resetKey: `${trackSignature}:${reloadKey}:${sectionOffsetSeconds}`, sections: resolvedSections,
+    isReady, isPlaying, busy: isSectionSeekBusy || isCongregationFading,
+    getTime: selectedMultitrackEngine.getCurrentTimeSnapshot, onJump: handleSectionSeek,
+    prepareJump: !isManualTempoMode && diagnostics?.engineRoute === 'streaming-worker' && supportsPreparedSectionJump(readLiveBrowserCapabilities()) ? selectedMultitrackEngine.prepareSectionJump : undefined,
+    cancelPreparedJump: selectedMultitrackEngine.cancelSectionJump, onNavigate: arrangementEntries ? arrangement.focus : undefined,
+  });
+  manualArrangementNavigation.current = Boolean(sectionJump.armed || sectionJump.repeat || musicalNavigationPendingRef.current);
+  sectionJumpActiveRef.current = Boolean(sectionJump.armed || sectionJump.repeat);
+
+  // Only the songs of this rehearsal that have stems are saved on the device.
+  const rehearsalStemSongIds = useMemo(
+    () => queueSongs.filter(song => song.kind !== 'manual-tempo').map(song => song.id),
+    [queueSongs],
+  );
+  const rehearsalDownload = useLiveDirectorRehearsalDownload({
+    enabled: isEnsayoMode && Boolean(eventId) && Boolean(onResolveQueueSongTracks) && diagnostics?.engineRoute === 'streaming-worker',
+    // En PC la sesión se carga sola, cuando la canción actual ya está lista (no le quita red a su carga).
+    autoStart: hasFinePointer && currentSessionPrepared,
+    rehearsalId: eventId || null,
+    songIds: rehearsalStemSongIds,
+    resolveTracks: onResolveQueueSongTracks,
+    download: selectedMultitrackEngine.downloadTracksToDevice,
+  });
+  const showRehearsalSaveCard = isEnsayoMode && Boolean(eventId) && Boolean(onResolveQueueSongTracks) &&
+    Boolean(selectedMultitrackEngine.downloadTracksToDevice) && diagnostics?.engineRoute === 'streaming-worker' &&
+    rehearsalStemSongIds.length > 0;
+
+  // Section starts are cached in the background so jumps decode local audio.
+  const prefetchSectionStarts = selectedMultitrackEngine.prefetchSectionStarts;
+  const sectionStartsKey = resolvedSections.map(section => section.startTime.toFixed(3)).join(',');
+  useEffect(() => {
+    if (!isReady || !prefetchSectionStarts || !sectionStartsKey || diagnostics?.engineRoute !== 'streaming-worker') return;
+    prefetchSectionStarts(sectionStartsKey.split(',').map(Number));
+  }, [diagnostics?.engineRoute, isReady, prefetchSectionStarts, reloadKey, sectionStartsKey, trackSignature]);
+
+  const eventQueueIndex = queueSongs.findIndex(song => song.id === (activeQueueSongId || songId));
+  const nextEventSong = eventQueueIndex >= 0 ? queueSongs[eventQueueIndex + 1] : undefined;
+  const nextEventSongRef = useRef(nextEventSong); nextEventSongRef.current = nextEventSong;
+  // Transiciones del evento, como en Playback: el círculo entre dos portadas elige qué pasa al terminar
+  // «esta canción → la siguiente». Se guardan en el evento (cualquier equipo las usa) y se recuerdan en el
+  // equipo. Quien no puede guardarlas las cambia solo en su equipo.
+  const [songTransitions, setSongTransitions] = useState<Record<string, SongTransition>>({});
+  const songTransitionsRef = useRef(songTransitions); songTransitionsRef.current = songTransitions;
+  const canSaveTransitionsRef = useRef(false);
+  useEffect(() => {
+    const local = readSongTransitions(eventId || '');
+    setSongTransitions(local); canSaveTransitionsRef.current = false;
+    if (!eventId) return undefined;
+    let cancelled = false;
+    void fetchEventSongTransitions(eventId).then(({ transitions, canEdit }) => {
+      if (cancelled) return;
+      canSaveTransitionsRef.current = canEdit;
+      if (transitions) { setSongTransitions(transitions); writeSongTransitions(eventId, transitions); return; }
+      // El evento aún no tiene: lo elegido antes en este equipo pasa a ser del evento.
+      if (canEdit && Object.keys(local).length) void saveEventSongTransitions(eventId, local).catch(() => {});
+    }).catch(() => { /* sin servidor: queda lo de este equipo */ });
+    return () => { cancelled = true; };
+  }, [eventId]);
+  const [openTransitionFrom, setOpenTransitionFrom] = useState<string | null>(null);
+  const currentQueueSongId = activeQueueSongId || songId;
+  const currentTransition = songTransitions[currentQueueSongId] ?? DEFAULT_SONG_TRANSITION;
+  const currentTransitionRef = useRef(currentTransition); currentTransitionRef.current = currentTransition;
+  const showSongTransitions = experimentalTools && !isManualTempoMode && Boolean(eventId && onSelectQueueSong);
+  // AutoLink, Sobreponer y Transición Cruzada cambian de canción sonando: necesitan el cambio preparado.
+  const preparedTransitionUnavailable = diagnostics?.engineRoute !== 'streaming-worker' || !onPrepareQueueSong
+    ? 'Este navegador no puede pasar a la siguiente canción sin detenerse.' : '';
+  const transitionTarget = nextEventSong && nextEventSong.kind !== 'manual-tempo' ? nextEventSong : undefined;
+  const chainArmedRef = useRef('');
+  // Un salto o una repetición manual manda sobre el encadenado: suelta el cambio de canción ya armado
+  // (podrá armarse otra vez al terminar la repetición si aún queda tiempo).
+  const cancelChainedSongChange = () => {
+    if (!chainArmedRef.current) return;
+    chainArmedRef.current = '';
+    if (musicalNavigationPendingRef.current) musicalNavigationRef.current?.cancel();
+  };
+  const eventAdvance = useLiveDirectorEventAdvance({
+    enabled: experimentalTools && Boolean(eventId && onSelectQueueSong) && !isManualTempoMode,
+    // Sin cuenta 5-4-3-2-1: al terminar sola, la transición elegida decide (los modos que pasan
+    // sonando ya cambiaron de canción antes del final con el cambio preparado).
+    autoAdvance: false,
+    onEnded: () => {
+      const transition = currentTransitionRef.current;
+      // Red de seguridad de AutoLink, Sobreponer y Cruzada: si el cambio preparado no llegó a armarse o
+      // falló (la canción llegó a su final), la siguiente entra igual en vez de quedarse detenida.
+      if (!transitionAllowsPad(transition.mode)) {
+        const next = nextEventSongRef.current;
+        if (next) { eventMixFlushRef.current(); onSelectQueueSong?.(next.id, { autoPlay: true }); }
+        return;
+      }
+      if (transition.continuePad && !isPadActive) setPadActiveFromGesture(true);
+      // El pad que entró solo se va solo, en un fundido, al terminar la canción; al tocar otra vuelve a entrar.
+      if (!transition.continuePad && autoPadOwnedByFallbackRef.current) {
+        setPadActiveFromGesture(false);
+        autoPadStartedForTransportRef.current = '';
+      }
+      const next = nextEventSongRef.current;
+      if (transition.mode === 'cue' && next) { eventMixFlushRef.current(); onSelectQueueSong?.(next.id, { autoPlay: false }); }
+    },
+    identity: `${transportIdentity}:${reloadKey}`, songId: activeQueueSongId || songId,
+    nextSong: nextEventSong?.kind === 'manual-tempo' ? undefined : nextEventSong,
+    playing: isPlaying, ready: currentSessionPrepared,
+    busy: isSectionSeekBusy || isCongregationFading || showArrangementEditor || eventArrangement.loading || Boolean(eventArrangement.error),
+    // getTime devuelve tiempo del arreglo: la duración debe estar en esa misma línea de tiempo, o el
+    // conteo al final de un arreglo se cancela creyendo que la canción volvió atrás.
+    hasArrangement: Boolean(arrangementEntries),
+    duration: arrangementEntries ? navigationSections.at(-1)?.endTime ?? 0 : sourceAudioDuration,
+    finalStart: /^(final|último acorde|ultimo acorde)(?:\s+\d+)?$/i.test(navigationSections.at(-1)?.name.trim() ?? '')
+      ? navigationSections.at(-1)!.startTime : null,
+    getTime: () => getNavigationTime(selectedMultitrackEngine.getCurrentTimeSnapshot()),
+    manualNavigation: manualArrangementNavigation,
+    scheduleEnd: diagnostics?.engineRoute === 'streaming-worker' ? selectedMultitrackEngine.scheduleSectionEnd : undefined,
+    selectSong: (id, options) => { eventMixFlushRef.current(); onSelectQueueSong?.(id, options); },
+    request: autoPlayRequest,
+    startReady: currentSessionPrepared,
+    startError: (failedSessionLoadRef.current?.key === sessionLoadKey ? loadError ?? '' : '') || eventArrangement.error ||
+      (preparedSessionKey === `${sessionLoadKey}:${trackSignature}` && (isWebTrackLimitExceeded || omittedWarningByTrackId.size > 0)
+        ? 'Faltan stems. Revisa la carga antes de reproducir.' : ''),
+    start: async () => {
+      const identity = transportIdentityRef.current;
+      if (arrangementEntries && resolvedSections[0]) {
+        arrangement.focus(resolvedSections[0].id);
+        await seekTo(resolvedSections[0].startTime, { wasPlayingBeforeUiSeek: false });
+      }
+      if (transportIdentityRef.current !== identity) throw new DOMException('Cambió la canción', 'AbortError');
+      await (entryCountStartRef.current?.() ?? play());
+    },
+    pause: () => { entryCountCancelRef.current?.(); pause(); }, cancelSelection: onCancelAutoPlay, requestHandled: onAutoPlayHandled,
+  });
+  eventAdvanceRef.current = eventAdvance;
+
+  const [guideRetryKey, setGuideRetryKey] = useState(0);
+  // Anchor of the manual instruction menu; it lives in a portal because the section panel clips overflow.
+  const [instructionMenuAnchor, setInstructionMenuAnchor] = useState<{ top: number; right: number } | null>(null);
+  useEffect(() => {
+    if (!instructionMenuAnchor) return;
+    const close = (event: Event) => {
+      const target = event.target as Element | null;
+      if (event.type === 'keydown' ? (event as KeyboardEvent).key === 'Escape' : !target?.closest('[data-guide-instruction-menu], [data-live-director-control="guide-instructions"]')) setInstructionMenuAnchor(null);
+    };
+    window.addEventListener('pointerdown', close); window.addEventListener('keydown', close); window.addEventListener('resize', close);
+    return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('keydown', close); window.removeEventListener('resize', close); };
+  }, [instructionMenuAnchor]);
+  const [showClickMixer, setShowClickMixer] = useState(false);
+  const [confirmedClickMeter, setConfirmedClickMeter] = useState<{ numerator: number; denominator: number } | null>(null);
+  useEffect(() => { setConfirmedClickMeter(null); }, [songId, reloadKey]);
+  const shownMeter = isManualTempoMode ? manualTempoConfig?.manualTempo.meter : confirmedClickMeter || timeSignature;
+  const meterLabel = shownMeter && Number.isInteger(shownMeter.numerator) && shownMeter.numerator > 0 && [1, 2, 4, 8, 16].includes(shownMeter.denominator)
+    ? `${shownMeter.numerator}/${shownMeter.denominator}` : '—/—';
+  const openClickMixer = useCallback(() => setShowClickMixer(true), []);
+  const closeClickMixer = useCallback(() => setShowClickMixer(false), []);
+  useEffect(() => { setShowClickMixer(false); }, [trackSignature, reloadKey]);
+  const clickTrack = activeEngineTracks.find(isClickLikeTrack);
+  const canUseGeneratedClick = experimentalTools && !isManualTempoMode && Boolean(clickTrack) && diagnostics?.engineRoute === 'streaming-worker';
+  // Click (la canción no trae pista Click): el metrónomo digital de siempre, con su panel (tempo, compás y capas),
+  // por fuera del motor. También suena con arreglo: el motor sigue en el tiempo de la canción y salta entre
+  // secciones; cada salto agendado (arreglo, salto o repetición) se le avisa para que el pulso siga sin hueco.
+  const virtualClickPlayerRef = useRef<VirtualClickPlayer | null>(null);
+  const ensureVirtualClickPlayer = () => {
+    if (!virtualClickPlayerRef.current) {
+      const graph = selectedMultitrackEngine.getVirtualGuideAudioGraph?.(readVirtualState('click'), 'click');
+      if (graph) virtualClickPlayerRef.current = new VirtualClickPlayer(graph);
+    }
+    return virtualClickPlayerRef.current;
+  };
+  const virtualClickPlayingRef = useRef(false); virtualClickPlayingRef.current = isPlaying && !isSectionSeekBusy;
+  const virtualClickJumpRef = useRef<(time: number) => VirtualClickJump | null>(() => null);
+  virtualClickJumpRef.current = time => {
+    const armed = sectionJump.armed, repeat = sectionJump.repeat;
+    if (sectionJump.preparation !== 'preparing') {
+      if (armed) return { boundary: armed.boundary, target: armed.section.startTime };
+      if (repeat && !repeat.exitRequested) return { boundary: repeat.section.endTime, target: repeat.section.startTime };
+    }
+    if (!arrangementEntries) return null;
+    const index = arrangementCursor.current, current = resolvedSections[index], next = resolvedSections[index + 1];
+    // Solo mientras suena esa sección: justo después de un salto la pantalla todavía puede tener la anterior.
+    if (!current || !next || time < current.startTime - .05 || time >= current.endTime) return null;
+    return Math.abs(next.startTime - current.endTime) > .01 ? { boundary: current.endTime, target: next.startTime } : null;
+  };
+  // Vive entre canciones: en un cambio preparado (AutoLink, Sobreponer, Cruzada) el metrónomo de la nueva entra
+  // en su primer pulso, aunque la anterior traiga pista Click.
+  useEffect(() => {
+    if (!digitalChannelsAvailable || !isReady) return undefined;
+    const timer = setInterval(() => {
+      const player = ensureVirtualClickPlayer(), time = selectedMultitrackEngine.getCurrentTimeSnapshot();
+      if (!player) return;
+      player.setJump(virtualClickJumpRef.current(time));
+      player.update(time, virtualClickPlayingRef.current);
+    }, 25);
+    return () => { clearInterval(timer); virtualClickPlayerRef.current?.dispose(); virtualClickPlayerRef.current = null; };
+  }, [digitalChannelsAvailable, isReady, selectedMultitrackEngine.getVirtualGuideAudioGraph, selectedMultitrackEngine.getCurrentTimeSnapshot, reloadKey]);
+  const loadVirtualClickSamples = useCallback(async () => {
+    const player = ensureVirtualClickPlayer();
+    if (!player) throw new Error('El motor de audio todavía no está listo.');
+    await player.load();
+  }, [selectedMultitrackEngine.getVirtualGuideAudioGraph]);
+  const configureVirtualClick = useCallback((_trackId: string, settings: GeneratedClickSettings | null) => (
+    settings ? Boolean(ensureVirtualClickPlayer()?.configure(settings)) : (virtualClickPlayerRef.current?.configure(null), true)
+  ), [selectedMultitrackEngine.getVirtualGuideAudioGraph]);
+  const guideTrack = activeEngineTracks.find(isGuideLikeTrack);
+  // Sin pista Guide también hay guía: la voz automática anuncia las secciones marcadas.
+  const canUseDynamicGuide = experimentalTools && diagnostics?.engineRoute === 'streaming-worker' && (Boolean(guideTrack) || resolvedSections.length > 0);
+  const [guideModeChoice, setGuideModeChoice] = useState<{ songId: string; mode: 'recorded' | 'dynamic' } | null>(null);
+  const guideMode = !guideTrack ? 'dynamic' : guideModeChoice?.songId === songId ? guideModeChoice.mode : manualSession?.guideMode === 'dynamic' ? 'dynamic' : 'recorded';
+  const guideDynamic = canUseDynamicGuide && guideMode === 'dynamic';
+  const guideDynamicRef = useRef(guideDynamic); guideDynamicRef.current = guideDynamic;
+  // Conteo de entrada solo en canciones con mapa de REAPER: sin él, la guía subida ya trae su
+  // propio conteo y uno añadido se oiría dos veces. Con la guía dinámica esa guía está en silencio.
+  const entryCountEnabled = experimentalTools && !isManualTempoMode && (Boolean(reaperTransport) || guideDynamic);
+  // Guía dinámica: el conteo de entrada dice primero la sección con la que arranca la canción («Intro»).
+  const entryLeadCueRef = useRef<() => AudioBuffer | null>(() => null);
+  const entryCountOverrideRef = useRef<() => 'play' | { beats: number; beatSeconds: number; startFrom: number } | null>(() => null);
+  // Sin mapa de REAPER, la guía dinámica toma la primera sección como el «1» de la canción: cuenta el compás
+  // anterior sonando, o en la pausa si el Intro empieza antes de que quepa la cuenta.
+  const entryFallbackSeconds = !reaperTransport && !arrangementEntries && guideDynamic && sourceSections[0] && sourceSections[0].startTime > .05
+    ? sourceSections[0].startTime : null;
+  const entryUnoSeconds = arrangementEntries ? null : reaperTransport?.clickGrid?.originSeconds ?? entryFallbackSeconds;
+  // Con la guía digital la entrada se cuenta en dos compases («1 · 2 · 1 2 3 4», «1 2 3 1 2 3»): no entra de golpe.
+  // La guía grabada trae su propia cuenta.
+  const entryCountBars = guideDynamic ? ENTRY_COUNT_BARS : 1;
+  const entryCount = useLiveDirectorEntryCount({
+    enabled: entryCountEnabled,
+    identity: `${transportIdentity}:${reloadKey}`, ready: currentSessionPrepared, playing: isPlaying,
+    bpm, meter: shownMeter, unoSeconds: entryUnoSeconds, bars: entryCountBars,
+    getTime: selectedMultitrackEngine.getCurrentTimeSnapshot,
+    getGraph: () => (guideTrack || clickTrack) ? selectedMultitrackEngine.getGuideAudioGraph?.((guideTrack || clickTrack)!.id, 'guide') ?? null
+      : selectedMultitrackEngine.getVirtualGuideAudioGraph?.(readVirtualState('guide')) ?? null,
+    play, pause,
+    getLeadCue: () => entryLeadCueRef.current(),
+    getCountOverride: () => entryCountOverrideRef.current(),
+    seekTo: time => seekTo(time, { forceFreshStart: true }),
+    countClick: (beats, context) => virtualClickWanted ? ensureVirtualClickPlayer()?.countIn(beats, context) ?? null : null,
+  });
+  entryCountCancelRef.current = entryCount.cancel;
+  entryCountStartRef.current = entryCountEnabled ? entryCount.start : null;
+  entryCountNeedsRef.current = entryCount.needsCount;
+  // Guía dinámica: la guía grabada se silencia y la voz automática anuncia cada sección al tocar de
+  // corrido (además de saltos, repeticiones e instrucciones). Se guarda en la canción.
+  const [showGuideChooser, setShowGuideChooser] = useState(false);
+  const [guideModeNotice, setGuideModeNotice] = useState('');
+  useEffect(() => { setShowGuideChooser(false); setGuideModeNotice(''); }, [songId]);
+  const chooseGuideMode = useCallback(async (mode: 'recorded' | 'dynamic') => {
+    setGuideModeChoice({ songId, mode });
+    setManualSession(previous => previous ? { ...previous, guideMode: mode === 'dynamic' ? 'dynamic' : undefined } : previous);
+    if (!hasPersistedSongContext || !canManagePersistedSongSession) {
+      setGuideModeNotice('Solo en este equipo: un administrador puede guardarlo en la canción.');
+      return;
+    }
+    try {
+      const saved = await enqueueSessionSave(() => saveLiveDirectorGuideMode({ songId, guideMode: mode }));
+      onSessionPersisted?.(saved);
+      setGuideModeNotice('Guardado en la canción.');
+    } catch (error) {
+      setGuideModeNotice(error instanceof Error ? `No se guardó en la canción: ${error.message}` : 'No se guardó en la canción.');
+    }
+  }, [songId, hasPersistedSongContext, canManagePersistedSongSession, enqueueSessionSave, onSessionPersisted]);
+  const openGuideChooser = useCallback(() => setShowGuideChooser(true), []);
+  // Metrónomo elegido: queda en el equipo al instante y, si se puede, en la canción (sin guardar a cada
+  // movimiento de fader).
+  const [clickDigital, setClickDigital] = useState(false);
+  const clickSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedClickPreference = useMemo(() => newestClickPreference(manualSession?.clickPreference, readDeviceClickPreference(songId)), [songId, manualSession?.clickPreference]);
+  const saveClickPreference = useCallback((preference: ClickPreference) => {
+    writeDeviceClickPreference(songId, preference);
+    if (clickSaveTimer.current) clearTimeout(clickSaveTimer.current);
+    if (!hasPersistedSongContext || !canManagePersistedSongSession) return;
+    clickSaveTimer.current = setTimeout(() => {
+      clickSaveTimer.current = null;
+      void enqueueSessionSave(() => saveLiveDirectorClickPreference({ songId, clickPreference: preference })).catch(error => console.warn('[LiveDirectorView] No se guardó el metrónomo en la canción.', error));
+    }, 800);
+  }, [songId, hasPersistedSongContext, canManagePersistedSongSession, enqueueSessionSave]);
+  const openPadPlayer = useCallback(() => { setPadPlayerNotice(''); setShowPadPlayer(true); }, []);
+  const chooseDevicePadKit = useCallback((kitId: string) => {
+    setDevicePadKitId(kitId); writeDevicePadKit(kitId);
+    setPadPlayerNotice(songPadKitId ? 'Esta canción tiene su propio kit: el del equipo suena en las demás.' : 'Kit del equipo guardado en este dispositivo.');
+  }, [songPadKitId]);
+  const chooseSongPadKit = useCallback(async (kitId: string | null) => {
+    setPadKitChoice({ songId, kitId });
+    setManualSession(previous => previous ? { ...previous, padKitId: kitId ?? undefined } : previous);
+    if (!hasPersistedSongContext || !canManagePersistedSongSession) {
+      setPadPlayerNotice('Solo en este equipo: un administrador puede guardarlo en la canción.');
+      return;
+    }
+    try {
+      const saved = await enqueueSessionSave(() => saveLiveDirectorPadKit({ songId, padKitId: kitId }));
+      onSessionPersisted?.(saved);
+      setPadPlayerNotice(kitId ? 'Guardado en la canción.' : 'La canción vuelve a usar el kit del equipo.');
+    } catch (error) {
+      setPadPlayerNotice(error instanceof Error ? `No se guardó en la canción: ${error.message}` : 'No se guardó en la canción.');
+    }
+  }, [songId, hasPersistedSongContext, canManagePersistedSongSession, enqueueSessionSave, onSessionPersisted]);
+  const pressPadKey = useCallback((key: PadKey) => {
+    if (isPadActive && selectedPadKey === key) { setPadByUser(false); return; }
+    // La tonalidad de la canción vuelve a enlazar; cualquier otra queda a mano.
+    if (key === songPadKey) { setPadLinked(true); setPadManualKey(null); } else { setPadLinked(false); setPadManualKey(key); }
+    if (!isPadActive) setPadByUser(true, padUrlFor(activePadKit.id, key));
+  }, [isPadActive, selectedPadKey, songPadKey, activePadKit.id, setPadByUser]);
+  const togglePadAuto = useCallback(() => {
+    setPadAutoEnabled(previous => { writePadAuto(!previous); return !previous; });
+  }, []);
+  const togglePadLink = useCallback(() => {
+    setPadLinked(previous => !previous);
+    setPadManualKey(previous => previous ?? songPadKey);
+  }, [songPadKey]);
+  // Guía dinámica al tocar de corrido: nombre de la siguiente sección y «1, 2, 3, 4» en el compás anterior.
+  // Antes de la primera sección (la entrada de la canción) anuncia esa misma, también con conteo.
+  // Canción cuya entrada ya contó la anterior en un cambio preparado (ver scheduleCount).
+  const switchEntryCountRef = useRef<string | null>(null);
+  const nextSectionCuePlan = (time: number) => {
+    const first = resolvedSections[0];
+    // La entrada de esta canción ya se contó desde la anterior (cambio preparado): la voz no la repite.
+    if (switchEntryCountRef.current === songId) {
+      if (first && time < first.startTime) return null;
+      switchEntryCountRef.current = null;
+    }
+    // Si la cuenta de entrada va en la pausa (no cabe sonando), la voz no la repite al arrancar.
+    if (first && time < first.startTime) return entryCountEnabled && !entryCountPlan(bpm, shownMeter, entryUnoSeconds, entryCountBars)?.recorded ? null
+      : { id: `entry:${first.id}`, boundary: first.startTime, name: first.name, countIn: true, countBars: entryCountBars };
+    const next = resolvedSections[getSectionIndexAtTime(time) + 1];
+    return next && next.startTime > time ? { id: `next:${next.id}`, boundary: next.startTime, name: next.name, countIn: true } : null;
+  };
+  const dynamicGuide = useLiveDirectorDynamicGuide({
+    wanted: canUseDynamicGuide, ready: isReady, playing: isPlaying,
+    busy: isSectionSeekBusy, resetKey: `${trackSignature}:${reloadKey}:${guideRetryKey}`, bpm, meter:shownMeter,
+    getGraph: () => guideTrack ? selectedMultitrackEngine.getGuideAudioGraph?.(guideTrack.id) ?? null
+      : selectedMultitrackEngine.getVirtualGuideAudioGraph?.(readVirtualState('guide')) ?? null,
+    getTime: selectedMultitrackEngine.getCurrentTimeSnapshot, getPlan: time => {
+      const plan = sectionJump.getCuePlan(time);
+      if (plan && /^(jump|repeat):/.test(plan.id)) return plan;
+      return (arrangementEntries ? arrangement.getCuePlan() : null) ?? (guideDynamicRef.current ? nextSectionCuePlan(time) : null);
+    },
+    getInstructions: () => guideInstructions,
+    muteRecorded: guideDynamic,
+    guideUrl: guideTrack?.url ?? null,
+  });
+  // Guía dinámica con los conteos de la guía grabada: si la canción cuenta apenas empieza (no da tiempo de
+  // decirlo sonando), se cuenta en la pausa a ese pulso y entra donde entraba la guía; si no, la voz cuenta sola.
+  entryCountOverrideRef.current = () => {
+    const series = guideDynamicRef.current ? dynamicGuide.guideCounts : null;
+    if (!series?.length) return null;
+    const time = selectedMultitrackEngine.getCurrentTimeSnapshot();
+    const head = series.find(item => item.onsets[0] >= time - .05 && item.onsets[0] < time + .6);
+    return head ? { beats: head.onsets.length, beatSeconds: head.spacing, startFrom: head.entry } : 'play';
+  };
+  entryLeadCueRef.current = () => {
+    if (!guideDynamicRef.current) return null;
+    const from = Math.max(selectedMultitrackEngine.getCurrentTimeSnapshot(), reaperTransport?.clickGrid?.originSeconds ?? 0);
+    const section = resolvedSections.find(item => item.endTime > from);
+    return section ? dynamicGuide.cueBuffer(section.name) : null;
+  };
+  const applyArrangement = useCallback(async (entries: ArrangementEntry[] | null) => {
+    if (isPlaying || isSectionSeekBusy || isCongregationFading) throw new Error('Pausa la canción antes de aplicar.');
+    if (diagnostics?.engineRoute !== 'streaming-worker') throw new Error('Este motor no permite probar arreglos.');
+    const next = entries ? resolveArrangement(sourceSections, entries) : sourceSections;
+    if (eventId) await eventArrangement.save(entries);
+    arrangement.cancel();
+    const start = entries ? next[0]?.startTime ?? 0 : 0;
+    await seekTo(start, { wasPlayingBeforeUiSeek: false, forceFreshStart: start === 0 });
+    setArrangementState({ key: arrangementIdentity, entries: entries?.map(entry => ({ ...entry })) ?? null });
+    setVisualSectionTime(null); setKeyboardSectionIndex(null); releaseSectionsAutoFollowNow();
+  }, [isPlaying, isSectionSeekBusy, isCongregationFading, diagnostics?.engineRoute, sourceSections, arrangementIdentity, seekTo, setVisualSectionTime, releaseSectionsAutoFollowNow, arrangement.cancel, eventId, eventArrangement.save]);
+  const lastSectionTapRef = useRef<{ id: string; time: number } | null>(null);
+  useEffect(() => { lastSectionTapRef.current = null; }, [isPlaying, trackSignature]);
+  const selectedJumpSection = keyboardSectionIndex !== null ? resolvedSections[keyboardSectionIndex] : null;
+  const armSectionFromTimeline = useCallback((sectionId: string) => {
+    cancelChainedSongChange();
+    if (sectionJump.arm(sectionId)) {
+      setVisualSectionTime(null);
+      releaseSectionsAutoFollowNow();
+    }
+  }, [sectionJump.arm, releaseSectionsAutoFollowNow]);
+
+  const startRepeatFromTimeline = useCallback((mode: 'once' | 'hold') => {
+    cancelChainedSongChange();
+    if (sectionJump.startRepeat(mode)) {
+      setVisualSectionTime(null);
+      releaseSectionsAutoFollowNow();
+    }
+  }, [sectionJump.startRepeat, releaseSectionsAutoFollowNow]);
+
   const handleReturnToStart = useCallback(async () => {
+    eventAdvanceRef.current?.cancel();
+    entryCountCancelRef.current?.();
+    musicalNavigationRef.current?.cancel();
     if (
       !hasPlayableSession ||
       isTransportCueBusyRef.current ||
@@ -3288,14 +3855,119 @@ export function LiveDirectorView({
     }
 
     try {
-      await seekTo(0, { forceFreshStart: true });
+      if (arrangementEntries && resolvedSections[0]) arrangement.focus(resolvedSections[0].id);
+      await seekTo(arrangementEntries ? resolvedSections[0]?.startTime ?? 0 : 0, { forceFreshStart: true });
     } catch (error) {
       console.warn('[LiveDirectorView] Return to start failed.', error);
     } finally {
       isTransportCueBusyRef.current = false;
       setIsReturnToStartBusy(false);
     }
-  }, [hasPlayableSession, isCongregationFading, isPlaying, primeSectionVisuals, seekTo]);
+  }, [hasPlayableSession, isCongregationFading, isPlaying, primeSectionVisuals, seekTo, arrangementEntries, resolvedSections, sourceSections, arrangement.focus]);
+
+  // Lo que el metrónomo digital necesita del cambio preparado: dónde entra la nueva y su metrónomo (null: trae Click).
+  const preparedClickSwitchRef = useRef<Omit<VirtualClickJump, 'boundary'> | null>(null);
+  const musicalNavigation = useLiveDirectorMusicalNavigation({
+    enabled: experimentalTools && !isManualTempoMode && diagnostics?.engineRoute === 'streaming-worker',
+    identity: `${transportIdentity}:${reloadKey}`, playing:isPlaying, ready:currentSessionPrepared,
+    busy:isTransportCueBusy || isCongregationFading || showArrangementEditor,
+    getTime:selectedMultitrackEngine.getCurrentTimeSnapshot,
+    sectionEnd:time=>{const section=resolvedSections[getSectionIndexAtTime(time)];return section&&section.endTime>time?section.endTime:resolvedSections.find(item=>item.endTime>time)?.endTime??null;},
+    recordedEntry:!reaperTransport || (!arrangementEntries && !!entryCountPlan(bpm,shownMeter,reaperTransport.clickGrid?.originSeconds,entryCountBars)?.recorded),
+    prepareSong:onPrepareQueueSong ? async id=>{
+      const session=await onPrepareQueueSong(id);
+      const timing=resolveLiveDirectorReaperTransportTiming(session);
+      const saved=eventId?await readEventArrangementForRehearsal(eventId,id):null;
+      const source=applyLiveDirectorSectionOffset(resolveLiveDirectorSessionSections(session,null)??[],Number(session.sectionOffsetSeconds)||0);
+      // An outdated arrangement (sections changed since) plays the song in its original order.
+      const savedEntries=saved?.arrangement?.entries && saved.arrangement.sourceSignature===saved.sourceSignature
+        ?repairArrangementWithoutInstructions(source??[],saved.arrangement.entries,session.instructionMarkers,Number(session.sectionOffsetSeconds)||0):null;
+      const arranged=savedEntries?resolveArrangement(source??[],savedEntries):null;
+      const startSeconds=arranged?.[0]?.startTime??0,uno=timing?.clickGrid?.originSeconds;
+      const tracks=session.tracks.filter(track=>track.enabled!==false);
+      // La nueva cuenta dos compases si su guía es digital (sin pista Guide, o elegida digital).
+      const bars=experimentalTools&&(!tracks.some(isGuideLikeTrack)||session.guideMode==='dynamic')?ENTRY_COUNT_BARS:1;
+      const meter=timing?.timeSignature??shownMeter,plan=timing?entryCountPlan(timing.bpm,meter,null,bars):null;
+      // Sobreponer / Cruzada: el compás de conteo termina en el «1» de la canción nueva (con arreglo, su primera sección).
+      const count=plan?{beats:plan.beats,beatSeconds:plan.beatSeconds,barBeats:plan.barBeats,steps:plan.steps,barLength:meter?.numerator??4,
+        entryOffset:!arranged&&typeof uno==='number'&&uno>startSeconds?uno-startSeconds:0,
+        leadName:(arranged??source)?.find(section=>section.endTime>Math.max(startSeconds,arranged?0:uno??0)+.01)?.name,songId:id}:null;
+      preparedClickSwitchRef.current={target:startSeconds,settings:tracks.some(isClickLikeTrack)?null:preparedVirtualClick(id,session,timing)};
+      return {tracks,startSeconds,count,digitalEntry:bars===ENTRY_COUNT_BARS,recordedEntry:!timing || !arranged && !!entryCountPlan(timing?.bpm??bpm,meter,uno,bars)?.recorded};
+    }:undefined,
+    scheduleCount:(untilSeconds,count)=>{
+      const stop=entryCount.schedule(untilSeconds+(count.entryOffset??0),count,count.leadName?dynamicGuide.cueBuffer(count.leadName):null);
+      switchEntryCountRef.current=stop&&count.songId?count.songId:null;
+      return stop?()=>{if(switchEntryCountRef.current===count.songId)switchEntryCountRef.current=null;stop();}:null;
+    },
+    prepareAudio:selectedMultitrackEngine.prepareSongChange, prepareRestart:pause=>{
+      const start=arrangementEntries?resolvedSections[0]?.startTime??0:0;preparedClickSwitchRef.current={target:start};
+      return selectedMultitrackEngine.prepareRestart!(pause,start);
+    },
+    afterRestart:()=>{selectedMultitrackEngine.refreshTransport?.();if(arrangementEntries&&resolvedSections[0])arrangement.focus(resolvedSections[0].id);},
+    // El metrónomo digital sabe dónde y a qué canción salta: el de la nueva entra justo en el cambio.
+    schedule:selectedMultitrackEngine.schedulePreparedSongChange?(serial,boundary,blend)=>{
+      selectedMultitrackEngine.schedulePreparedSongChange!(serial,boundary,blend);
+      const prepared=preparedClickSwitchRef.current;if(prepared)virtualClickPlayerRef.current?.prepareSwitch({boundary,...prepared});
+    }:undefined,
+    cancelAudio:()=>{preparedClickSwitchRef.current=null;virtualClickPlayerRef.current?.prepareSwitch(null);selectedMultitrackEngine.cancelSectionJump?.();},
+    beforeArm:()=>{eventAdvanceRef.current?.cancel();entryCount.cancel();sectionJump.cancel();arrangement.cancel();musicalNavigationPendingRef.current=true;manualArrangementNavigation.current=true;},
+    select:(id,recorded)=>{eventMixFlushRef.current();onSelectQueueSong?.(id,{autoPlay:!recorded});},
+    startCount:entryCount.start,
+  });
+  musicalNavigationRef.current=musicalNavigation;
+  musicalNavigationPendingRef.current=!!musicalNavigation.pending;
+  // Volver al inicio, automático: sonando, espera el final de la sección y reinicia con entrada
+  // (nunca corta de golpe); detenido, vuelve al inicio de inmediato. Pulsar otra vez cancela el reinicio armado.
+  const handleRestartAtSectionEnd=useCallback(()=>{
+    if(musicalNavigation.pending?.kind==='restart'){musicalNavigation.cancel();return;}
+    if(!isPlaying){void handleReturnToStart();return;}
+    void musicalNavigation.arm('restart',songId,songTitle);
+  },[isPlaying,handleReturnToStart,musicalNavigation.pending,musicalNavigation.arm,musicalNavigation.cancel,songId,songTitle]);
+  const handleMusicalQueueSelect=useCallback((target:LiveDirectorQueueSong)=>{
+    if(target.id===activeQueueSongId)return;
+    if(isPlaying&&!isManualTempoMode){void musicalNavigation.arm('song',target.id,target.title);return;}
+    musicalNavigation.cancel();entryCount.cancel();if(usesEventMixPersistence)eventMixFlushRef.current();onSelectQueueSong?.(target.id);
+  },[activeQueueSongId,isPlaying,isManualTempoMode,musicalNavigation.arm,musicalNavigation.cancel,entryCount.cancel,usesEventMixPersistence,onSelectQueueSong]);
+  const changeSongTransition=useCallback((fromSongId:string,transition:SongTransition)=>{
+    const next={...songTransitionsRef.current,[fromSongId]:transition};
+    songTransitionsRef.current=next;setSongTransitions(next);writeSongTransitions(eventId||'',next);
+    if(eventId&&canSaveTransitionsRef.current)void saveEventSongTransitions(eventId,next).catch(error=>console.warn('[LiveDirectorView] No se guardaron las transiciones del evento.',error));
+    // Un cambio ya armado para esta canción se suelta; el nuevo modo se arma solo si corresponde.
+    if(fromSongId===currentQueueSongId&&chainArmedRef.current){chainArmedRef.current='';if(musicalNavigation.pending?.kind==='song')musicalNavigation.cancel();}
+  },[eventId,currentQueueSongId,musicalNavigation.pending,musicalNavigation.cancel]);
+  // AutoLink, Sobreponer y Cruzada: al entrar en la última sección (o 12 s antes del final, si esa sección
+  // es corta) se prepara la siguiente canción. AutoLink entra justo al terminar esta; las mezclas empiezan
+  // antes para terminar con ella (lo menor entre 5 s y la última sección). Una vez por pasada; si ya no
+  // queda tiempo para prepararla, la canción termina sola.
+  const preparedTransition=showSongTransitions&&!preparedTransitionUnavailable&&transitionTarget&&!transitionAllowsPad(currentTransition.mode)?currentTransition.mode:null;
+  useEffect(()=>{
+    const nextEventSong=transitionTarget;
+    // «Una vez por pasada» termina al detenerse o al cambiar de canción: al volver a tocar, aunque sea
+    // entrando directo a la última sección, se prepara otra vez.
+    if(!preparedTransition||!nextEventSong||!isPlaying){chainArmedRef.current='';return;}
+    const key=`${currentQueueSongId}>${nextEventSong.id}:${preparedTransition}`;
+    if(chainArmedRef.current!==key)chainArmedRef.current='';
+    const timer=setInterval(()=>{
+      if(musicalNavigationPendingRef.current||isTransportCueBusyRef.current||sectionJumpActiveRef.current)return;
+      // Sin secciones marcadas, los últimos 12 s hacen de última sección (la mezcla dura 5 s).
+      const songEnd=selectedMultitrackEngine.getDurationSnapshot?.()??0;
+      const lastIndex=resolvedSections.length-1,last=resolvedSections[lastIndex]
+        ??(songEnd>CHAIN_LEAD_SECONDS?{startTime:songEnd-CHAIN_LEAD_SECONDS,endTime:songEnd}:null);
+      if(!last)return;
+      const time=selectedMultitrackEngine.getCurrentTimeSnapshot();
+      const armFrom=Math.min(last.startTime,last.endTime-CHAIN_LEAD_SECONDS);
+      const cursor=arrangementCursor.current;
+      const inWindow=time>=armFrom&&(!arrangementEntries||cursor===lastIndex||(cursor===lastIndex-1&&time<last.startTime));
+      if(!inWindow){if(chainArmedRef.current===key)chainArmedRef.current='';return;}
+      if(chainArmedRef.current===key||last.endTime-time<CHAIN_MIN_PREPARE_SECONDS)return;
+      chainArmedRef.current=key;
+      const until=last.endTime;
+      void musicalNavigation.arm('song',nextEventSong.id,nextEventSong.title,preparedTransition==='autolink'?undefined
+        :{mode:preparedTransition,seconds:Math.min(SONG_BLEND_SECONDS,last.endTime-last.startTime)},{until});
+    },100);
+    return()=>clearInterval(timer);
+  },[preparedTransition,transitionTarget,isPlaying,currentQueueSongId,resolvedSections,arrangementEntries,selectedMultitrackEngine,handleMusicalQueueSelect,musicalNavigation.arm]);
 
   useEffect(() => {
     if (isIOSNativeEngineSurface) {
@@ -3393,7 +4065,8 @@ export function LiveDirectorView({
   }, [applyManualSession, buildSessionSavePayload, canManagePersistedSongSession, enqueueSessionSave, hasPersistedSongContext, onSessionPersisted, sectionOffsetSeconds, songId]);
 
   const updateSectionOffsetLocally = useCallback((nextOffset: number) => {
-    const safeOffset = Math.round(nextOffset * 4) / 4;
+    if (!Number.isFinite(nextOffset)) return;
+    const safeOffset = experimentalTools ? Math.round(nextOffset * 1000) / 1000 : Math.round(nextOffset * 4) / 4;
     setManualSession((previous) => (
       previous
         ? {
@@ -3402,10 +4075,10 @@ export function LiveDirectorView({
         }
         : previous
     ));
-  }, []);
+  }, [experimentalTools]);
 
   const commitSectionOffset = useCallback(async (): Promise<boolean> => {
-    if (!hasPersistedSongContext || !manualSession) {
+    if (experimentalTools || !hasPersistedSongContext || !manualSession) {
       return true;
     }
     if (!canManagePersistedSongSession) {
@@ -3439,10 +4112,17 @@ export function LiveDirectorView({
     } finally {
       setBusyMessage(null);
     }
-  }, [canManagePersistedSongSession, enqueueSessionSave, hasPersistedSongContext, manualSession, onSessionPersisted, songId]);
+  }, [experimentalTools, canManagePersistedSongSession, enqueueSessionSave, hasPersistedSongContext, manualSession, onSessionPersisted, songId]);
+
+  // Buses de la mezcla del evento: llegan con la sesión (applyLiveDirectorEventMix) y se guardan con los stems.
+  const savedMixGroups = (initialSession as { mixGroups?: SavedMixGroups } | null | undefined)?.mixGroups ?? null;
+  const eventMixGroupsRef = useRef<SavedMixGroups | null>(savedMixGroups);
+  const eventMixGroupsSongRef = useRef(songId);
+  if (eventMixGroupsSongRef.current !== songId) { eventMixGroupsSongRef.current = songId; eventMixGroupsRef.current = savedMixGroups; }
 
   const commitMixerStateSilent = useCallback((tracksOverride?: TrackData[]) => {
-    if (!hasPersistedSongContext || !manualSession || manualSession.songId !== songId) {
+    if (!hasPersistedSongContext || !manualSession || manualSession.songId !== songId ||
+        (usesEventMixPersistence && !currentSessionPreparedRef.current)) {
       return;
     }
 
@@ -3467,7 +4147,7 @@ export function LiveDirectorView({
     ));
 
     if (usesEventMixPersistence && onEventMixChange) {
-      const eventMix = buildLiveDirectorEventMix(nextTracks) as LiveDirectorEventMixPayload | null;
+      const eventMix = buildLiveDirectorEventMix(nextTracks, eventMixGroupsRef.current, songLevelDbRef.current) as LiveDirectorEventMixPayload | null;
       if (eventMix) {
         void Promise.resolve(onEventMixChange(eventMix)).catch((error) => {
           console.warn('[LiveDirectorView] Event mixer autosave failed.', error);
@@ -3523,6 +4203,7 @@ export function LiveDirectorView({
     if (
       !hasPersistedSongContext ||
       !manualSession ||
+      !currentSessionPrepared ||
       isInitializingSession ||
       congregationFadeState !== 'normal' ||
       congregationOriginalVolumesRef.current.size > 0
@@ -3559,7 +4240,7 @@ export function LiveDirectorView({
         window.clearTimeout(mixerAutosaveTimerRef.current);
       }
     };
-  }, [trackOutputRoutes, trackVolumes, mutedTrackIds, manualSession, commitMixerStateSilent, congregationFadeState, hasPersistedSongContext, isInitializingSession, usesEventMixPersistence]);
+  }, [trackOutputRoutes, trackVolumes, mutedTrackIds, manualSession, commitMixerStateSilent, congregationFadeState, hasPersistedSongContext, currentSessionPrepared, isInitializingSession, usesEventMixPersistence]);
 
   // Persist newly-computed activity envelopes exactly once. When either the
   // iOS native engine or the web engine finishes loading tracks it hands us a
@@ -3671,6 +4352,20 @@ export function LiveDirectorView({
     singleStemInputRef.current?.click();
   }, [busyMessage, canAddSingleStem, deletingTrackId]);
 
+  const offsetButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [offsetAnchor, setOffsetAnchor] = useState<{ top: number; right: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!showOffsetModal) { setOffsetAnchor(null); return undefined; }
+    const place = () => {
+      const rect = offsetButtonRef.current?.getBoundingClientRect();
+      setOffsetAnchor(rect && rect.width > 0
+        ? { top: Math.min(rect.bottom + 8, window.innerHeight - 120), right: Math.max(8, window.innerWidth - rect.right) }
+        : { top: 72, right: 16 });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [showOffsetModal]);
   const handleOpenOffsetModal = useCallback(() => {
     setSectionOffsetSaveError(null);
     offsetModalInitialValueRef.current = Number.isFinite(Number(manualSession?.sectionOffsetSeconds))
@@ -3981,6 +4676,15 @@ export function LiveDirectorView({
     }
   }, [applyManualSession, canManagePersistedSongSession, canOpenLoadPanel, deletingTrackId, hasPersistedSongContext, manualSession, onSessionPersisted, replaceOwnedObjectUrls, songId, stop]);
 
+  const navigateToSection = (section: LiveDirectorSectionVisual) => {
+    if (experimentalTools && isPlaying) {
+      armSectionFromTimeline(section.id);
+      return;
+    }
+    if (arrangementEntries) arrangement.focus(section.id);
+    void handleSectionSeek(section.startTime);
+  };
+
   const handlePreviousSection = () => {
     if (
       !hasTrackSession ||
@@ -3995,15 +4699,16 @@ export function LiveDirectorView({
       return;
     }
 
-    const currentSection = resolvedSections[activeSectionIndex];
+    const playbackSectionIndex = getSectionIndexAtTime(getLivePlaybackTime());
+    const currentSection = resolvedSections[playbackSectionIndex];
     if (currentSection && (getLivePlaybackTime() - currentSection.startTime > 2.5)) {
-      void handleSectionSeek(currentSection.startTime);
+      navigateToSection(currentSection);
       return;
     }
 
-    const targetIndex = Math.max(0, activeSectionIndex - 1);
+    const targetIndex = Math.max(0, playbackSectionIndex - 1);
     const targetSection = resolvedSections[targetIndex];
-    void handleSectionSeek(targetSection?.startTime ?? 0);
+    if (targetSection) navigateToSection(targetSection);
   };
 
   const handleNextSection = () => {
@@ -4025,7 +4730,7 @@ export function LiveDirectorView({
 
     // If we're already on the last section, snap to its start (useful for
     // re-cueing the outro) instead of doing nothing.
-    void handleSectionSeek(targetSection.startTime);
+    navigateToSection(targetSection);
   };
 
   // Stable ref-based bridge for the native remoteCommand listener below —
@@ -4109,6 +4814,15 @@ export function LiveDirectorView({
     });
   };
 
+  const rawAudioError = loadError || selectedMultitrackEngine.runtimeError || '';
+  // What happened and what to tap, in order. Steps about stems go to whoever can manage them.
+  const audioErrorHelp = (() => {
+    const help = describeLiveDirectorError(rawAudioError, { duringPlayback: Boolean(selectedMultitrackEngine.runtimeError) });
+    const steps = canUseStemsToolbar ? help.steps : help.steps.map(step => (
+      /Administrar stems|borra la secuencia/.test(step) ? 'Si sigue fallando, avísale a quien sube las secuencias de esta canción.' : step
+    )).filter((step, index, all) => all.indexOf(step) === index);
+    return { ...help, steps, primary: help.primary === 'stems' && !canUseStemsToolbar ? 'retry' as const : help.primary };
+  })();
   const handleStemsToolbarAction = () => {
     if (!canUseStemsToolbar) {
       return;
@@ -4241,6 +4955,14 @@ export function LiveDirectorView({
     usesEventMixPersistence,
   ]);
 
+  // Resumen de Ajustes › Salida de audio en la ventana de stems; el modo y el aparato rigen desde que se crea el motor.
+  const audioOutputLabel = (() => {
+    const output = readAudioOutputSettings();
+    const device = output.deviceLabel || 'salida del sistema';
+    return output.mode === 'multichannel' ? `Multicanal · ${device}` : `Estéreo · ${device}`;
+  })();
+  const handleOpenAudioOutput = () => setShowAudioOutputDialog(true);
+
   const outputLayoutLabel = outputLayout === 'guide-right'
     ? 'STEMS L · CLICK+GUÍA R'
     : 'CLICK+GUÍA L · STEMS R';
@@ -4249,6 +4971,7 @@ export function LiveDirectorView({
     const safeValue = clamp(nextVolume, 0, 1);
 
     setInternalPadVolumeState(safeValue);
+    writePadVolume(safeValue);
 
     if (typeof onInternalPadVolumeChange === 'function') {
       onInternalPadVolumeChange(safeValue);
@@ -4301,8 +5024,9 @@ export function LiveDirectorView({
     handleMuteTrack,
     handleSoloTrack,
     handleToggleGuideTrackRoute,
-    setIsPadActive: setPadActiveFromGesture,
+    setIsPadActive: setPadByUser,
     isPadActive,
+    setVirtualLevel,
   };
 
   const endMixerDrag = useCallback((pointerId?: number) => {
@@ -4436,15 +5160,52 @@ export function LiveDirectorView({
         return;
       }
 
+      cancelGestureConsumedRef.current = false;
+      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key) && eventAdvanceRef.current?.cancel()) {
+        cancelGestureConsumedRef.current = true;
+        event.preventDefault(); event.stopPropagation(); return;
+      }
+
+      if (entryCount.pending && (event.key === 'Escape' || event.code === 'Space' || event.key === ' ')) {
+        event.preventDefault(); event.stopPropagation(); entryCount.cancel(); return;
+      }
+
       if (
         showLoadPanel ||
         showStemsActionModal ||
         showTrackLoadModal ||
         showOffsetModal ||
         showManualTempoModal ||
+        showArrangementEditor ||
         showBackConfirm
       ) {
         return;
+      }
+
+      if (event.key==='Escape' && musicalNavigation.cancel()) {event.preventDefault();return;}
+      if (document.querySelector('dialog[open]')) return;
+      const editing = event.target instanceof Element && !!event.target.closest('input,textarea,select,[contenteditable="true"],[data-live-director-shortcuts="off"]');
+      const queueNumber = queueNumberFromKey(event.key);
+      if (experimentalTools && isEnsayoMode && !editing && queueNumber && onSelectQueueSong) {
+        const target = ensayoSlotSongs[queueNumber - 1];
+        if (target) {
+          event.preventDefault(); event.stopPropagation();
+          if (target.id !== activeQueueSongId) {
+            handleMusicalQueueSelect(target);
+          }
+        }
+        return;
+      }
+      if (experimentalTools && !editing && event.code === 'KeyE' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        if (event.shiftKey) pressLiveDirectorControl('[data-live-director-control="edit-song"]');
+        else handleRestartAtSectionEnd();
+        return;
+      }
+      if (entryCount.pending && event.key === 'Escape') { event.preventDefault(); entryCount.cancel(); return; }
+
+      if (experimentalTools && (sectionJump.armed || sectionJump.repeat) && event.key === 'Escape') {
+        event.preventDefault(); sectionJump.cancel(); return;
       }
 
       const desktopSectionKeyboardEnabled =
@@ -4456,6 +5217,25 @@ export function LiveDirectorView({
       const isSectionArrow = isLeftSectionArrow || isRightSectionArrow;
       const sectionShortcutTargetBlocked = shouldIgnoreSectionKeyboardTarget(event.target);
       const globalShortcutTargetBlocked = shouldIgnoreSectionKeyboardTarget(event.target);
+
+      if (desktopSectionKeyboardEnabled && !globalShortcutTargetBlocked && experimentalTools && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        const instructionKey = (event.shiftKey ? INSTRUCTION_SHIFT_KEYS : INSTRUCTION_KEYS)[event.code];
+        if (instructionKey) {
+          event.preventDefault();
+          const option = GUIDE_INSTRUCTION_OPTIONS.find(item => item.key === instructionKey);
+          if (option && dynamicGuide.status === 'ready') dynamicGuide.speak(option.label);
+          return;
+        }
+        const control = !event.shiftKey ? ({
+          KeyG: '[data-live-director-control="groups"]',
+          KeyH: '[data-live-director-control="repeat-hold"]',
+          KeyL: '[data-live-director-control="song-transition"][data-transition-current="true"]',
+          KeyA: '[data-live-director-control="song-level"]',
+          KeyT: 'button[aria-label="Configurar metrónomo"]',
+          KeyI: '[data-live-director-control="guide-instructions"]',
+        } as Record<string, string>)[event.code] : undefined;
+        if (control) { event.preventDefault(); pressLiveDirectorControl(control); return; }
+      }
 
       if (desktopSectionKeyboardEnabled && !globalShortcutTargetBlocked) {
         if (event.code === 'BracketLeft') {
@@ -4470,21 +5250,32 @@ export function LiveDirectorView({
           return;
         }
 
-        if (event.code === 'KeyV' && !isManualTempoMode) {
+        if (event.code === 'KeyS' && event.shiftKey && !isManualTempoMode && !desktopCombined) {
           event.preventDefault();
           setSurfaceView((previous) => previous === 'mix' ? 'sections' : 'mix');
           return;
         }
 
+        if (event.code === 'KeyP' && event.shiftKey && !isIOSNativeEngineSurface) {
+          event.preventDefault();
+          setShowPadPlayer(previous => !previous);
+          return;
+        }
+
         if (event.code === 'KeyP' && resolvedPadUrl) {
           event.preventDefault();
-          setPadActiveFromGesture((previous) => !previous);
+          setPadByUser((previous) => !previous);
           return;
         }
 
         if (event.code === 'KeyR' && hasPlayableSession && !isTransportCueBusy && !isCongregationFading) {
           event.preventDefault();
-          void handleReturnToStart();
+          if (experimentalTools) {
+            if (sectionJump.repeat?.mode === 'once') sectionJump.cancel();
+            else startRepeatFromTimeline('once');
+          } else {
+            void handleReturnToStart();
+          }
           return;
         }
 
@@ -4494,21 +5285,12 @@ export function LiveDirectorView({
           return;
         }
 
-        if (event.code === 'KeyS' && canUseStemsToolbar) {
+        if (event.code === 'KeyS' && !event.shiftKey && canUseStemsToolbar) {
           event.preventDefault();
           handleStemsToolbarAction();
           return;
         }
 
-        if (event.code === 'KeyB') {
-          event.preventDefault();
-          if (isPlaying) {
-            setShowBackConfirm(true);
-          } else {
-            void exitLiveDirector();
-          }
-          return;
-        }
       }
 
       if (
@@ -4558,7 +5340,8 @@ export function LiveDirectorView({
         event.preventDefault();
         setVisualSectionTime(null);
         releaseSectionsAutoFollowNow();
-        void handleSectionSeek(targetSection.startTime);
+        if (experimentalTools && isPlaying) armSectionFromTimeline(targetSection.id);
+        else { if (arrangementEntries) arrangement.focus(targetSection.id); void handleSectionSeek(targetSection.startTime); }
         return;
       }
 
@@ -4574,17 +5357,27 @@ export function LiveDirectorView({
         return;
       }
 
+      // Salir con Esc, solo cuando no queda nada que cancelar (salto, repetición, conteo y selección ya
+      // respondieron arriba) ni hay un menú o panel abierto; sonando, pide confirmación.
+      if ((event.key === 'Escape' || event.code === 'Escape') && desktopSectionKeyboardEnabled && !globalShortcutTargetBlocked) {
+        const overlayOpen = Array.from(document.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"], [role="menu"]'))
+          .some(element => element.getClientRects().length > 0 || element.matches('dialog[open]'));
+        if (!overlayOpen) {
+          event.preventDefault();
+          if (isPlaying) setShowBackConfirm(true); else void exitLiveDirector();
+        }
+        return;
+      }
+
       if (event.code !== 'Space' && event.key !== ' ') {
         return;
       }
 
-      if (
-        shouldIgnoreKeyboardShortcutTarget(event.target) ||
-        !isReady ||
-        isTransportCueBusy
-      ) {
-        return;
-      }
+      // Space cancels the visible countdown even if a queue card still has
+      // focus; do not also activate that focused button and restart the song.
+      if (eventAdvanceRef.current?.cancel()) { event.preventDefault(); event.stopPropagation(); return; }
+      if (shouldIgnoreKeyboardShortcutTarget(event.target)) return;
+      if (!isReady || isTransportCueBusy) return;
 
       event.preventDefault();
       handleTogglePlaybackFromGesture();
@@ -4596,12 +5389,20 @@ export function LiveDirectorView({
     };
   }, [
     canUseStemsToolbar,
+    musicalNavigation.cancel, handleMusicalQueueSelect, handleRestartAtSectionEnd, dynamicGuide.status, dynamicGuide.speak, entryCount.cancel, entryCount.pending, isEnsayoMode, ensayoSlotSongs, onSelectQueueSong, activeQueueSongId, usesEventMixPersistence,
     exitLiveDirector,
     getLivePlaybackTime,
     getSectionIndexAtTime,
     handleNextSection,
     handlePreviousSection,
     handleSectionSeek,
+    experimentalTools,
+    armSectionFromTimeline,
+    desktopCombined,
+    sectionJump.armed,
+    sectionJump.repeat,
+    sectionJump.cancel,
+    startRepeatFromTimeline,
     handleStemsToolbarAction,
     handleReturnToStart,
     handleToggleCongregationFade,
@@ -4618,12 +5419,15 @@ export function LiveDirectorView({
     releaseSectionsAutoFollowNow,
     resolvedPadUrl,
     resolvedSections,
+    arrangementEntries,
+    arrangement.focus,
     scheduleSectionsAutoFollowResume,
-    setPadActiveFromGesture,
+    setPadByUser,
     setVisualSectionTime,
     showBackConfirm,
     showLoadPanel,
     showManualTempoModal,
+    showArrangementEditor,
     showOffsetModal,
     showSectionsPanel,
     showStemsActionModal,
@@ -4708,6 +5512,7 @@ export function LiveDirectorView({
     }
 
     sectionsGestureExceededDragThresholdRef.current = true;
+    lastSectionTapRef.current = null;
 
     container.scrollLeft = dragState.startScrollLeft - deltaX;
     event.preventDefault();
@@ -4716,46 +5521,6 @@ export function LiveDirectorView({
   const handleSectionsPointerUp = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     endSectionsDrag(event.pointerId);
   }, [endSectionsDrag]);
-
-  useEffect(() => {
-    const container = sectionsLaneScrollRef.current;
-    if (!container) {
-      return undefined;
-    }
-
-    const handleNativeSectionPointerUp = (event: PointerEvent) => {
-      if (event.pointerType === 'mouse' && event.button !== 0) {
-        return;
-      }
-      if (!(event.target instanceof Element)) {
-        return;
-      }
-
-      const button = event.target.closest<HTMLButtonElement>('button[data-live-chord-section="true"]');
-      if (!button || !container.contains(button)) {
-        return;
-      }
-
-      const shouldSuppressClick = sectionsGestureExceededDragThresholdRef.current;
-      sectionsGestureExceededDragThresholdRef.current = false;
-      if (shouldSuppressClick) {
-        return;
-      }
-
-      const nextTime = Number(button.dataset.liveSectionStart);
-      if (!Number.isFinite(nextTime)) {
-        return;
-      }
-
-      event.preventDefault();
-      void handleSectionSeek(nextTime);
-    };
-
-    container.addEventListener('pointerup', handleNativeSectionPointerUp);
-    return () => {
-      container.removeEventListener('pointerup', handleNativeSectionPointerUp);
-    };
-  }, [handleSectionSeek, showSectionsPanel]);
 
   // ─── Minimap interaction ──────────────────────────────────────────────────
   // The minimap is a tap-and-drag scrub target. We convert clientX to a time
@@ -4771,15 +5536,16 @@ export function LiveDirectorView({
 
   const minimapXToTime = useCallback((clientX: number): number => {
     const node = minimapTrackRef.current;
-    if (!node || playbackTimelineDuration <= 0) return 0;
+    if (!node || navigationDuration <= 0) return 0;
     const rect = node.getBoundingClientRect();
     if (rect.width <= 0) return 0;
     const x = clamp(clientX - rect.left, 0, rect.width);
-    return (x / rect.width) * playbackTimelineDuration;
-  }, [playbackTimelineDuration]);
+    return (x / rect.width) * navigationDuration;
+  }, [navigationDuration]);
 
   const handleMinimapPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (!isReady || isCongregationFading || isTransportCueBusy) return;
     const node = minimapTrackRef.current;
     if (!node) return;
 
@@ -4795,7 +5561,7 @@ export function LiveDirectorView({
     minimapPendingSeekTimeRef.current = t;
     setMinimapHoverTime(t);
     event.preventDefault();
-  }, [holdSectionsAutoFollow, minimapXToTime]);
+  }, [holdSectionsAutoFollow, minimapXToTime, isReady, isCongregationFading, isTransportCueBusy]);
 
   const handleMinimapPointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (!minimapDragActiveRef.current) return;
@@ -4821,27 +5587,55 @@ export function LiveDirectorView({
   }, [scheduleSectionsAutoFollowResume]);
 
   const handleMinimapPointerUp = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!minimapDragActiveRef.current || minimapDragPointerIdRef.current !== event.pointerId) return;
     const seekTime = minimapPendingSeekTimeRef.current ?? minimapXToTime(event.clientX);
     endMinimapDrag(event);
-    void handleSectionSeek(seekTime);
-  }, [endMinimapDrag, handleSectionSeek, minimapXToTime]);
+    if (!isReady || isCongregationFading || isTransportCueBusy) return;
+    if (seekTime <= 0) { void handleReturnToStart(); return; }
+    const target = arrangementEntries ? arrangementSourceAt(resolvedSections, seekTime) : null;
+    if (target) arrangement.focus(target.id);
+    void handleSectionSeek(target?.time ?? seekTime);
+  }, [endMinimapDrag, handleSectionSeek, minimapXToTime, arrangementEntries, resolvedSections, arrangement.focus, handleReturnToStart, isReady, isCongregationFading, isTransportCueBusy]);
 
   const handleMinimapPointerCancel = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     endMinimapDrag(event);
   }, [endMinimapDrag]);
+
+  const handleMinimapKeyDown = useCallback((event: import('react').KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 0.1 : 1;
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? navigationDuration
+      : ['ArrowRight', 'ArrowUp'].includes(event.key) ? navigationTime + step
+      : ['ArrowLeft', 'ArrowDown'].includes(event.key) ? navigationTime - step : null;
+    if (next === null) return;
+    event.preventDefault(); event.stopPropagation();
+    if (!isReady || isCongregationFading || isTransportCueBusy) return;
+    const time = clamp(next, 0, navigationDuration);
+    if (time <= 0) { void handleReturnToStart(); return; }
+    const target = arrangementEntries ? arrangementSourceAt(resolvedSections, time) : null;
+    if (target) arrangement.focus(target.id);
+    void handleSectionSeek(target?.time ?? time);
+  }, [navigationDuration, navigationTime, isReady, isCongregationFading, isTransportCueBusy, arrangementEntries, resolvedSections, arrangement.focus, handleSectionSeek, handleReturnToStart]);
 
   const pendingEnabledCount = pendingEnabledMap
     ? Object.values(pendingEnabledMap).filter(Boolean).length
     : activeTracks.length;
 
   const advancedStreamingActive = diagnostics?.engineRoute === 'streaming-worker';
-  const eventMixSaveNotice = eventMixSaveStatus === 'saving'
-    ? 'Guardando mezcla del evento...'
-    : eventMixSaveStatus === 'saved'
-      ? 'Mezcla del evento guardada'
-      : eventMixSaveStatus === 'error'
-        ? 'No se pudo guardar la mezcla del evento'
-        : '';
+  // Por qué «Editar» está apagado, en el orden en que conviene resolverlo (null = disponible).
+  // El líder de alabanza entra por el tono, aunque las secciones sigan siendo del director.
+  const editSongUnavailableReason = !eventArrangement.canEdit && !eventKeyControl
+    ? (eventId ? 'Este evento es de solo lectura: no tienes permiso para editar su arreglo.' : 'No tienes permiso para editar esta canción.')
+    : eventArrangement.loading ? 'Cargando el arreglo del evento…'
+    : eventArrangement.error ? `No se pudo cargar el arreglo: ${eventArrangement.error}`
+    : isPlaying ? 'Pausa para editar la canción.'
+    : !isReady || isInitializingSession || sessionPreparationPending ? 'Espera a que termine de cargar la canción.'
+    : busyMessage || isTransportCueBusy || isCongregationFading ? 'Espera a que termine la acción en curso.'
+    : diagnostics?.engineRoute !== 'streaming-worker' ? 'Editar necesita el motor nuevo, que este navegador no está usando.'
+    : sourceSections.length === 0 ? 'La canción no tiene secciones marcadas para editar.'
+    : null;
+  const eventMixSaveNotice = eventMixSaveStatus === 'saving' ? 'Guardando…'
+    : eventMixSaveStatus === 'saved' ? 'Guardado'
+      : eventMixSaveStatus === 'error' ? 'Mezcla pendiente de guardar. Se reintentará al reconectar.' : '';
 
   const shellClassName = ['fixed inset-0 z-[70] overflow-hidden bg-[#202223] text-white', className]
     .filter(Boolean)
@@ -4890,891 +5684,153 @@ export function LiveDirectorView({
     [isCompactLandscape, isNativeIosShell, scaleRem],
   );
 
-  if (isPortrait) {
-    return (
-      <div className={shellClassName}>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(86,207,255,0.12),_transparent_34%),linear-gradient(180deg,#232628_0%,#17191b_100%)]" />
-        <div className="relative flex h-full items-center justify-center" style={overlayPaddingStyle}>
-          <div className="max-w-md rounded-[2rem] border border-white/10 bg-black/30 px-8 py-10 text-center shadow-[0_32px_80px_rgba(0,0,0,0.32)] backdrop-blur-xl">
-            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-[1.75rem] border border-cyan-300/20 bg-cyan-300/8 text-cyan-100 shadow-[0_0_26px_rgba(92,207,230,0.18)]">
-              <Smartphone className="h-10 w-10 rotate-90" />
-            </div>
-            <h2 className="mt-6 text-3xl font-semibold tracking-tight text-white">Modo horizontal obligatorio</h2>
-            <p className="mt-3 text-lg leading-relaxed text-white/62">
-              Esta superficie de direccion en vivo solo funciona en horizontal para uso en escenario.
-              Gira el dispositivo para continuar.
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (requiresSongContext && !hasPersistedSongContext) {
-    return (
-      <div className={shellClassName}>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(93,214,240,0.08),_transparent_24%),linear-gradient(180deg,#232526_0%,#222425_46%,#202224_100%)]" />
-        <div className="relative flex h-full items-center justify-center" style={overlayPaddingStyle}>
-          <div className="max-w-2xl rounded-[2rem] border border-white/10 bg-[linear-gradient(180deg,rgba(17,19,21,0.94),rgba(13,15,16,0.94))] px-8 py-9 text-center shadow-[0_32px_80px_rgba(0,0,0,0.32)] backdrop-blur-xl">
-            <p className="text-[0.8rem] font-black uppercase tracking-[0.3em] text-cyan-100/62">Cancion requerida</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white">
-              Live Director solo se abre desde una cancion real de la base de datos.
-            </h2>
-            <p className="mt-4 text-lg leading-relaxed text-white/62">
-              Esta superficie no acepta cargas sueltas. Abrela desde <span className="font-semibold text-white/84">Repertorio</span> en la fila de la cancion que quieras preparar.
-            </p>
-            <div className="mt-6 rounded-[1.4rem] border border-white/8 bg-black/24 px-5 py-4 text-left">
-              <p className="text-[0.74rem] font-black uppercase tracking-[0.24em] text-white/40">Flujo correcto</p>
-              <p className="mt-2 text-sm leading-relaxed text-white/60">
-                1. Ve a <span className="font-semibold text-white/80">Repertorio</span>.
-                2. Busca la cancion.
-                3. Pulsa <span className="font-semibold text-white/80">Multitrack</span>.
-                4. Desde ahi sube la secuencia o los stems y quedaran guardados bajo esa cancion.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div ref={liveDirectorRootRef} className={shellClassName}>
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(93,214,240,0.08),_transparent_24%),linear-gradient(180deg,#232526_0%,#222425_46%,#202224_100%)]" />
-      <div className="relative flex h-[100dvh] flex-col overflow-hidden" style={shellContentStyle}>
-        <div className={`hide-scrollbar -mx-1 shrink-0 overflow-x-auto ${isUltraCompactLandscape ? 'pb-0' : isToolbarCompactLandscape ? 'pb-0' : 'pb-1'}`}>
-          <header
-            className={isToolbarCompactLandscape
-              ? `flex items-stretch ${isUltraCompactLandscape ? 'gap-1 px-0' : 'gap-1.5 px-0.5'}`
-              : 'grid w-full items-stretch gap-0 px-1'}
-            style={toolbarHeaderStyle}
-          >
-            <div
-              data-live-director-control="status-group"
-              className={`flex min-w-0 items-stretch ${isToolbarCompactLandscape ? (isUltraCompactLandscape ? 'gap-1' : 'gap-1.5') : 'justify-start gap-1.5 pr-2'}`}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  if (isPlaying) {
-                    setShowBackConfirm(true);
-                    return;
-                  }
-                  void exitLiveDirector();
-                }}
-                data-live-director-control="back"
-                className={`${CONTROL_CARD} group relative ${isUltraCompactLandscape ? 'h-11 w-11 px-1.5' : isToolbarCompactLandscape ? 'h-12 w-12 px-2' : 'h-[var(--ld-control-height)] w-[4.25rem] px-2.5'} shrink-0 items-center justify-center text-white/85 hover:bg-white/6 hover:text-white`}
-                style={isToolbarCompactLandscape ? undefined : { flex: '0 0 16%', width: '16%' }}
-                aria-label={resolvedBackLabel}
-                aria-keyshortcuts="B"
-                title={`${resolvedBackLabel} (B)`}
-              >
-                <ChevronLeft className={`${isUltraCompactLandscape ? 'h-5 w-5' : isToolbarCompactLandscape ? 'h-6 w-6' : 'h-8 w-8'}`} strokeWidth={isToolbarCompactLandscape ? 2.1 : 2.45} />
-                <KeyboardHint>B</KeyboardHint>
-              </button>
-
-              <button
-                type="button"
-                data-live-director-control="bpm"
-                data-pulse-multiplier={canTogglePulseSubdivision ? manualTempoTransport.pulseMultiplier : undefined}
-                onClick={manualTempoTransport.togglePulseSubdivision}
-                disabled={!canTogglePulseSubdivision}
-                aria-label={bpmControlLabel}
-                aria-pressed={canTogglePulseSubdivision ? manualTempoTransport.pulseMultiplier === 2 : undefined}
-                title={bpmControlLabel}
-                className={`flex ${isUltraCompactLandscape ? 'h-11 rounded-[0.8rem] px-1 py-0.5' : isToolbarCompactLandscape ? 'h-12 rounded-[1rem] px-1.5 py-1' : 'h-[var(--ld-control-height)] rounded-[1.45rem] px-2 py-3'} shrink-0 appearance-none flex-col items-center justify-center gap-0.5 border bg-black/16 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/70 ${canTogglePulseSubdivision
-                  ? manualTempoTransport.pulseMultiplier === 2
-                    ? 'cursor-pointer border-cyan-300/42 bg-cyan-300/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_0_20px_rgba(103,232,249,0.08)] active:scale-[0.98]'
-                    : 'cursor-pointer border-white/12 hover:border-cyan-200/28 hover:bg-white/[0.04] active:scale-[0.98]'
-                  : 'cursor-default border-white/8'}`}
-                style={isToolbarCompactLandscape
-                  ? { width: scaleRem(isUltraCompactLandscape ? 3.05 : 3.75, 2.75) }
-                  : { flex: '0 0 18%', width: '18%' }}
-              >
-                <span className={`font-light leading-none tracking-tight text-white/92 ${isUltraCompactLandscape ? 'text-[1.08rem]' : isToolbarCompactLandscape ? 'text-[1.4rem]' : 'text-[2.05rem]'}`}>
-                  {displayedPulseBpm || '--'}
-                </span>
-                <div className="h-px w-full bg-white/18" />
-                <span className={`${isUltraCompactLandscape ? 'text-[0.42rem]' : 'text-[0.56rem]'} font-black uppercase tracking-[0.22em] text-white/56`}>
-                  {canTogglePulseSubdivision
-                    ? `${isToolbarCompactLandscape ? compactPulseSubdivisionLabel : pulseSubdivisionLabel} · ${manualTempoTransport.pulseMultiplier}×`
-                    : displayBpm ? 'BPM' : 'SIN BPM'}
-                </span>
-              </button>
-
-              <div
-                data-live-director-control="clock"
-                className={`${CONTROL_CARD} ${isUltraCompactLandscape ? 'h-11 px-1.5 py-0.5' : isToolbarCompactLandscape ? 'h-12 px-2 py-1' : 'h-[var(--ld-control-height)] px-4 py-3'} shrink-0 flex-col`}
-                style={isToolbarCompactLandscape
-                  ? { width: scaleRem(isUltraCompactLandscape ? 6.15 : 7.05, 5.6) }
-                  : { flex: '0 0 36%', width: '36%' }}
-              >
-                <span ref={passiveClockTextRef} className={`font-light leading-none tracking-tight text-white ${isUltraCompactLandscape ? 'text-[1.28rem]' : isToolbarCompactLandscape ? 'text-[1.7rem]' : 'text-[2.65rem]'}`}>
-                  {formatClock(currentTime)}
-                </span>
-                <span ref={passiveCompactClockTextRef} className={`font-medium tabular-nums text-white/58 ${isUltraCompactLandscape ? 'text-[0.56rem]' : isToolbarCompactLandscape ? 'text-[0.72rem]' : 'mt-1 text-[0.96rem]'}`}>
-                  {formatCompact(currentTime)} / {isManualTempoMode ? 'LIBRE' : formatCompact(playbackTimelineDuration)}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (!resolvedPadUrl) return;
-                  setPadActiveFromGesture((previous) => !previous);
-                }}
-                disabled={!resolvedPadUrl}
-                aria-pressed={isPadActive}
-                data-live-director-control="pad"
-                className={`${CONTROL_CARD} group relative ${isUltraCompactLandscape ? 'h-11 px-1 text-[0.6rem]' : isToolbarCompactLandscape ? 'h-12 px-2 text-[0.72rem]' : 'h-[var(--ld-control-height)] px-3 text-[0.84rem]'} shrink-0 flex-col font-semibold tracking-[0.16em] disabled:cursor-not-allowed disabled:text-white/28 ${isPadActive
-                  ? 'border-cyan-300/32 bg-cyan-300/10 text-cyan-100 shadow-[0_0_16px_rgba(103,232,249,0.10)]'
-                  : 'text-cyan-100/82 hover:border-cyan-300/22 hover:bg-cyan-300/7'
-                  }`}
-                style={isToolbarCompactLandscape
-                  ? { width: scaleRem(isUltraCompactLandscape ? 4.35 : 4.8, 3.75) }
-                  : { flex: '0 0 24%', width: '24%' }}
-                aria-label={isPadActive ? `Stop pad for ${songKey}` : `Play pad for ${songKey}`}
-                aria-keyshortcuts="P"
-                title={resolvedPadUrl ? `${isPadActive ? 'Apagar' : 'Activar'} pad (P)` : 'Pad no disponible'}
-              >
-                <span>PAD</span>
-                <span className={`${isUltraCompactLandscape ? 'mt-0.5 text-[0.48rem]' : 'mt-1 text-[0.62rem]'} tracking-[0.2em] text-white/46`}>
-                  {isPadActive ? 'ACT' : (songKey || '--')}
-                </span>
-                <KeyboardHint>P</KeyboardHint>
-              </button>
-            </div>
-
-            {!isToolbarCompactLandscape && <div aria-hidden="true" />}
-
-            <div
-              className={`flex shrink-0 items-stretch ${isToolbarCompactLandscape ? (isUltraCompactLandscape ? 'gap-1' : 'gap-1.5') : 'w-full justify-center gap-3'}`}
-              data-live-director-control="transport-group"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  void handleReturnToStart();
-                }}
-                disabled={!hasPlayableSession || isTransportCueBusy || isCongregationFading || (DISABLE_BACKWARD_SEEK_WHILE_PLAYING && isPlaying)}
-                aria-busy={isTransportCueBusy || undefined}
-                data-live-director-control="return-start"
-                className={`${CONTROL_CARD} group relative ${isUltraCompactLandscape ? 'h-11 px-3' : isToolbarCompactLandscape ? 'h-12 px-4' : 'h-[var(--ld-control-height)] px-5'} justify-center text-white/76 hover:text-white disabled:cursor-not-allowed disabled:text-white/24`}
-                style={isToolbarCompactLandscape
-                  ? { width: scaleRem(isUltraCompactLandscape ? 4.5 : 5.2, 4.15) }
-                  : { flex: '0 0 22%' }}
-                aria-label="Volver al inicio"
-                aria-keyshortcuts="R"
-                title={isPlaying && DISABLE_BACKWARD_SEEK_WHILE_PLAYING ? 'Pausa para volver al inicio' : 'Volver al inicio (R)'}
-              >
-                <SkipBack className={`${isUltraCompactLandscape ? 'h-5 w-5' : isToolbarCompactLandscape ? 'h-6 w-6' : 'h-7 w-7'}`} />
-                <KeyboardHint>R</KeyboardHint>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleTogglePlaybackFromGesture}
-                disabled={!isReady || isTransportCueBusy}
-                aria-busy={isTransportCueBusy || undefined}
-                data-live-director-control="play-pause"
-                className={`${CONTROL_CARD} group relative ${isUltraCompactLandscape ? 'h-11 px-6' : isToolbarCompactLandscape ? 'h-12 px-7' : 'h-[var(--ld-control-height)] px-8'} justify-center border-cyan-300/24 bg-cyan-300/[0.08] text-cyan-100 shadow-[0_0_18px_rgba(103,232,249,0.09)] hover:border-cyan-200/38 hover:bg-cyan-300/[0.11] disabled:cursor-not-allowed disabled:border-white/8 disabled:bg-black/12 disabled:text-white/24`}
-                style={isToolbarCompactLandscape
-                  ? { width: scaleRem(isUltraCompactLandscape ? 7.25 : 8.25, 6.7) }
-                  : { flex: '0 0 34%' }}
-                aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
-                aria-keyshortcuts="Space"
-                title={isPlaying ? 'Pausar · Espacio' : 'Reproducir · Espacio'}
-              >
-                {isPlaying ? (
-                  <Pause className={`${isUltraCompactLandscape ? 'h-[1.45rem] w-[1.45rem]' : isToolbarCompactLandscape ? 'h-7 w-7' : 'h-11 w-11'}`} strokeWidth={2.15} fill="currentColor" />
-                ) : (
-                  <Play className={`ml-0.5 ${isUltraCompactLandscape ? 'h-[1.45rem] w-[1.45rem]' : isToolbarCompactLandscape ? 'h-7 w-7' : 'h-11 w-11'}`} strokeWidth={2.15} fill="currentColor" />
-                )}
-                <KeyboardHint>SPACE</KeyboardHint>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleCongregationFade}
-                disabled={!hasTrackSession || !isReady || isTransportCueBusy}
-                aria-pressed={congregationFadeTargetMuted}
-                data-live-director-control="fade-out"
-                aria-label={congregationFadeTargetMuted
-                  ? 'Restaurar progresivamente los instrumentos'
-                  : 'Bajar progresivamente los instrumentos y mantener Click y Guide'}
-                title={congregationFadeTargetMuted
-                  ? 'Restaurar instrumentos · Fade 5s (F)'
-                  : 'Modo congregación · Instrumentos abajo, Click y Guide activos (F)'}
-                aria-keyshortcuts="F"
-                className={`${CONTROL_CARD} group relative ${isUltraCompactLandscape ? 'h-11 px-3' : isToolbarCompactLandscape ? 'h-12 px-4' : 'h-[var(--ld-control-height)] px-4'} justify-center disabled:cursor-not-allowed disabled:text-white/24 ${congregationFadeTargetMuted
-                  ? 'border-cyan-300/32 bg-cyan-300/10 text-cyan-100 shadow-[0_0_16px_rgba(103,232,249,0.10)]'
-                  : 'text-cyan-100/86 hover:border-cyan-300/26 hover:bg-cyan-300/8'
-                }`}
-                style={isToolbarCompactLandscape
-                  ? { width: scaleRem(isUltraCompactLandscape ? 4.5 : 5.2, 4.15) }
-                  : { flex: '0 0 22%' }}
-              >
-                <CongregationFadeIcon
-                  muted={congregationFadeTargetMuted}
-                  fading={isCongregationFading}
-                />
-                <KeyboardHint>F</KeyboardHint>
-                <span className="sr-only">
-                  {isCongregationFading
-                    ? (congregationFadeTargetMuted ? 'Bajando instrumentos' : 'Restaurando instrumentos')
-                    : (congregationFadeTargetMuted ? 'Instrumentos abajo' : 'Instrumentos normales')}
-                </span>
-              </button>
-            </div>
-
-            {!isToolbarCompactLandscape && <div aria-hidden="true" />}
-
-            <div className={`flex items-stretch ${showLiveBroadcastControl ? (isUltraCompactLandscape ? 'gap-1' : 'gap-1.5') : ''} ${isToolbarCompactLandscape ? '' : 'justify-end'}`}>
-              {showLiveBroadcastControl && (
-                <button
-                  type="button"
-                  onClick={onToggleLiveBroadcast}
-                  disabled={liveBroadcastState === 'checking' || liveBroadcastState === 'unavailable'}
-                  aria-pressed={liveBroadcastState === 'active'}
-                  aria-busy={liveBroadcastState === 'checking' || undefined}
-                  data-live-director-control="live-broadcast"
-                  className={`${CONTROL_CARD} group relative ${isUltraCompactLandscape ? 'h-11 px-1.5 text-[0.56rem]' : isToolbarCompactLandscape ? 'h-12 px-2 text-[0.68rem]' : 'h-[var(--ld-control-height)] px-3 text-[0.76rem]'} shrink-0 flex-col font-semibold tracking-[0.16em] disabled:cursor-not-allowed ${liveBroadcastState === 'active'
-                    ? 'border-emerald-300/55 bg-emerald-500/24 text-emerald-200'
-                    : liveBroadcastState === 'occupied'
-                      ? 'border-amber-300/30 bg-amber-300/10 text-amber-100'
-                      : liveBroadcastState === 'checking'
-                        ? 'border-cyan-300/28 bg-cyan-300/9 text-cyan-100'
-                        : liveBroadcastState === 'unavailable'
-                          ? 'border-white/7 bg-black/14 text-white/26'
-                          : 'text-white/68 hover:border-emerald-300/24 hover:bg-emerald-400/8 hover:text-emerald-50'
-                  }`}
-                  style={isToolbarCompactLandscape
-                    ? { width: scaleRem(isUltraCompactLandscape ? 4.35 : 4.95, 3.75) }
-                    : { flex: '1 1 0' }}
-                  aria-label={liveBroadcastState === 'active'
-                    ? 'Detener transmisión LIVE'
-                    : liveBroadcastState === 'occupied'
-                      ? 'LIVE ocupado por otro dispositivo'
-                      : 'Iniciar transmisión LIVE'}
-                  title={liveBroadcastState === 'active'
-                    ? 'Detener transmisión LIVE'
-                    : liveBroadcastState === 'occupied'
-                      ? 'Otro dispositivo está enviando LIVE'
-                      : liveBroadcastState === 'unavailable'
-                        ? 'LIVE sin conexión'
-                        : 'Enviar señal LIVE'}
-                >
-                  <Radio className={`${isUltraCompactLandscape ? 'h-3.5 w-3.5' : isToolbarCompactLandscape ? 'h-4 w-4' : 'h-5 w-5'}`} />
-                  <span className={`${isUltraCompactLandscape ? 'mt-0.5 text-[0.46rem]' : 'mt-1 text-[0.58rem]'} tracking-[0.18em] ${liveBroadcastState === 'active'
-                    ? 'text-emerald-200'
-                    : liveBroadcastState === 'occupied'
-                      ? 'text-amber-100/88'
-                      : 'text-white/58'
-                  }`}>
-                    LIVE
-                  </span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={handleStemsToolbarAction}
-                disabled={!canUseStemsToolbar}
-                aria-pressed={isStemsToolbarActive}
-                data-live-director-control="stems"
-                aria-keyshortcuts="S"
-                className={`${CONTROL_CARD} group relative ${isUltraCompactLandscape ? 'h-11 px-1.5 text-[0.56rem]' : isToolbarCompactLandscape ? 'h-12 px-2 text-[0.68rem]' : 'h-[var(--ld-control-height)] px-3 text-[0.76rem]'} shrink-0 flex-col font-semibold tracking-[0.16em] disabled:cursor-not-allowed disabled:text-white/28 ${isStemsToolbarActive
-                  ? 'border-cyan-300/32 bg-cyan-300/10 text-cyan-100 shadow-[0_0_16px_rgba(103,232,249,0.10)]'
-                  : 'text-cyan-50 hover:border-cyan-300/22 hover:bg-cyan-300/7'
-                  }`}
-                style={isToolbarCompactLandscape
-                  ? { width: scaleRem(isUltraCompactLandscape ? 4.35 : 4.95, 3.75) }
-                  : { flex: showLiveBroadcastControl ? '1 1 0' : undefined, width: showLiveBroadcastControl ? undefined : '100%' }}
-                aria-label="Administrar stems"
-                title="Administrar stems (S)"
-              >
-                <SlidersVertical className={`${isUltraCompactLandscape ? 'h-3.5 w-3.5' : isToolbarCompactLandscape ? 'h-4 w-4' : 'h-5 w-5'}`} />
-                <span className={`${isUltraCompactLandscape ? 'mt-0.5 text-[0.46rem]' : 'mt-1 text-[0.58rem]'} tracking-[0.18em] text-white/52`}>
-                  STEMS
-                </span>
-                <KeyboardHint>S</KeyboardHint>
-              </button>
-            </div>
-          </header>
-        </div>
-
-        <section className={`shrink-0 overflow-hidden ${isUltraCompactLandscape ? 'pr-0 pb-0' : isCompactLandscape ? 'pr-0.5' : ''}`}>
-          <div className={`overflow-hidden rounded-[2rem] border border-white/7 bg-[linear-gradient(180deg,rgba(32,34,35,0.96),rgba(27,29,30,0.96))] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] ${isUltraCompactLandscape ? 'px-1.5 py-1' : isCompactLandscape ? 'px-2 py-1.5' : 'px-4 py-4'}`}>
-            {isEnsayoMode ? (
-              <div className="flex h-full items-center">
-                <div className="hide-scrollbar -mx-0.5 -my-4 overflow-x-auto overflow-y-hidden">
-                  <div className={`flex py-4 ${isUltraCompactLandscape ? 'gap-1 px-0.5' : 'gap-1.5 px-0.5'}`}>
-                    {ensayoSlotSongs.map((queueSong) => (
-                      <EnsayoQueueCard
-                        key={queueSong.id}
-                        song={queueSong}
-                        coverUrl={queueSong.id === activeQueueSongId ? songCoverArtUrl : queueSongCoverArtMap[queueSong.id]}
-                        active={queueSong.id === activeQueueSongId}
-                        compact={isCompactLandscape}
-                        ultraCompact={isUltraCompactLandscape}
-                        onClick={() => {
-                          if (queueSong.id === activeQueueSongId) {
-                            void handleReturnToStart();
-                            return;
-                          }
-
-                          if (usesEventMixPersistence) {
-                            eventMixFlushRef.current();
-                          }
-                          onSelectQueueSong?.(queueSong.id);
-                        }}
-                        onRemove={queueSong.kind === 'manual-tempo' && onRemoveQueueSong
-                          ? () => onRemoveQueueSong(queueSong.id)
-                          : undefined}
-                      />
-                    ))}
-                    {canAddQueueSong && onAddQueueSong && (
-                      <EnsayoQueueAddCard
-                        compact={isCompactLandscape}
-                        ultraCompact={isUltraCompactLandscape}
-                        onClick={() => setShowManualTempoModal(true)}
-                      />
-                    )}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div
-                className={`flex h-full items-stretch ${isUltraCompactLandscape ? 'gap-1.5' : isCompactLandscape ? 'gap-2' : 'gap-4'}`}
-                style={{
-                  minHeight: scaleRem(
-                    isUltraCompactLandscape ? 4.35 : isCompactLandscape ? 6.25 : 11.25,
-                    isUltraCompactLandscape ? 4.1 : isCompactLandscape ? 5.75 : 10.5,
-                  ),
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (hasPlayableSession) {
-                      void handleReturnToStart();
-                      return;
-                    }
-
-                    if (canOpenLoadPanel) {
-                      setShowLoadPanel(true);
-                    }
-                  }}
-                  className={`ui-pressable-card group relative flex shrink-0 overflow-hidden rounded-[1.35rem] border border-white/10 bg-[linear-gradient(180deg,rgba(35,37,39,0.98),rgba(24,26,28,0.98))] text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-all duration-200 hover:border-white/20 ${isUltraCompactLandscape ? 'p-1' : isCompactLandscape ? 'p-1.5' : 'p-3'}`}
-                  style={{ width: scaleRem(isUltraCompactLandscape ? 11.6 : isCompactLandscape ? 13.4 : 15, 9.8) }}
-                  aria-label={hasPlayableSession ? `Volver al inicio de ${currentSessionLabel}` : 'Abrir cargador de canción'}
-                >
-                  <div className="absolute inset-0 overflow-hidden rounded-[1.05rem]">
-                    {songCoverArtUrl ? (
-                      <img
-                        src={songCoverArtUrl}
-                        alt={`Portada de ${songCardTitle}`}
-                        crossOrigin="anonymous"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_top,_rgba(129,221,245,0.16),_transparent_34%),linear-gradient(180deg,rgba(52,57,60,0.94),rgba(20,22,24,0.98))] text-white/52">
-                        <ListMusic className={isUltraCompactLandscape ? 'h-4 w-4' : isCompactLandscape ? 'h-5 w-5' : 'h-8 w-8'} />
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.06)_0%,rgba(0,0,0,0.08)_22%,rgba(0,0,0,0.18)_44%,rgba(0,0,0,0.7)_78%,rgba(0,0,0,0.92)_100%)]" />
-                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.06),_transparent_34%)]" />
-                  </div>
-
-                  <div className={`relative z-10 mt-auto flex items-end ${isUltraCompactLandscape ? 'min-h-[3.7rem] gap-1' : isCompactLandscape ? 'min-h-[4.85rem] gap-1.5' : 'min-h-[6.1rem] gap-3'}`}>
-                    <div
-                      className={`flex shrink-0 items-center justify-center rounded-full border transition-all ${isUltraCompactLandscape ? 'h-5 w-5' : isCompactLandscape ? 'h-6 w-6' : 'h-10 w-10'
-                        } ${isPlaying
-                          ? 'border-[#43c477]/65 bg-[#43c477]/12 text-[#63e88f] shadow-[0_0_18px_rgba(67,196,119,0.2)]'
-                          : 'border-white/10 bg-black/28 text-white/72'
-                        }`}
-                    >
-                      {isPlaying ? <Pause className={`${isUltraCompactLandscape ? 'h-3 w-3' : 'h-3.5 w-3.5'}`} /> : <Play className={`ml-0.5 ${isUltraCompactLandscape ? 'h-3 w-3' : 'h-3.5 w-3.5'}`} />}
-                    </div>
-                    <div className="min-w-0 pb-0.5">
-                      <h2 className={`truncate font-semibold tracking-tight text-white drop-shadow-[0_3px_12px_rgba(0,0,0,0.5)] ${isUltraCompactLandscape ? 'text-[0.82rem]' : isCompactLandscape ? 'text-sm' : 'text-[1.2rem]'}`}>
-                        {songCardTitle}
-                      </h2>
-                      <p className={`truncate text-white/74 drop-shadow-[0_3px_12px_rgba(0,0,0,0.5)] ${isUltraCompactLandscape ? 'text-[0.56rem]' : isCompactLandscape ? 'text-[0.65rem]' : 'mt-0.5 text-[0.72rem]'}`}>{songCardMeta}</p>
-                    </div>
-                  </div>
-                </button>
-
-                <div className={`min-w-0 flex-1 rounded-[1.5rem] border border-white/8 bg-black/16 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] ${isUltraCompactLandscape ? 'px-2 py-1.5' : isCompactLandscape ? 'px-3 py-2' : 'px-5 py-4'}`}>
-                  <div className={`flex h-full flex-col justify-center ${isUltraCompactLandscape ? 'gap-1.5' : isCompactLandscape ? 'gap-2.5' : 'gap-5'}`}>
-                    <div className="flex min-w-0 items-center justify-between gap-4">
-                      <div className="min-w-0">
-                        <div className="flex min-w-0 items-baseline gap-2.5">
-                          <h1 className={`shrink-0 font-semibold tracking-tight text-white ${isUltraCompactLandscape ? 'text-[0.96rem]' : isCompactLandscape ? 'text-[1.15rem]' : 'text-[1.65rem]'}`}>
-                            {currentSessionLabel}
-                          </h1>
-                          {performerLabel && (
-                            <span className={`min-w-0 truncate font-medium text-white/42 ${isUltraCompactLandscape ? 'text-[0.56rem]' : isCompactLandscape ? 'text-[0.68rem]' : 'text-[0.9rem]'}`}>
-                              — {performerLabel}
-                            </span>
-                          )}
-                          {advancedStreamingActive && (
-                            <span
-                              className={`inline-flex shrink-0 self-center items-center justify-center rounded-full border border-emerald-300/18 bg-emerald-300/8 text-emerald-200/88 shadow-[0_0_14px_rgba(67,196,119,0.10)] ${isUltraCompactLandscape ? 'h-5 w-5' : 'h-6 w-6'}`}
-                              aria-label="Motor avanzado activo"
-                              title="Motor avanzado activo"
-                            >
-                              <AudioWaveform className={isUltraCompactLandscape ? 'h-3 w-3' : 'h-3.5 w-3.5'} aria-hidden="true" />
-                            </span>
-                          )}
-                        </div>
-                        <p
-                          className={`font-medium text-white/58 ${isUltraCompactLandscape ? 'mt-0.5 text-[0.62rem]' : isCompactLandscape ? 'mt-1 text-[0.78rem]' : 'mt-1.5 text-[1rem]'}`}
-                          title={autoDisabledTrackNames.length > 0 ? `Omitidas por estabilidad: ${autoDisabledTrackNames.join(', ')}` : undefined}
-                        >
-                          {isManualTempoMode
-                            ? 'Click manual · Pad independiente'
-                            : hasTrackSession
-                            ? `${activeTracks.length}${enabledSessionTracks.length !== activeTracks.length ? ` de ${enabledSessionTracks.length}` : ''} pistas activas`
-                            : 'Sin pistas activas'}
-                        </p>
-                      </div>
-                      <span ref={passiveProgressTextRef} className={`shrink-0 font-semibold tabular-nums tracking-[0.12em] text-white/52 ${isUltraCompactLandscape ? 'text-[0.58rem]' : isCompactLandscape ? 'text-[0.72rem]' : 'text-[0.88rem]'}`}>
-                        {formatCompact(currentTime)} / {isManualTempoMode ? 'LIBRE' : formatCompact(playbackTimelineDuration)}
-                      </span>
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className={`${isUltraCompactLandscape ? 'h-1' : isCompactLandscape ? 'h-1.5' : 'h-2.5'} rounded-full bg-black/30`}>
-                        <div
-                          ref={passiveProgressBarRef}
-                          className="h-full origin-left rounded-full bg-[linear-gradient(90deg,#43c477_0%,#81ddf5_100%)] shadow-[0_0_14px_rgba(67,196,119,0.16)] transition-transform duration-200 will-change-transform"
-                          style={{
-                            transform: `scaleX(${Math.max(hasTrackSession ? progressPercent / 100 : 0, hasTrackSession ? 0.04 : 0)})`,
-                          }}
-                        />
-                      </div>
-                      {(resolvedSections.length > 0 || sectionTimelineTailDuration > 0) && (
-                        <div className={`flex w-full overflow-hidden ${isUltraCompactLandscape ? 'h-[2px] mt-0.5 rounded-[1px]' : isCompactLandscape ? 'h-[3px] mt-1 rounded-[2px]' : 'h-1 mt-1.5 rounded-full'} opacity-[0.62]`}>
-                          {resolvedSections.map((sec) => {
-                            const duration = sec.endTime - sec.startTime;
-                            const widthPercent = playbackTimelineDuration > 0 ? (duration / playbackTimelineDuration) * 100 : 0;
-                            return (
-                              <div
-                                key={`minimap-${sec.id}`}
-                                className="h-full border-r border-[#181a1c] last:border-0"
-                                style={{ width: `${widthPercent}%`, backgroundColor: sec.accent }}
-                                title={sec.name}
-                              />
-                            );
-                          })}
-                          {sectionTimelineTailDuration > 0 && (
-                            <div
-                              className="h-full bg-white/14"
-                              style={{ width: `${playbackTimelineDuration > 0 ? (sectionTimelineTailDuration / playbackTimelineDuration) * 100 : 0}%` }}
-                              title="Audio sin seccion marcada"
-                            />
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>)}
-          </div>
-        </section>
-        <section
-          className={`grid min-h-0 flex-1 ${isUltraCompactLandscape ? 'gap-0.5' : isCompactLandscape ? 'gap-1.5' : 'gap-4'}`}
-          style={{ gridTemplateColumns: `minmax(0,1fr) ${mixerLayoutColumns}` }}
-        >
-          {showSectionsPanel ? (
-            <div className="relative min-h-0 overflow-hidden rounded-[2rem] border border-white/7 bg-[linear-gradient(180deg,rgba(29,30,32,0.98),rgba(23,24,26,0.98))] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-              <div className="absolute left-4 top-4 z-40 flex items-center gap-3 rounded-full border border-white/10 bg-black/68 px-3 py-2">
-                <span className="text-[0.68rem] font-black uppercase tracking-[0.28em] text-white/38">Secciones</span>
-                <span className="text-[0.8rem] font-semibold text-white/78">
-                  {activeSection?.name || 'Linea de tiempo'}
-                </span>
-              </div>
-              {nextSectionPreview && (
-                <div
+  const sectionSurface = showArrangementEditor ? (
+    <LiveDirectorArrangementEditor key={arrangementIdentity} onClose={() => setShowArrangementEditor(false)}
+      busy={isPlaying || isSectionSeekBusy || isCongregationFading} sections={sourceSections} entries={arrangementEntries ?? outdatedArrangementDraft}
+      notice={outdatedArrangement ? (outdatedArrangementDraft
+        ? 'Las secciones de la canción cambiaron. Aquí está tu arreglo anterior con las secciones que siguen existiendo: revísalo, agrega las nuevas si hacen falta y guarda.'
+        : 'Las secciones de la canción cambiaron. Arma otra vez el arreglo de este evento y guarda.') : undefined}
+      eventTitle={eventId ? eventTitle || 'Evento actual' : undefined} onApply={applyArrangement}
+      keyControl={eventKeyControl} sectionsLocked={!eventArrangement.canEdit} />
+  ) : (
+<div data-live-director-section-surface="true" className="relative flex min-h-0 flex-col overflow-hidden rounded-[1.2rem] border border-white/7 bg-[linear-gradient(180deg,rgba(29,30,32,0.98),rgba(23,24,26,0.98))] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+              <LiveDirectorSectionBar
+                experimentalTools={experimentalTools}
+                isPlaying={isPlaying}
+                activeSection={activeSection}
+                selectedJumpSection={selectedJumpSection}
+                sectionCount={resolvedSections.length}
+                activeTrackCount={activeTracks.length}
+                sectionJump={sectionJump}
+                dynamicGuide={dynamicGuide}
+                instructionMenuAnchor={instructionMenuAnchor}
+                eventNotice={eventAdvance.notice}
+                hasArrangement={Boolean(arrangementEntries)}
+                arrangement={arrangement}
+                hasSectionMap={sectionLaneMinimapSegments.length > 0}
+                showSectionMap={showSectionMap}
+                offsetButtonRef={offsetButtonRef}
+                onArmSection={armSectionFromTimeline}
+                onInstructionMenuChange={setInstructionMenuAnchor}
+                onRetryGuide={() => setGuideRetryKey(previous => previous + 1)}
+                onOffsetClick={() => showOffsetModal ? void handleCloseOffsetModal() : handleOpenOffsetModal()}
+                onToggleSectionMap={toggleSectionMap}
+              />
+              {!experimentalTools && nextSectionPreview && !sectionJump.armed && !sectionJump.repeat && (
+                <LiveDirectorNextSectionNotice
                   key={`next-${nextSectionPreview.name}-${nextSectionPreview.seconds}`}
-                  className="pointer-events-none anim-fade-in absolute left-1/2 top-4 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-cyan-300/34 bg-[linear-gradient(180deg,rgba(16,30,40,0.92),rgba(10,20,28,0.92))] px-3.5 py-2 shadow-[0_14px_32px_rgba(0,0,0,0.32)]"
-                  aria-live="polite"
-                >
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-300" aria-hidden="true" />
-                  <span className="text-[0.6rem] font-black uppercase tracking-[0.22em] text-cyan-100/66">
-                    Proxima
-                  </span>
-                  <span className="text-[0.88rem] font-semibold text-white">
-                    {nextSectionPreview.name}
-                  </span>
-                  <span className="rounded-full border border-cyan-300/28 bg-cyan-300/10 px-2 py-0.5 text-[0.7rem] font-black tracking-[0.12em] text-cyan-100">
-                    {nextSectionPreview.seconds}s
-                  </span>
-                </div>
+                  name={nextSectionPreview.name}
+                  seconds={nextSectionPreview.seconds}
+                />
               )}
               {sectionsAutoFollowStatus !== 'auto' && (
-                <div
-                  className="pointer-events-none absolute left-4 top-[3.4rem] z-40 flex items-center gap-2 rounded-full border border-amber-300/28 bg-black/62 px-2.5 py-1 shadow-[0_6px_18px_rgba(0,0,0,0.28)]"
-                  aria-live={keyboardSectionIndex !== null ? 'polite' : undefined}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full bg-amber-300 ${
-                      sectionsAutoFollowStatus === 'held' ? 'animate-pulse' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="text-[0.58rem] font-black uppercase tracking-[0.22em] text-amber-100/86">
-                    {keyboardSectionIndex !== null
-                      ? 'Enter para ir · Auto en 5s'
-                      : sectionsAutoFollowStatus === 'held'
-                        ? 'Scroll libre'
-                        : 'Auto en 5s'}
-                  </span>
-                  {sectionsAutoFollowStatus === 'resuming' && (
-                    <span className="relative ml-0.5 h-1 w-10 overflow-hidden rounded-full bg-white/10">
-                      <span
-                        key="resume-ring"
-                        className="live-director-autofollow-ring absolute inset-y-0 left-0 block h-full w-full rounded-full bg-amber-300/82"
-                      />
-                    </span>
-                  )}
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  if (showOffsetModal) {
-                    void handleCloseOffsetModal();
-                  } else {
-                    handleOpenOffsetModal();
-                  }
-                }}
-                className="ui-pressable-soft absolute right-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-[1rem] border border-white/10 bg-black/66 text-white/68 transition-all hover:text-white"
-                aria-label="Abrir ajuste de desfase"
-                title="Ajustar desfase de secciones"
-              >
-                <span className="text-[0.92rem] font-black tracking-[0.1em]">±</span>
-              </button>
-              {showOffsetModal && (
-                <div className="absolute right-4 top-16 z-40 w-[11.5rem] rounded-[1.25rem] border border-white/10 bg-[linear-gradient(180deg,rgba(18,20,22,0.98),rgba(13,15,17,0.98))] p-3 shadow-[0_24px_48px_rgba(0,0,0,0.34)]">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-[0.62rem] font-black uppercase tracking-[0.22em] text-white/42">Desfase</p>
-                      <p className="mt-1 text-[1rem] font-semibold text-white/86">
-                        {sectionOffsetSeconds >= 0 ? '+' : ''}
-                        {sectionOffsetSeconds.toFixed(2)}s
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void handleCloseOffsetModal();
-                      }}
-                      className="ui-pressable-soft flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-black/26 text-white/58 hover:text-white"
-                      aria-label="Cerrar ajuste de desfase"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <div className="mt-3 grid grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateSectionOffsetLocally(sectionOffsetSeconds - 0.25);
-                      }}
-                      className="ui-pressable-soft flex h-10 items-center justify-center rounded-[0.95rem] border border-white/10 bg-black/28 text-[0.88rem] font-black text-white/76"
-                      aria-label="Mover secciones antes"
-                    >
-                      -
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateSectionOffsetLocally(0);
-                      }}
-                      className="ui-pressable-soft flex h-10 items-center justify-center rounded-[0.95rem] border border-white/10 bg-black/28 text-[0.66rem] font-black uppercase tracking-[0.14em] text-white/68"
-                    >
-                      Rein.
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateSectionOffsetLocally(sectionOffsetSeconds + 0.25);
-                      }}
-                      className="ui-pressable-soft flex h-10 items-center justify-center rounded-[0.95rem] border border-white/10 bg-black/28 text-[0.88rem] font-black text-white/76"
-                      aria-label="Mover secciones despues"
-                    >
-                      +
-                    </button>
-                  </div>
-                  {sectionOffsetSaveError && (
-                    <p className="mt-2 text-[0.64rem] leading-snug text-rose-200/86" role="alert">
-                      {sectionOffsetSaveError}
-                    </p>
-                  )}
-                </div>
-              )}
-              <div className="relative h-full overflow-hidden bg-black/12">
-                <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-16 bg-[linear-gradient(90deg,rgba(23,24,26,0.96),rgba(23,24,26,0))]" />
-                <div className="pointer-events-none absolute inset-y-0 right-0 z-20 w-16 bg-[linear-gradient(270deg,rgba(23,24,26,0.96),rgba(23,24,26,0))]" />
-                <div
-                  className={`pointer-events-none absolute top-3 z-30 w-[4px] -translate-x-1/2 rounded-full bg-white shadow-[0_0_18px_rgba(255,255,255,0.68)] ${
-                    isUltraCompactLandscape ? 'bottom-3' : isCompactLandscape ? 'bottom-[22px]' : 'bottom-[34px]'
-                  }`}
-                  style={{ left: `${sectionLanePlayheadOffsetPx}px` }}
+                <LiveDirectorAutoFollowNotice
+                  status={sectionsAutoFollowStatus}
+                  choosingWithKeyboard={keyboardSectionIndex !== null}
+                  armsOnEnter={experimentalTools && isPlaying}
                 />
-                <div
-                  ref={sectionsLaneScrollRef}
+              )}
+              {/* En una capa propia, anclada bajo el botón ±: dentro del panel de secciones quedaba recortado. */}
+              {showOffsetModal && offsetAnchor && createPortal(
+                <LiveDirectorSectionOffsetPanel
+                  anchor={offsetAnchor}
+                  offsetSeconds={sectionOffsetSeconds}
+                  experimentalTools={experimentalTools}
+                  saveError={sectionOffsetSaveError}
+                  onOffsetChange={updateSectionOffsetLocally}
+                  onClose={() => { void handleCloseOffsetModal(); }}
+                />
+              , document.body)}
+              <div className="relative min-h-0 flex-1 overflow-hidden bg-black/12">
+                <LiveDirectorSectionLane
+                  segments={sectionLaneSegments}
+                  activeSectionIndex={activeSectionIndex}
+                  keyboardSectionIndex={keyboardSectionIndex}
+                  armedSectionId={sectionJump.armed?.section.id}
+                  armedPreparation={sectionJump.preparation}
+                  progressPx={sectionLaneProgressPx}
+                  playheadOffsetPx={sectionLanePlayheadOffsetPx}
+                  contentWidthPx={sectionLaneContentWidth}
+                  trailingPaddingPx={sectionLaneTrailingPaddingPx}
+                  tailWidthPx={sectionLaneTailWidthPx}
+                  experimentalTools={experimentalTools}
+                  isPlaying={isPlaying}
+                  isSectionSeekBusy={isSectionSeekBusy}
+                  isCongregationFading={isCongregationFading}
+                  showSectionMap={showSectionMap}
+                  desktopCombined={desktopCombined}
+                  isCompactLandscape={isCompactLandscape}
+                  isUltraCompactLandscape={isUltraCompactLandscape}
+                  scrollRef={sectionsLaneScrollRef}
+                  sectionPlayheadsRef={passiveSectionPlayheadRefs}
                   onPointerDown={handleSectionsPointerDown}
                   onPointerMove={handleSectionsPointerMove}
-                  onPointerUp={handleSectionsPointerUp}
-                  onPointerCancel={handleSectionsPointerUp}
+                  onPointerEnd={handleSectionsPointerUp}
                   onWheel={triggerUserScrollSections}
-                  className="hide-scrollbar relative h-full overflow-x-auto overflow-y-hidden"
-                  style={{
-                    touchAction: 'pan-x pinch-zoom',
-                    overscrollBehaviorX: 'contain',
-                    WebkitOverflowScrolling: 'touch',
+                  onSectionClick={(event, section, index) => {
+                    // The section lane is replaced while its editor is open.
+                    // Handle clicks in React so the newly mounted lane always works.
+                    if (sectionsGestureExceededDragThresholdRef.current) {
+                      sectionsGestureExceededDragThresholdRef.current = false;
+                      return;
+                    }
+                    if (experimentalTools && isPlaying) {
+                      if (isSectionSeekBusy || isCongregationFading) return;
+                      if (event.detail === 0) {
+                        armSectionFromTimeline(section.id);
+                        return;
+                      }
+                      const previous = lastSectionTapRef.current;
+                      const now = performance.now();
+                      lastSectionTapRef.current = { id: section.id, time: now };
+                      if (previous?.id === section.id && now - previous.time < 500) {
+                        lastSectionTapRef.current = null;
+                        armSectionFromTimeline(section.id);
+                      } else {
+                        isUserScrollingSectionsRef.current = true;
+                        keyboardSectionIndexRef.current = index;
+                        setKeyboardSectionIndex(index);
+                        scheduleSectionsAutoFollowResume();
+                      }
+                      return;
+                    }
+                    if (arrangementEntries) arrangement.focus(section.id);
+                    void handleSectionSeek(section.startTime);
                   }}
-                >
-                    <div
-                      className="relative flex h-full min-h-0 items-stretch gap-[14px] py-4"
-                      style={{
-                        width: `${sectionLaneContentWidth}px`,
-                        paddingLeft: `${sectionLanePlayheadOffsetPx}px`,
-                        paddingRight: `${sectionLaneTrailingPaddingPx}px`,
-                      }}
-                    >
-                    {sectionLaneSegments.map(({
-                      section,
-                      wavePath,
-                      waveViewBoxWidth,
-                      widthPx,
-                      leftPx,
-                      activeStyle,
-                      inactiveStyle,
-                    }, index) => {
-                      const isActive = index === activeSectionIndex;
+                />
 
-                      return (
-                        <button
-                          key={section.id}
-                          type="button"
-                          disabled={isCongregationFading}
-                          aria-busy={isSectionSeekBusy || undefined}
-                          data-live-chord-section="true"
-                          data-live-section-index={index}
-                          data-live-section-start={section.startTime}
-                          data-live-section-end={section.endTime}
-                          title={isCongregationFading ? 'Espera a que termine el fade de congregación' : undefined}
-                          onClick={(event) => {
-                            if (event.detail > 0) {
-                              return;
-                            }
-                            void handleSectionSeek(section.startTime);
-                          }}
-                          className="relative h-full shrink-0 rounded-[1.55rem] border text-left transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-45"
-                          style={isActive ? activeStyle : inactiveStyle}
-                        >
-                          <div className="absolute inset-0 rounded-[1.5rem] bg-[repeating-linear-gradient(90deg,rgba(255,255,255,0.03)_0px,rgba(255,255,255,0.03)_2px,transparent_2px,transparent_20px)]" />
-                          <div className="absolute inset-0 rounded-[1.5rem] bg-black/10" />
-                          <div
-                            className="absolute inset-y-0 left-0 w-px bg-white/12"
-                            style={{ opacity: isActive ? 0.52 : 0.2 }}
-                          />
-                          <svg
-                            aria-hidden="true"
-                            className="pointer-events-none absolute left-4 right-4 top-[58%] h-[36%] -translate-y-1/2 overflow-visible"
-                            style={{ width: 'calc(100% - 2rem)' }}
-                            viewBox={`0 0 ${waveViewBoxWidth} 100`}
-                            preserveAspectRatio="none"
-                          >
-                            <path
-                              d={wavePath}
-                              fill="none"
-                              stroke="rgba(255,255,255,0.72)"
-                              strokeWidth={SECTION_WAVE_BAR_WIDTH_PX}
-                              strokeLinecap="round"
-                              strokeOpacity={isActive ? 0.96 : 0.7}
-                              vectorEffect="non-scaling-stroke"
-                            />
-                          </svg>
-                          <div className="absolute left-4 top-8 flex items-center gap-3 rounded-[1rem] border border-white/8 bg-black/56 px-3 py-2">
-                            <span
-                              className="flex h-10 min-w-10 items-center justify-center rounded-full border px-2 text-[0.88rem] font-black tracking-[0.16em]"
-                              style={{
-                                borderColor: `${section.accent}90`,
-                                color: section.accent,
-                                backgroundColor: `${section.accent}1c`,
-                              }}
-                            >
-                              {section.shortLabel}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-[1rem] font-semibold text-white/92">{section.name}</p>
-                              <p className="mt-0.5 text-[0.72rem] uppercase tracking-[0.18em] text-white/50">
-                                {formatCompact(section.startTime)} · {Math.max(0, Math.round(section.endTime - section.startTime))}s
-                              </p>
-                            </div>
-                          </div>
-                          <div
-                            ref={(element) => {
-                              const playheadRefs = passiveSectionPlayheadRefs.current;
-                              if (element) {
-                                playheadRefs.set(section.id, element);
-                              } else {
-                                playheadRefs.delete(section.id);
-                              }
-                            }}
-                            className="pointer-events-none absolute inset-y-4 left-0 rounded-[1.2rem] border border-white/0"
-                            style={{
-                              // transform is composited on the GPU; `left`
-                              // was triggering layout on every visual-clock
-                              // tick during playback. `will-change: transform`
-                              // keeps the playhead on its own layer so the
-                              // section card below doesn't repaint.
-                              transform: `translate3d(${clamp(sectionLaneProgressPx - leftPx - 1, 0, Math.max(0, widthPx - 2))}px, 0, 0)`,
-                              width: '2px',
-                              backgroundColor: isActive ? `${section.accent}cc` : 'transparent',
-                              boxShadow: isActive ? `0 0 14px ${section.accent}66` : 'none',
-                              opacity: isActive ? 1 : 0,
-                              willChange: isActive ? 'transform' : 'auto',
-                              transition: 'background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease',
-                            }}
-                          />
-                        </button>
-                      );
-                    })}
-                    {sectionLaneTailWidthPx > 0 && (
-                      <div
-                        aria-hidden="true"
-                        className="relative h-full shrink-0 rounded-[1.55rem] border border-dashed border-white/8 bg-[linear-gradient(180deg,rgba(29,31,33,0.92),rgba(19,20,22,0.96))]"
-                        style={{ width: `${sectionLaneTailWidthPx}px` }}
-                        title="Audio sin seccion marcada"
-                      >
-                        <div className="absolute inset-0 rounded-[1.5rem] bg-[repeating-linear-gradient(90deg,rgba(255,255,255,0.025)_0px,rgba(255,255,255,0.025)_2px,transparent_2px,transparent_20px)]" />
-                        <div className="absolute inset-0 rounded-[1.5rem] bg-black/12" />
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Mini-mapa: banda angosta con bloques de sección, playhead
-                    global y viewport marker. Tap/drag = seek. Oculto en
-                    ultra-compact landscape para no morder altura. */}
-                {!isUltraCompactLandscape && sectionLaneMinimapSegments.length > 0 && (
-                  <div
-                    className={`pointer-events-none absolute left-4 right-4 z-40 ${
-                      isCompactLandscape ? 'bottom-2 h-[14px]' : 'bottom-3 h-[18px]'
-                    }`}
-                  >
-                    <div
-                      ref={minimapTrackRef}
-                      onPointerDown={handleMinimapPointerDown}
-                      onPointerMove={handleMinimapPointerMove}
-                      onPointerUp={handleMinimapPointerUp}
-                      onPointerCancel={handleMinimapPointerCancel}
-                      className="pointer-events-auto relative h-full cursor-pointer overflow-hidden rounded-[10px] border border-white/10 bg-black/52 shadow-[0_6px_16px_rgba(0,0,0,0.38)]"
-                      style={{ touchAction: 'none' }}
-                      aria-label="Mini-mapa de la canción"
-                      role="slider"
-                      aria-valuemin={0}
-                      aria-valuemax={playbackTimelineDuration}
-                      aria-valuenow={clamp(currentTime, 0, playbackTimelineDuration)}
-                    >
-                      {sectionLaneMinimapSegments.map((seg, index) => {
-                        const isActive = index === activeSectionIndex;
-                        return (
-                          <div
-                            key={seg.id}
-                            aria-hidden="true"
-                            className="absolute inset-y-0"
-                            style={{
-                              left: `${seg.leftPct}%`,
-                              width: `${seg.widthPct}%`,
-                              backgroundColor: isActive
-                                ? `${seg.accent}b3`
-                                : `${seg.accent}4d`,
-                              borderLeft:
-                                index === 0 ? 'none' : '1px solid rgba(0,0,0,0.45)',
-                              transition:
-                                'background-color 160ms ease',
-                            }}
-                          />
-                        );
-                      })}
-                      {/* Viewport marker: qué rango de la canción está visible
-                          en la lane grande. */}
-                      <div
-                        ref={sectionsMinimapViewportRef}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -top-[2px] -bottom-[2px] rounded-[6px] border border-white/60 shadow-[0_0_0_1px_rgba(0,0,0,0.45)]"
-                        style={{
-                          left: '0px',
-                          width: `${sectionLaneMinimapViewport.widthPct}%`,
-                          transition: 'transform 120ms ease, width 120ms ease',
-                        }}
-                      />
-                      {/* Playhead global */}
-                      <div
-                        ref={passiveMinimapPlayheadRef}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -top-[4px] -bottom-[4px] left-0 w-[2px] rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)]"
-                        style={{
-                          left: `${sectionLaneMinimapPlayheadPct}%`,
-                          transform: 'translate3d(-1px, 0, 0)',
-                          willChange: 'transform',
-                        }}
-                      />
-                    </div>
-                    {/* Tooltip que sigue al dedo mientras el usuario arrastra
-                        en el mini-mapa: muestra nombre de sección + timestamp
-                        para que el seek ciego se convierta en seek informado. */}
-                    {minimapHoverTime !== null && playbackTimelineDuration > 0 && (() => {
-                      const hoverPct = clamp(
-                        (minimapHoverTime / playbackTimelineDuration) * 100,
-                        0,
-                        100,
-                      );
-                      const hoverSection = resolvedSections.find(
-                        (s) =>
-                          minimapHoverTime >= s.startTime &&
-                          minimapHoverTime < s.endTime,
-                      );
-                      const hoverLabel = hoverSection?.name
-                        ? hoverSection.name
-                        : 'Sin sección';
-                      const hoverAccent = hoverSection?.accent ?? '#f59e0b';
-                      return (
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute -top-[34px] flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/18 bg-black/82 px-2.5 py-1 shadow-[0_10px_24px_rgba(0,0,0,0.55)] backdrop-blur-sm"
-                          style={{
-                            left: `${hoverPct}%`,
-                            maxWidth: '70%',
-                          }}
-                        >
-                          <span
-                            className="h-1.5 w-1.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: hoverAccent }}
-                          />
-                          <span className="truncate text-[0.62rem] font-black uppercase tracking-[0.18em] text-white/92">
-                            {hoverLabel}
-                          </span>
-                          <span className="text-[0.6rem] font-bold tabular-nums text-white/72">
-                            {formatClock(minimapHoverTime)}
-                          </span>
-                        </div>
-                      );
-                    })()}
-                  </div>
+                {/* Whole-song overview follows the edited order, including duplicates. */}
+                {showSectionMap && sectionLaneMinimapSegments.length > 0 && (
+                  <LiveDirectorSectionMinimap
+                    segments={sectionLaneMinimapSegments}
+                    sections={navigationSections}
+                    instructions={arrangementEntries ? null : guideInstructions}
+                    activeSectionIndex={activeSectionIndex}
+                    activeSectionName={activeSection?.name}
+                    preparedSectionId={sectionJump.preparation === 'ready' ? sectionJump.armed?.section.id : undefined}
+                    navigationTime={navigationTime}
+                    navigationDuration={navigationDuration}
+                    hoverTime={minimapHoverTime}
+                    viewportWidthPct={sectionLaneMinimapViewport.widthPct}
+                    disabled={!isReady || isCongregationFading || isTransportCueBusy}
+                    isCompactLandscape={isCompactLandscape}
+                    isUltraCompactLandscape={isUltraCompactLandscape}
+                    trackRef={minimapTrackRef}
+                    viewportRef={sectionsMinimapViewportRef}
+                    playheadRef={passiveMinimapPlayheadRef}
+                    onPointerDown={handleMinimapPointerDown}
+                    onPointerMove={handleMinimapPointerMove}
+                    onPointerUp={handleMinimapPointerUp}
+                    onPointerCancel={handleMinimapPointerCancel}
+                    onKeyDown={handleMinimapKeyDown}
+                  />
                 )}
               </div>
             </div>
-          ) : (
-            <div
-              ref={mixerScrollRef}
+  );
+  const mixerSurface = (
+<div
+              ref={attachMixerScroll}
               data-live-director-mixer-scroll="true"
               onPointerDown={handleMixerPointerDown}
               onPointerMove={handleMixerPointerMove}
@@ -5826,357 +5882,358 @@ export function LiveDirectorView({
                       onMute={stableCallbacks.onMute}
                       onSolo={stableCallbacks.onSolo}
                       onToggleOutputRoute={stableCallbacks.onToggleOutputRoute}
+                      onOpenSettings={canUseDynamicGuide && track.id === guideTrack?.id ? openGuideChooser : (canUseGeneratedClick && track.id === clickTrack?.id) || track.id === VIRTUAL_CLICK_TRACK_ID ? openClickMixer : isInternalPadTrack && !isIOSNativeEngineSurface ? openPadPlayer : undefined}
+                      {...(canUseDynamicGuide && track.id === guideTrack?.id ? {
+                        settingsLabel: 'Elegir guía', settingsTitle: guideDynamic ? 'Guía dinámica: voz automática en cada sección' : 'Guía grabada · cambiar a guía dinámica',
+                        settingsShortcut: '', settingsBadge: guideDynamic ? 'AUTO' : undefined,
+                      } : isInternalPadTrack ? {
+                        settingsLabel: 'Abrir Pad Player', settingsTitle: `Pad Player · ${activePadKit.name} (Shift+P)`, settingsShortcut: 'Shift+P',
+                      } : {})}
                     />
                   </div>
                 );
               })}
             </div>
-          )}
+  );
 
-          <div className={`rounded-[2rem] border border-white/7 bg-[linear-gradient(180deg,rgba(32,34,35,0.98),rgba(27,29,30,0.98))] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] ${isUltraCompactLandscape ? 'px-0.5 py-0.5' : isCompactLandscape ? 'px-1 py-0.5' : 'px-3 py-4'}`}>
-            <div className={`flex h-full flex-col ${isUltraCompactLandscape ? 'gap-0.75' : isCompactLandscape ? 'gap-1' : 'gap-4'}`}>
-              {!isCompactLandscape && (
-                <div className="flex items-center justify-center gap-1 pt-1 text-white/42">
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={handlePreviousSection}
-                disabled={!hasTrackSession || isTransportCueBusy || isCongregationFading}
-                aria-label="Ir a la sección anterior"
-                aria-keyshortcuts="["
-                title="Sección anterior ([)"
-                className={`group relative ui-pressable-soft flex min-h-0 w-full flex-1 flex-col items-center justify-center rounded-[1.2rem] border border-white/8 bg-black/24 px-1 text-white/62 transition-all disabled:cursor-not-allowed disabled:opacity-35 ${isUltraCompactLandscape ? 'rounded-[1rem]' : ''}`}
-              >
-                <ChevronLeft className={isUltraCompactLandscape ? 'h-3.5 w-3.5' : isCompactLandscape ? 'h-4 w-4' : 'h-6 w-6'} strokeWidth={2.2} />
-                <span className={`${isUltraCompactLandscape ? 'text-[0.42rem]' : isCompactLandscape ? 'text-[0.48rem]' : 'text-[0.6rem]'} mt-1 font-black uppercase tracking-[0.13em]`}>
-                  Anterior
-                </span>
-                <span className="pointer-events-none absolute right-1.5 top-1.5 rounded-md border border-white/12 bg-white/8 px-1.5 py-0.5 text-[0.5rem] font-black text-white/72 opacity-0 transition-opacity group-hover:opacity-100">
-                  [
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={handleNextSection}
-                disabled={!hasTrackSession || isTransportCueBusy || isCongregationFading}
-                aria-label="Ir a la sección siguiente"
-                aria-keyshortcuts="]"
-                title="Sección siguiente (])"
-                className={`group relative ui-pressable-soft flex min-h-0 w-full flex-1 flex-col items-center justify-center rounded-[1.2rem] border border-white/8 bg-black/24 px-1 text-white/62 transition-all disabled:cursor-not-allowed disabled:opacity-35 ${isUltraCompactLandscape ? 'rounded-[1rem]' : ''}`}
-              >
-                <ChevronRight className={isUltraCompactLandscape ? 'h-3.5 w-3.5' : isCompactLandscape ? 'h-4 w-4' : 'h-6 w-6'} strokeWidth={2.2} />
-                <span className={`${isUltraCompactLandscape ? 'text-[0.42rem]' : isCompactLandscape ? 'text-[0.48rem]' : 'text-[0.6rem]'} mt-1 font-black uppercase tracking-[0.13em]`}>
-                  Siguiente
-                </span>
-                <span className="pointer-events-none absolute right-1.5 top-1.5 rounded-md border border-white/12 bg-white/8 px-1.5 py-0.5 text-[0.5rem] font-black text-white/72 opacity-0 transition-opacity group-hover:opacity-100">
-                  ]
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSurfaceView((previous) => previous === 'mix' ? 'sections' : 'mix')}
-                disabled={isManualTempoMode}
-                aria-pressed={showSectionsPanel}
-                aria-label={showSectionsPanel ? 'Mostrar faders de mezcla' : 'Mostrar secciones'}
-                aria-keyshortcuts="V"
-                title={`${showSectionsPanel ? 'Mostrar mezcla' : 'Mostrar secciones'} (V)`}
-                className={`group relative ui-pressable-soft flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-1 rounded-[1.2rem] border transition-all disabled:cursor-not-allowed disabled:opacity-35 ${isUltraCompactLandscape ? 'rounded-[1rem] gap-0.5' : ''
-                  } ${showSectionsPanel
-                    ? 'border-cyan-300/34 bg-cyan-300/12 text-cyan-50 shadow-[0_0_20px_rgba(129,221,245,0.14)]'
-                    : 'border-white/8 bg-black/24 text-white/62'
-                  }`}
-              >
-                {showSectionsPanel ? (
-                  <SlidersVertical className={isUltraCompactLandscape ? 'h-3 w-3' : isCompactLandscape ? 'h-3.5 w-3.5' : 'h-6 w-6'} />
-                ) : (
-                  <ListMusic className={isUltraCompactLandscape ? 'h-3 w-3' : isCompactLandscape ? 'h-3.5 w-3.5' : 'h-6 w-6'} />
-                )}
-                <span className={`${isUltraCompactLandscape ? 'text-[0.46rem]' : isCompactLandscape ? 'text-[0.52rem]' : 'text-[0.66rem]'} font-black uppercase tracking-[0.16em]`}>
-                  {showSectionsPanel ? 'Mezcla' : 'Secciones'}
-                </span>
-                <span className="pointer-events-none absolute right-1.5 top-1.5 rounded-md border border-white/12 bg-white/8 px-1.5 py-0.5 text-[0.5rem] font-black text-white/72 opacity-0 transition-opacity group-hover:opacity-100">
-                  V
-                </span>
-              </button>
-              <div
-                aria-hidden="true"
-                className="min-h-0 w-full flex-1"
-                data-live-director-control-slot="reserved"
+  if (isPortrait) {
+    return (
+      <div className={shellClassName}>
+        <LiveDirectorPortraitNotice overlayPaddingStyle={overlayPaddingStyle} />
+      </div>
+    );
+  }
+
+  if (requiresSongContext && !hasPersistedSongContext) {
+    return (
+      <div className={shellClassName}>
+        <LiveDirectorSongRequiredNotice overlayPaddingStyle={overlayPaddingStyle} />
+      </div>
+    );
+  }
+
+  return (
+    <div ref={liveDirectorRootRef} className={shellClassName} onPointerDownCapture={cancelAutomaticAdvancePointer} onClickCapture={cancelAutomaticAdvanceClick}>
+      {/* La carga del arreglo ya se ve en el indicador de carga de la canción: aquí solo el error. */}
+      {eventId && eventArrangement.error && !eventArrangement.loading && <div role="status" className="absolute inset-x-3 top-3 z-[90] flex items-center gap-3 rounded-lg border border-amber-200/30 bg-[#252325] p-3 text-xs text-amber-100">
+        <span className="min-w-0 flex-1">
+          <strong className="block font-semibold">No se pudo cargar el arreglo del evento. {describeLiveDirectorError(eventArrangement.error).kind === 'network' ? 'Revisa la conexión y toca «Reintentar».' : describeLiveDirectorError(eventArrangement.error).kind === 'session' ? 'Tu sesión se cerró: toca «Recargar página».' : 'Toca «Reintentar»; si sigue, «Recargar página».'}</strong>
+          <span className="mt-0.5 block text-amber-100/60">{eventArrangement.error}</span>
+        </span>
+        <button type="button" className="rounded border border-white/20 px-3 py-2" onClick={eventArrangement.reload}>Reintentar</button>
+        <button type="button" className="rounded border border-white/20 px-3 py-2" onClick={() => window.location.reload()}>Recargar página</button>
+      </div>}
+      {eventId && outdatedArrangement && !eventArrangement.loading && !showArrangementEditor && !outdatedNoticeDismissed && <div role="status" data-live-director-outdated-arrangement="true" className="absolute inset-x-3 top-3 z-[90] flex flex-wrap items-center gap-3 rounded-lg border border-amber-200/30 bg-[#252325] p-3 text-xs text-amber-100">
+        <span className="min-w-0 flex-1">
+          {eventArrangement.canEdit
+            ? 'Las secciones de esta canción cambiaron y el arreglo del evento ya no coincide. Volvió al orden original: edita otra vez las secciones de este evento.'
+            : 'Las secciones de esta canción cambiaron y el arreglo del evento ya no coincide. Suena en el orden original hasta que el director lo vuelva a editar.'}
+        </span>
+        {eventArrangement.canEdit && experimentalTools && !isManualTempoMode && <button type="button" className="rounded border border-amber-200/40 bg-amber-200/10 px-3 py-2 disabled:opacity-40"
+          disabled={editSongUnavailableReason !== null} title={editSongUnavailableReason ?? undefined}
+          onClick={() => { setShowArrangementEditor(true); setSurfaceView('sections'); }}>Editar secciones</button>}
+        <button type="button" className="rounded border border-white/20 px-3 py-2" onClick={() => setOutdatedNoticeDismissed(true)}>Entendido</button>
+      </div>}
+      {canUseGeneratedClick && clickTrack && selectedMultitrackEngine.loadGeneratedClickSamples && selectedMultitrackEngine.setGeneratedClick &&
+        <LiveDirectorClickMixer key={`click:${trackSignature}:${reloadKey}`} open={showClickMixer} onClose={closeClickMixer}
+          onConfirmedMeter={setConfirmedClickMeter} trackId={clickTrack.id} bpm={generatedClickGrid?.bpm ?? reaperTransport?.clickGrid?.bpm ?? bpm}
+          originSeconds={generatedClickGrid?.originSeconds ?? reaperTransport?.clickGrid?.originSeconds ?? sourceSections[0]?.startTime ?? 0}
+          meter={reaperTransport?.timeSignature ?? shownMeter} confirmedByReaper={Boolean(reaperTransport?.timeSignature && reaperTransport?.clickGrid)}
+          forceGenerated={isClickCarrierUrl(clickTrack.url)}
+          ready={isReady} playing={isPlaying} busy={isSectionSeekBusy || isCongregationFading}
+          saved={savedClickPreference} onPreferenceChange={saveClickPreference} onDigitalChange={setClickDigital}
+          loadSamples={selectedMultitrackEngine.loadGeneratedClickSamples} onConfigure={selectedMultitrackEngine.setGeneratedClick} />}
+      {virtualClickWanted && <LiveDirectorClickMixer key={`virtual-click:${trackSignature}:${reloadKey}`} open={showClickMixer} onClose={closeClickMixer}
+          onConfirmedMeter={setConfirmedClickMeter} trackId={VIRTUAL_CLICK_TRACK_ID} bpm={generatedClickGrid?.bpm ?? reaperTransport?.clickGrid?.bpm ?? bpm}
+          originSeconds={generatedClickGrid?.originSeconds ?? reaperTransport?.clickGrid?.originSeconds ?? sourceSections[0]?.startTime ?? 0}
+          meter={reaperTransport?.timeSignature ?? shownMeter} confirmedByReaper={Boolean(reaperTransport?.timeSignature && reaperTransport?.clickGrid)}
+          forceGenerated rememberForced ready={isReady} playing={isPlaying} busy={isSectionSeekBusy || isCongregationFading}
+          saved={savedClickPreference} onPreferenceChange={saveClickPreference}
+          loadSamples={loadVirtualClickSamples} onConfigure={configureVirtualClick} />}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(93,214,240,0.08),_transparent_24%),linear-gradient(180deg,#232526_0%,#222425_46%,#202224_100%)]" />
+      <div className="relative flex h-[100dvh] flex-col overflow-hidden" style={shellContentStyle}>
+        <div className={`hide-scrollbar -mx-1 shrink-0 overflow-x-auto ${isUltraCompactLandscape ? 'pb-0' : isToolbarCompactLandscape ? 'pb-0' : 'pb-1'}`}>
+          <header
+            className={isToolbarCompactLandscape
+              ? `flex items-stretch ${isUltraCompactLandscape ? 'gap-1 px-0' : 'gap-1.5 px-0.5'}`
+              : 'grid w-full items-stretch gap-0 px-1'}
+            style={toolbarHeaderStyle}
+          >
+            <LiveDirectorStatusControls
+              isUltraCompactLandscape={isUltraCompactLandscape}
+              isToolbarCompactLandscape={isToolbarCompactLandscape}
+              scaleRem={scaleRem}
+              backLabel={resolvedBackLabel}
+              canTogglePulseSubdivision={canTogglePulseSubdivision}
+              canUseGeneratedClick={canUseGeneratedClick}
+              pulseMultiplier={manualTempoTransport.pulseMultiplier}
+              clickDigital={clickDigital}
+              bpmControlLabel={bpmControlLabel}
+              displayedPulseBpm={displayedPulseBpm}
+              meterLabel={meterLabel}
+              isManualTempoMode={isManualTempoMode}
+              navigationTime={navigationTime}
+              navigationDuration={navigationDuration}
+              clockTextRef={passiveClockTextRef}
+              compactClockTextRef={passiveCompactClockTextRef}
+              isPadActive={isPadActive}
+              padAvailable={Boolean(resolvedPadUrl)}
+              songKey={songKey}
+              onBack={() => {
+                if (isPlaying) {
+                  setShowBackConfirm(true);
+                  return;
+                }
+                void exitLiveDirector();
+              }}
+              onTempoClick={canTogglePulseSubdivision ? manualTempoTransport.togglePulseSubdivision : openClickMixer}
+              onPadPointerDown={() => {
+                if (isIOSNativeEngineSurface) return;
+                const hold = padHoldRef.current;
+                hold.opened = false;
+                if (hold.timer) clearTimeout(hold.timer);
+                hold.timer = setTimeout(() => { hold.timer = null; hold.opened = true; setPadPlayerNotice(''); setShowPadPlayer(true); }, 550);
+              }}
+              onPadPointerEnd={() => { const hold = padHoldRef.current; if (hold.timer) { clearTimeout(hold.timer); hold.timer = null; } }}
+              onPadClick={() => {
+                if (padHoldRef.current.opened) { padHoldRef.current.opened = false; return; }
+                if (!resolvedPadUrl) return;
+                setPadByUser((previous) => !previous);
+              }}
+            />
+
+            {!isToolbarCompactLandscape && <div aria-hidden="true" />}
+
+            <LiveDirectorTransportControls
+              isUltraCompactLandscape={isUltraCompactLandscape}
+              isToolbarCompactLandscape={isToolbarCompactLandscape}
+              scaleRem={scaleRem}
+              experimentalTools={experimentalTools}
+              isPlaying={isPlaying}
+              isTransportCueBusy={isTransportCueBusy}
+              restartDisabled={!hasPlayableSession || !currentSessionPrepared || isTransportCueBusy || isCongregationFading || (!experimentalTools && DISABLE_BACKWARD_SEEK_WHILE_PLAYING && isPlaying)}
+              restartNeedsPause={isPlaying && DISABLE_BACKWARD_SEEK_WHILE_PLAYING}
+              restartPending={musicalNavigation.pending?.kind === 'restart'}
+              playbackDisabled={!eventAdvance.pending && !entryCount.pending && (!currentSessionPrepared || isTransportCueBusy || showArrangementEditor || eventArrangement.loading || Boolean(eventArrangement.error))}
+              entryCountPending={entryCount.pending}
+              advancePending={eventAdvance.pending}
+              advanceCountdown={eventAdvance.countdown}
+              nextSongTitle={nextEventSong?.title}
+              congregationFadeDisabled={!hasTrackSession || !isReady || isTransportCueBusy}
+              congregationFadeTargetMuted={congregationFadeTargetMuted}
+              isCongregationFading={isCongregationFading}
+              onRestart={() => {
+                if(experimentalTools)handleRestartAtSectionEnd();else void handleReturnToStart();
+              }}
+              onTogglePlayback={handleTogglePlaybackFromGesture}
+              onToggleCongregationFade={handleToggleCongregationFade}
+            />
+
+            {!isToolbarCompactLandscape && <div aria-hidden="true" />}
+
+            <LiveDirectorToolbarTools
+              isUltraCompactLandscape={isUltraCompactLandscape}
+              isToolbarCompactLandscape={isToolbarCompactLandscape}
+              scaleRem={scaleRem}
+              experimentalTools={experimentalTools}
+              isManualTempoMode={isManualTempoMode}
+              showLiveBroadcastControl={showLiveBroadcastControl}
+              liveBroadcastState={liveBroadcastState}
+              songStripOpen={showPhoneSongStrip}
+              editSongUnavailableReason={editSongUnavailableReason}
+              hasArrangement={Boolean(arrangementEntries)}
+              canUseStemsToolbar={canUseStemsToolbar}
+              isStemsToolbarActive={isStemsToolbarActive}
+              onToggleLiveBroadcast={onToggleLiveBroadcast}
+              onToggleSongStrip={() => setShowPhoneSongStrip(previous => !previous)}
+              onEditSong={() => { setShowArrangementEditor(true); setSurfaceView('sections'); }}
+              onManageStems={handleStemsToolbarAction}
+            />
+          </header>
+        </div>
+
+        {(musicalNavigation.pending || musicalNavigation.notice) && <div data-live-musical-navigation={musicalNavigation.pending?.phase??'notice'} className={`flex shrink-0 items-center gap-3 rounded-lg border px-3 py-2 text-xs ${musicalNavigation.pending?.phase==='ready'?'border-emerald-200/30 bg-emerald-300/10 text-emerald-100':'border-amber-200/25 bg-amber-200/5 text-amber-100'}`}>
+          <span role="status" className="min-w-0 flex-1 truncate">{musicalNavigation.pending ? `${musicalNavigation.pending.phase==='ready'?'Listo':'Preparando'} · ${musicalNavigation.pending.kind==='restart'?'Reinicio con entrada al terminar sección':musicalNavigation.pending.title+' · al terminar la sección actual'}` : musicalNavigation.notice}</span>
+          {musicalNavigation.pending && <button type="button" onClick={musicalNavigation.cancel} aria-label="Cancelar cambio musical" className="min-h-9 shrink-0 rounded-md border border-current/25 px-3">Cancelar · Esc</button>}{!musicalNavigation.pending&&musicalNavigation.notice&&<button type="button" onClick={musicalNavigation.clearNotice} className="min-h-9 px-3" aria-label="Cerrar aviso de cambio musical">Cerrar</button>}
+        </div>}
+        {sectionJump.repeat && !showSectionsPanel && <div className="flex shrink-0 items-center gap-3 rounded-lg border border-violet-200/25 bg-violet-200/5 px-3 py-1 text-xs text-violet-100">
+          <span role="status" className="min-w-0 flex-1 truncate">↻ {sectionJump.repeat.section.name} · {sectionJump.repeat.exitRequested ? 'Sale al terminar' : sectionJump.preparation === 'preparing' ? 'Preparando stems…' : sectionJump.repeat.mode === 'once' ? 'Una vez' : `Hasta salir · ${sectionJump.repeat.completed} repeticiones`}</span>
+          <button type="button" disabled={isSectionSeekBusy} className="rounded-md border border-violet-200/30 px-3 py-1" onClick={sectionJump.exitRepeat}>Salir al terminar</button>
+        </div>}
+        {sectionJump.armed && !showSectionsPanel && <div className="flex shrink-0 items-center gap-3 rounded-lg border border-amber-200/25 bg-amber-200/5 px-3 py-1 text-xs text-amber-100">
+          <span role="status" className="min-w-0 flex-1 truncate">→ {sectionJump.armed.section.name} · {sectionJump.preparation === 'preparing' ? 'Preparando stems…' : sectionJump.preparation === 'ready' ? 'Stems listos · Al terminar' : 'Al terminar la sección actual'}</span>
+          <button type="button" aria-label="Cancelar salto armado" className="rounded-md border border-amber-200/30 px-3 py-1" onClick={sectionJump.cancel}>Cancelar</button>
+        </div>}
+        <section data-live-director-song-strip={isUltraCompactLandscape ? (showPhoneSongStrip ? 'open' : 'collapsed') : 'visible'}
+          // Al elegir una canción en el teléfono, la tira se cierra y vuelve la mezcla completa.
+          onClickCapture={isUltraCompactLandscape ? (event) => { const target = event.target as HTMLElement; if (target.closest('button') && !target.closest('[data-live-director-control="song-transition"]')) setShowPhoneSongStrip(false); } : undefined}
+          className={`shrink-0 overflow-hidden ${isUltraCompactLandscape ? `pr-0 pb-0 ${showPhoneSongStrip ? '' : 'hidden'}` : isCompactLandscape ? 'pr-0.5' : ''}`}>
+          {/* En el evento las portadas van sin panel de fondo, como en Playback: solo un margen arriba para
+              el círculo de transición, que asoma sobre el borde de las portadas. */}
+          <div className={isEnsayoMode
+            ? `overflow-hidden ${isUltraCompactLandscape ? 'pt-1' : 'pt-1.5'}`
+            : `overflow-hidden rounded-[2rem] border border-white/7 bg-[linear-gradient(180deg,rgba(32,34,35,0.96),rgba(27,29,30,0.96))] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] ${isUltraCompactLandscape ? 'px-1.5 py-1' : isCompactLandscape ? 'px-2 py-1.5' : 'px-4 py-4'}`}>
+            {isEnsayoMode ? (
+              <LiveDirectorEventQueue
+                isUltraCompactLandscape={isUltraCompactLandscape}
+                isCompactLandscape={isCompactLandscape}
+                experimentalTools={experimentalTools}
+                songs={ensayoSlotSongs}
+                activeQueueSongId={activeQueueSongId}
+                currentQueueSongId={currentQueueSongId}
+                songCoverArtUrl={songCoverArtUrl}
+                queueSongCoverArtMap={queueSongCoverArtMap}
+                pendingNavigation={musicalNavigation.pending}
+                showSongTransitions={showSongTransitions}
+                songTransitions={songTransitions}
+                openTransitionFrom={openTransitionFrom}
+                preparedTransitionUnavailable={preparedTransitionUnavailable}
+                showAddCard={Boolean(canAddQueueSong && onAddQueueSong)}
+                showRehearsalSaveCard={showRehearsalSaveCard}
+                rehearsalDownloadState={rehearsalDownload.state}
+                onSelectSong={(queueSong) => {
+                  if(experimentalTools && queueSong.id!==activeQueueSongId){handleMusicalQueueSelect(queueSong);return;}
+                  eventAdvanceRef.current?.cancel();entryCount.cancel();
+                  if(queueSong.id===activeQueueSongId){void handleReturnToStart();return;}
+                  if(usesEventMixPersistence)eventMixFlushRef.current();onSelectQueueSong?.(queueSong.id);
+                }}
+                onRemoveQueueSong={onRemoveQueueSong}
+                onOpenTransitionChange={setOpenTransitionFrom}
+                onTransitionChange={changeSongTransition}
+                onAddSong={() => setShowManualTempoModal(true)}
+                // Ya cargada, volver a descargarla (para refrescarla) se confirma antes.
+                onSaveRehearsal={() => { if (rehearsalDownload.state.phase === 'saved') setShowRedownloadConfirm(true); else void rehearsalDownload.start(); }}
+                onCancelRehearsal={rehearsalDownload.cancel}
               />
+            ) : (
+              <LiveDirectorSongOverview
+                isUltraCompactLandscape={isUltraCompactLandscape}
+                isCompactLandscape={isCompactLandscape}
+                scaleRem={scaleRem}
+                songCoverArtUrl={songCoverArtUrl}
+                songCardTitle={songCardTitle}
+                songCardMeta={songCardMeta}
+                currentSessionLabel={currentSessionLabel}
+                performerLabel={performerLabel}
+                isPlaying={isPlaying}
+                isManualTempoMode={isManualTempoMode}
+                hasPlayableSession={hasPlayableSession}
+                hasTrackSession={hasTrackSession}
+                advancedStreamingActive={advancedStreamingActive}
+                activeTrackCount={activeTracks.length}
+                enabledTrackCount={enabledSessionTracks.length}
+                autoDisabledTrackNames={autoDisabledTrackNames}
+                sections={resolvedSections}
+                sectionTimelineTailDuration={sectionTimelineTailDuration}
+                playbackTimelineDuration={playbackTimelineDuration}
+                navigationTime={navigationTime}
+                navigationDuration={navigationDuration}
+                progressPercent={progressPercent}
+                progressTextRef={passiveProgressTextRef}
+                progressBarRef={passiveProgressBarRef}
+                onCoverClick={() => {
+                  if (hasPlayableSession) {
+                    void handleReturnToStart();
+                    return;
+                  }
+
+                  if (canOpenLoadPanel) {
+                    setShowLoadPanel(true);
+                  }
+                }}
+              />)}
+          </div>
+        </section>
+        <section
+          className={`grid min-h-0 flex-1 ${isUltraCompactLandscape ? 'gap-0.5' : isCompactLandscape ? 'gap-1.5' : 'gap-4'}`}
+          data-live-director-layout={desktopCombined ? 'desktop-combined' : 'mobile-pages'}
+          style={{ gridTemplateColumns: `minmax(0,1fr) ${mixerLayoutColumns}`, ...(desktopCombined ? { gridTemplateRows: showArrangementEditor ? 'minmax(250px, 0.55fr) minmax(210px, 1fr)' : showSectionMap ? 'minmax(170px, 0.42fr) minmax(250px, 1fr)' : 'minmax(140px, 0.36fr) minmax(250px, 1fr)' } : {}) }}
+        >
+          {desktopCombined && <div className="grid min-h-0 min-w-0" style={{ gridColumn: '1 / -1' }}>{sectionSurface}</div>}
+          <div className="grid min-h-0 min-w-0">
+            {experimentalTools && selectedMultitrackEngine.setTrackGroupGain && !isManualTempoMode && <LiveDirectorGroupMixer
+              key={`${trackSignature}:${reloadKey}`} hidden={!showGroupsPanel} tracks={activeEngineTracks}
+              isReady={isReady} busy={isCongregationFading || isSectionSeekBusy}
+              onGroupGain={selectedMultitrackEngine.setTrackGroupGain} songGain={songLevel.gain}
+              isPlaying={isPlaying} compact={isCompactLandscape} ultraCompact={isUltraCompactLandscape}
+              getTelemetry={getSharedTelemetry} trackLevels={trackLevels}
+              savedGroups={savedMixGroups} groupsKey={`${songId}:${JSON.stringify(savedMixGroups)}`}
+              onGroupsChange={usesEventMixPersistence ? groups => { eventMixGroupsRef.current = groups; commitMixerStateSilent(); } : undefined}
+            />}
+            <div className={showGroupsPanel ? 'hidden' : 'grid min-h-0 min-w-0'}>
+          {showSectionsPanel && !desktopCombined ? sectionSurface : mixerSurface}
             </div>
           </div>
 
-          <div className={`rounded-[2rem] border border-white/7 bg-[linear-gradient(180deg,rgba(32,34,35,0.98),rgba(27,29,30,0.98))] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] ${isUltraCompactLandscape ? 'px-0.5 py-0.5' : isCompactLandscape ? 'px-1 py-0.5' : 'px-3 py-4'}`}>
-            <div className={`relative flex h-full flex-col items-center border border-white/7 bg-[linear-gradient(180deg,rgba(34,35,37,0.92),rgba(26,27,29,0.94))] ${isUltraCompactLandscape ? 'rounded-[1.18rem] px-0.75 pb-0.75 pt-0.85' : isCompactLandscape ? 'rounded-[1.38rem] px-1.25 pb-1.25 pt-0.95' : 'rounded-[1.75rem] px-3 pb-4 pt-3'}`}>
-              <div className={`flex items-center justify-center border border-white/8 bg-black/28 text-white/62 ${isUltraCompactLandscape ? 'mb-1 min-h-[1.75rem] min-w-[1.75rem] rounded-[0.95rem]' : isCompactLandscape ? 'mb-1.5 min-h-[2rem] min-w-[2rem] rounded-[1.05rem]' : 'mb-2 h-10 w-10 rounded-full'}`}>
-                <span className={`font-black tracking-[0.18em] ${isUltraCompactLandscape ? 'text-[0.54rem]' : isCompactLandscape ? 'text-[0.65rem]' : 'text-[0.82rem]'}`}>M</span>
-              </div>
+          <LiveDirectorSectionControls
+            isCompactLandscape={isCompactLandscape}
+            isUltraCompactLandscape={isUltraCompactLandscape}
+            desktopCombined={desktopCombined}
+            isManualTempoMode={isManualTempoMode}
+            showArrangementEditor={showArrangementEditor}
+            showSectionsPanel={showSectionsPanel}
+            showMixReturn={showMixReturn}
+            showGroupsPanel={showGroupsPanel}
+            canMixGroups={Boolean(experimentalTools && !isManualTempoMode && selectedMultitrackEngine.setTrackGroupGain)}
+            canRepeatSections={experimentalTools && !isManualTempoMode}
+            sectionRepeat={sectionJump.repeat}
+            sectionStepDisabled={!hasTrackSession || isTransportCueBusy || isCongregationFading || showArrangementEditor}
+            repeatDisabled={!isPlaying || !isReady || isSectionSeekBusy || isCongregationFading || showArrangementEditor}
+            onPreviousSection={handlePreviousSection}
+            onNextSection={handleNextSection}
+            onToggleSections={() => setSurfaceView((previous) => previous === 'mix' ? 'sections' : 'mix')}
+            onToggleGroups={() => setSurfaceView(previous => previous === 'groups' ? 'mix' : 'groups')}
+            onRepeatOnce={() => sectionJump.repeat?.mode === 'once' ? sectionJump.cancel() : startRepeatFromTimeline('once')}
+            onRepeatHold={() => sectionJump.repeat?.mode === 'hold' && !sectionJump.repeat.exitRequested ? sectionJump.exitRepeat() : startRepeatFromTimeline('hold')}
+          />
 
-              <div className="relative flex w-full flex-1 items-center justify-center">
-                <div className={`relative h-full w-full ${isUltraCompactLandscape ? 'max-w-[5.2rem]' : isCompactLandscape ? 'max-w-[5.95rem]' : 'max-w-[5.8rem]'}`}>
-                  <div className={`absolute left-1/2 -translate-x-1/2 rounded-full bg-[#050607] ${isUltraCompactLandscape ? 'top-[8%] bottom-[12%] w-[0.5rem]' : isCompactLandscape ? 'top-[7%] bottom-[11%] w-[0.56rem]' : 'top-[4.5%] bottom-[6.5%] w-[0.72rem]'}`} />
-                  {Array.from({ length: 7 }).map((_, index) => (
-                    <div
-                      key={`master-mark-${index}`}
-                      className="absolute left-1/2 h-[2px] w-[76%] -translate-x-1/2 rounded-full bg-white/18"
-                      style={{ bottom: `${14 + index * 11}%` }}
-                    />
-                  ))}
-                  <FaderThumb
-                    accent="#81ddf5"
-                    className={`${isUltraCompactLandscape ? 'h-[1.85rem]' : isCompactLandscape ? 'h-[2.2rem]' : 'h-[4.35rem]'} w-full ${isUltraCompactLandscape ? 'max-w-[5.1rem]' : isCompactLandscape ? 'max-w-[5.85rem]' : 'max-w-[6.1rem]'} transition-[bottom,box-shadow] duration-150`}
-                    style={{
-                      bottom: `calc(${10 + masterVolume * 78}% - ${isUltraCompactLandscape ? '0.92rem' : isCompactLandscape ? '1.1rem' : '1.75rem'})`,
-                      boxShadow: '0 14px 24px rgba(0,0,0,0.35), 0 0 20px rgba(115,209,248,0.18)',
-                    }}
-                  />
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={masterVolume}
-                    disabled={!hasPlayableSession}
-                    onPointerDown={suspendNativeMeters}
-                    onPointerUp={resumeNativeMetersSoon}
-                    onPointerCancel={resumeNativeMetersSoon}
-                    onChange={(event) => setMasterVolumeState(Number(event.target.value))}
-                    aria-label="Master volume"
-                    className={`absolute left-1/2 top-1/2 h-10 -translate-x-1/2 -translate-y-1/2 -rotate-90 cursor-pointer opacity-0 ${isUltraCompactLandscape ? 'w-32' : isCompactLandscape ? 'w-40' : 'w-[18rem]'}`}
-                  />
-                </div>
-              </div>
-
-              <div className={`text-center ${isUltraCompactLandscape ? 'mt-0' : isCompactLandscape ? 'mt-1' : 'mt-4'}`}>
-                {!isCompactLandscape && <p className="text-[0.62rem] font-black uppercase tracking-[0.3em] text-white/28">BUS</p>}
-                <p className={`font-semibold text-white/90 ${isUltraCompactLandscape ? 'text-[0.78rem]' : isCompactLandscape ? 'text-[0.9rem]' : 'mt-1 text-[1.15rem]'}`}>Master</p>
-              </div>
-            </div>
-          </div>
+          <LiveDirectorMasterFader
+            isCompactLandscape={isCompactLandscape}
+            isUltraCompactLandscape={isUltraCompactLandscape}
+            masterVolume={masterVolume}
+            disabled={!hasPlayableSession}
+            meterTargetRef={setMasterMeterTarget}
+            onMasterVolumeChange={setMasterVolumeState}
+            onInteractionStart={suspendNativeMeters}
+            onInteractionEnd={resumeNativeMetersSoon}
+          >
+            {experimentalTools && !isManualTempoMode && selectedMultitrackEngine.setTrackGroupGain && selectedMultitrackEngine.getLevelMeterSnapshot && selectedMultitrackEngine.resetLevelMeter && <LiveDirectorSongLevel
+              key={`${eventId}:${songId}:${reloadKey}`} db={songLevel.db} onChange={songLevel.setDb} title={songTitle || title} compact={isCompactLandscape}
+              playing={isPlaying} getMeter={selectedMultitrackEngine.getLevelMeterSnapshot!} resetMeter={selectedMultitrackEngine.resetLevelMeter!}
+              meterTarget={masterMeterTarget}
+              disabled={!isReady || isSectionSeekBusy || isCongregationFading || showArrangementEditor} />}
+          </LiveDirectorMasterFader>
         </section>
       </div>
 
       {!hasProvidedTracks && showLoadPanel && canOpenLoadPanel && (
-        <div className={`absolute inset-0 z-[45] flex items-center justify-center bg-black/26 backdrop-blur-[8px] ${isCompactLandscape ? 'px-2 py-2' : 'px-6'}`}>
-          <div className={`w-full overflow-y-auto rounded-[2rem] border border-white/10 bg-[linear-gradient(180deg,rgba(17,19,21,0.96),rgba(13,15,16,0.96))] shadow-[0_34px_70px_rgba(0,0,0,0.34)] ${isCompactLandscape ? 'max-h-[calc(100dvh-1rem)] max-w-[46rem] p-3' : 'max-w-[62rem] p-6'}`}>
-            <div className={`flex items-start justify-between ${isCompactLandscape ? 'gap-3' : 'gap-6'}`}>
-              <div>
-                <p className="text-[0.78rem] font-black uppercase tracking-[0.28em] text-cyan-100/62">Cargador de sesion</p>
-                <h2 className={`font-semibold tracking-tight text-white ${isCompactLandscape ? 'mt-1 text-[1.35rem]' : 'mt-2 text-[2rem]'}`}>
-                  {hasPersistedSongContext ? `Carga ${songTitle || 'esta cancion'}.` : 'Carga una pista o multitrack.'}
-                </h2>
-                <p className={`max-w-3xl leading-relaxed text-white/62 ${isCompactLandscape ? 'mt-1 text-[0.84rem]' : 'mt-3 text-[1rem]'}`}>
-                  Elige una pista unica, agrega un stem o reemplaza la carpeta multitrack.
-                </p>
-                <p className={`max-w-3xl text-amber-200/70 ${isCompactLandscape ? 'mt-1 text-[0.7rem]' : 'mt-2 text-[0.82rem]'}`}>
-                  Formato requerido: <span className="font-semibold">M4A/AAC-LC · 256 kbps · 48 kHz · Fast Start</span>. Convierte MP3, FLAC o ALAC antes de cargar.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowLoadPanel(false)}
-                className="ui-pressable-soft fixed right-4 top-4 z-[70] flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/70 text-white/64 backdrop-blur hover:text-white"
-                aria-label="Cerrar cargador de sesion"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className={`mt-4 grid ${isCompactLandscape ? 'grid-cols-1 gap-3' : 'grid-cols-[15rem_minmax(0,1fr)] gap-6'}`}>
-              <div className={`rounded-[1.5rem] border border-white/8 bg-black/22 ${isCompactLandscape ? 'grid grid-cols-2 gap-2 p-2' : 'p-3'}`}>
-                <button
-                  type="button"
-                  onClick={() => setLoaderMode('sequence')}
-                  className={`flex w-full items-center gap-3 rounded-[1.2rem] border text-left transition-all ${loaderMode === 'sequence'
-                    ? 'border-cyan-300/38 bg-cyan-300/12 text-white'
-                    : 'border-white/8 bg-white/[0.02] text-white/68'
-                    } ${isCompactLandscape ? 'px-3 py-3' : 'mb-3 px-4 py-4'}`}
-                >
-                  <Upload className="h-5 w-5" />
-                  <div>
-                    <p className="text-sm font-semibold">Secuencia unica</p>
-                    <p className="mt-1 text-xs text-white/52">Una pista.</p>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setLoaderMode('folder')}
-                  className={`flex w-full items-center gap-3 rounded-[1.2rem] border text-left transition-all ${loaderMode === 'folder'
-                    ? 'border-cyan-300/38 bg-cyan-300/12 text-white'
-                    : 'border-white/8 bg-white/[0.02] text-white/68'
-                    } ${isCompactLandscape ? 'px-3 py-3' : 'px-4 py-4'}`}
-                >
-                  <FolderOpen className="h-5 w-5" />
-                  <div>
-                    <p className="text-sm font-semibold">Multitrack</p>
-                    <p className="mt-1 text-xs text-white/52">Carpeta de stems.</p>
-                  </div>
-                </button>
-              </div>
-
-              <div className={`rounded-[1.5rem] border border-white/8 bg-[linear-gradient(180deg,rgba(28,31,33,0.9),rgba(18,19,21,0.9))] ${isCompactLandscape ? 'p-3' : 'p-5'}`}>
-                {loaderMode === 'sequence' ? (
-                  <div>
-                    <p className="text-[0.76rem] font-black uppercase tracking-[0.24em] text-white/40">Pista unica</p>
-                    <p className={`text-white/56 ${isCompactLandscape ? 'mt-2 text-sm' : 'mt-3 text-sm'}`}>
-                      Sube una sola pista de playback.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => sequenceFileInputRef.current?.click()}
-                      className={`ui-pressable-soft mt-3 flex items-center justify-center gap-2 rounded-[1rem] border border-white/10 bg-black/28 text-sm font-semibold tracking-[0.12em] text-white/84 ${isCompactLandscape ? 'h-12 px-4' : 'h-14 px-4'}`}
-                    >
-                      <Upload className="h-4 w-4" />
-                      ELEGIR ARCHIVO
-                    </button>
-                  </div>
-                ) : (
-                  <div>
-                    <p className="text-[0.76rem] font-black uppercase tracking-[0.24em] text-white/40">Multitrack</p>
-                    <p className={`text-white/56 ${isCompactLandscape ? 'mt-2 text-sm' : 'mt-3 text-sm'}`}>
-                      {canAddSingleStem
-                        ? 'Agrega solo el stem que falta o reemplaza toda la carpeta.'
-                        : 'Sube una carpeta con stems.'}
-                    </p>
-                    <div className={`mt-3 grid gap-2.5 ${canAddSingleStem && !isCompactLandscape ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                      {canAddSingleStem && (
-                        <button
-                          type="button"
-                          onClick={handleOpenSingleStemPicker}
-                          disabled={Boolean(busyMessage || deletingTrackId)}
-                          className={`ui-pressable-soft flex w-full items-center justify-center gap-3 rounded-[1.2rem] border border-cyan-300/30 bg-cyan-300/10 text-cyan-50 disabled:cursor-not-allowed disabled:opacity-45 ${isCompactLandscape ? 'h-16 px-4' : 'h-28 px-5'}`}
-                        >
-                          <Upload className={isCompactLandscape ? 'h-5 w-5' : 'h-7 w-7'} />
-                          <span className={`${isCompactLandscape ? 'text-sm' : 'text-base'} font-semibold`}>AGREGAR UN STEM</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => folderInputRef.current?.click()}
-                        disabled={Boolean(busyMessage || deletingTrackId)}
-                        className={`ui-pressable-soft flex w-full items-center justify-center gap-3 rounded-[1.2rem] border border-dashed border-white/16 bg-black/24 text-white/78 disabled:cursor-not-allowed disabled:opacity-45 ${isCompactLandscape ? 'h-16 px-4' : canAddSingleStem ? 'h-28 px-5' : 'h-32 px-6'}`}
-                      >
-                        <FolderOpen className={isCompactLandscape ? 'h-5 w-5' : 'h-7 w-7'} />
-                        <span className={`${isCompactLandscape ? 'text-sm' : 'text-base'} font-semibold`}>
-                          {canAddSingleStem ? 'REEMPLAZAR CON CARPETA' : 'ELEGIR CARPETA'}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <div className={`mt-4 grid ${isCompactLandscape ? 'grid-cols-3 gap-2' : 'grid-cols-[minmax(0,0.95fr)_minmax(0,0.55fr)_minmax(0,0.55fr)] gap-4'}`}>
-                  <div className={`rounded-[1.2rem] border border-white/8 bg-black/24 ${isCompactLandscape ? 'p-3' : 'p-4'}`}>
-                    <p className="text-[0.68rem] font-black uppercase tracking-[0.2em] text-white/38">Sesion</p>
-                    <p className={`font-semibold text-white ${isCompactLandscape ? 'mt-2 text-sm' : 'mt-3 text-lg'}`}>
-                      {hasSessionTracks ? currentSessionLabel : 'Sin sesion'}
-                    </p>
-                    <p className={`text-white/54 ${isCompactLandscape ? 'mt-1 text-[0.78rem]' : 'mt-2 text-sm'}`}>
-                      {hasSessionTracks
-                        ? canToggleTrackLoad && activeTracks.length !== sessionTracks.length
-                          ? `${activeTracks.length} activas de ${sessionTracks.length}`
-                          : `${activeTracks.length} pista(s)`
-                        : 'Aun no hay audio cargado.'}
-                    </p>
-                  </div>
-                  <div className={`rounded-[1.2rem] border border-white/8 bg-black/24 text-center ${isCompactLandscape ? 'p-3' : 'p-4'}`}>
-                    <p className="text-[0.68rem] font-black uppercase tracking-[0.2em] text-white/38">Cargadas</p>
-                    <p className={`font-semibold text-white ${isCompactLandscape ? 'mt-2 text-xl' : 'mt-3 text-3xl'}`}>{activeTracks.length}</p>
-                  </div>
-                  <div className={`rounded-[1.2rem] border border-white/8 bg-black/24 text-center ${isCompactLandscape ? 'p-3' : 'p-4'}`}>
-                    <p className="text-[0.68rem] font-black uppercase tracking-[0.2em] text-white/38">Sin mapa</p>
-                    <p className={`font-semibold text-white ${isCompactLandscape ? 'mt-2 text-xl' : 'mt-3 text-3xl'}`}>{unmatchedFiles.length}</p>
-                  </div>
-                </div>
-
-                <div className={`mt-4 grid ${isCompactLandscape ? 'grid-cols-1 gap-2' : 'grid-cols-[minmax(0,1fr)_minmax(0,0.88fr)] gap-4'}`}>
-                    <div className="rounded-[1rem] border border-white/8 bg-black/24 p-3">
-                      <p className="text-[0.66rem] font-black uppercase tracking-[0.18em] text-white/38">Pistas cargadas</p>
-                      <div className={`${isCompactLandscape ? 'mt-2 max-h-36' : 'mt-3 max-h-32'} space-y-2 overflow-y-auto pr-1`}>
-                        {mappedTrackDetails.length > 0 ? (
-                          mappedTrackDetails.map((track) => (
-                            <div
-                              key={`mapped-${track.id}-${track.sourceFileName}`}
-                              className={`flex items-center gap-2 rounded-[0.9rem] border px-3 py-2 transition-all ${track.enabled
-                                ? 'border-white/6 bg-white/[0.03]'
-                                : 'border-white/5 bg-white/[0.018] opacity-65'
-                                }`}
-                            >
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-semibold text-white/88">{track.sourceFileName}</p>
-                                <div className="mt-1 flex items-center justify-between gap-3">
-                                  <p className={`min-w-0 truncate text-[0.72rem] uppercase tracking-[0.16em] ${track.enabled ? 'text-cyan-100/56' : 'text-white/34'}`}>
-                                    {track.trackName}
-                                  </p>
-                                  <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[0.54rem] font-black uppercase tracking-[0.18em] ${track.enabled
-                                    ? 'border-emerald-300/14 bg-emerald-300/[0.07] text-emerald-100/72'
-                                    : 'border-white/8 bg-black/20 text-white/46'
-                                    }`}>
-                                    {track.enabled ? 'Activa' : 'Omitida'}
-                                  </span>
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteStem(track.id)}
-                                disabled={Boolean(deletingTrackId || busyMessage)}
-                                className="ui-pressable-soft flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-rose-300/16 bg-rose-300/[0.06] text-rose-100/72 hover:border-rose-300/28 hover:bg-rose-300/[0.10] hover:text-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                aria-label={`Eliminar ${track.sourceFileName} de la sesion y de R2`}
-                                title="Eliminar stem de la sesion y de R2"
-                              >
-                                <X className="h-4 w-4" />
-                              </button>
-                            </div>
-                          ))
-                        ) : (
-                          <p className="text-sm leading-relaxed text-white/48">Todavia no hay archivos cargados.</p>
-                        )}
-                      </div>
-                    </div>
-
-                    {!isCompactLandscape && <div className="rounded-[1rem] border border-white/8 bg-black/24 p-3">
-                      <p className="text-[0.66rem] font-black uppercase tracking-[0.18em] text-white/38">Archivos sin mapa</p>
-                      <div className="mt-3 max-h-32 space-y-2 overflow-y-auto pr-1">
-                        {unmatchedFiles.length > 0 ? (
-                          unmatchedFiles.map((fileName) => (
-                            <div
-                              key={`unmatched-${fileName}`}
-                              className="rounded-[0.9rem] border border-amber-200/10 bg-amber-200/[0.04] px-3 py-2"
-                            >
-                              <p className="truncate text-sm font-semibold text-white/82">{fileName}</p>
-                              <p className="mt-1 text-[0.72rem] uppercase tracking-[0.16em] text-amber-100/44">
-                                Sin regla
-                              </p>
-                            </div>
-                          ))
-                        ) : (
-                          <p className="text-sm leading-relaxed text-white/48">Todo entro al mixer.</p>
-                        )}
-                      </div>
-                    </div>}
-                  </div>
-
-                {hasSessionTracks && (
-                  <div className={`mt-4 flex items-center justify-between rounded-[1.2rem] border border-white/8 bg-black/20 ${isCompactLandscape ? 'gap-2 px-3 py-2' : 'px-4 py-3'}`}>
-                    <p className={`text-white/58 ${isCompactLandscape ? 'text-[0.76rem]' : 'text-sm'}`}>Borra la sesion y limpia sus archivos de R2.</p>
-                    <button
-                      type="button"
-                      onClick={clearManualSession}
-                      className={`ui-pressable-soft rounded-[0.9rem] border border-white/10 bg-white/6 font-semibold tracking-[0.16em] text-white/82 ${isCompactLandscape ? 'px-3 py-2 text-[0.68rem]' : 'px-4 py-2 text-xs'}`}
-                    >
-                      BORRAR SESION + R2
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <LiveDirectorLoadPanel
+          isCompactLandscape={isCompactLandscape}
+          hasPersistedSongContext={hasPersistedSongContext}
+          songTitle={songTitle}
+          loaderMode={loaderMode}
+          canAddSingleStem={canAddSingleStem}
+          busyMessage={busyMessage}
+          deletingTrackId={deletingTrackId}
+          hasSessionTracks={hasSessionTracks}
+          currentSessionLabel={currentSessionLabel}
+          canToggleTrackLoad={canToggleTrackLoad}
+          activeTrackCount={activeTracks.length}
+          sessionTrackCount={sessionTracks.length}
+          mappedTrackDetails={mappedTrackDetails}
+          unmatchedFiles={unmatchedFiles}
+          onClose={() => setShowLoadPanel(false)}
+          onLoaderModeChange={setLoaderMode}
+          onPickSequenceFile={() => sequenceFileInputRef.current?.click()}
+          onPickFolder={() => folderInputRef.current?.click()}
+          onAddStem={handleOpenSingleStemPicker}
+          onDeleteStem={(trackId) => void handleDeleteStem(trackId)}
+          onClearSession={() => {
+            // Solo una canción guardada tiene archivos en la nube; una sesión local no borra nada de R2.
+            if (hasPersistedSongContext && !window.confirm(`¿Borrar la secuencia de ${songTitle ? `"${songTitle}"` : 'esta canción'}? Se eliminan todos sus stems de la canción y de R2. No se puede deshacer.`)) return;
+            void clearManualSession();
+          }}
+        />
       )}
 
       {!hasProvidedTracks && (
@@ -6207,571 +6264,210 @@ export function LiveDirectorView({
       )}
 
       {showStemsActionModal && canOpenStemsActionModal && (
-        <div
-          className="absolute inset-0 z-[57] flex items-center justify-center bg-black/48 px-4 py-4 backdrop-blur-[10px]"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="live-director-stems-action-title"
-        >
-          <div className={`w-full overflow-hidden rounded-[1.75rem] border border-white/10 bg-[linear-gradient(180deg,rgba(18,20,22,0.98),rgba(13,15,17,0.98))] shadow-[0_32px_72px_rgba(0,0,0,0.44)] ${useWideTrackLoadModal ? 'max-w-[58rem]' : 'max-w-[25rem]'}`}>
-            <div className={`${useWideTrackLoadModal ? 'px-5 py-4' : 'px-4 py-4'}`}>
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-[0.66rem] font-black uppercase tracking-[0.24em] text-cyan-100/58">STEMS</p>
-                  <h3
-                    id="live-director-stems-action-title"
-                    className={`font-semibold tracking-tight text-white ${useWideTrackLoadModal ? 'mt-1 text-[1.28rem]' : 'mt-1 text-[1.08rem]'}`}
-                  >
-                    ¿Qué quieres hacer?
-                  </h3>
-                  <p className={`max-w-2xl text-white/54 ${useWideTrackLoadModal ? 'mt-1 text-[0.8rem]' : 'mt-1 text-[0.74rem]'}`}>
-                    Gestiona los stems actuales o carga/reemplaza la secuencia sin recargar la interfaz principal.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowStemsActionModal(false)}
-                  className="ui-pressable-soft flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/26 text-white/58 hover:text-white"
-                  aria-label="Cerrar opciones de stems"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
+        <LiveDirectorStemsActionDialog
+          useWideTrackLoadModal={useWideTrackLoadModal}
+          canAddSingleStem={canAddSingleStem}
+          addStemDisabled={Boolean(busyMessage || deletingTrackId)}
+          canManageStemSelection={canManageStemSelection}
+          activeTrackCount={activeTracks.length}
+          sessionTrackCount={sessionTracks.length}
+          hasSessionTracks={hasSessionTracks}
+          currentSessionLabel={currentSessionLabel}
+          onClose={() => setShowStemsActionModal(false)}
+          onAddStem={handleOpenSingleStemPicker}
+          onManageStems={handleOpenTrackLoadModal}
+          onReplaceAll={handleOpenStemsLoader}
+        />
+      )}
 
-              <div className={`mt-4 grid ${useWideTrackLoadModal ? `${canAddSingleStem ? 'grid-cols-3' : 'grid-cols-2'} gap-3` : 'grid-cols-1 gap-2.5'}`}>
-                {canAddSingleStem && (
-                  <button
-                    type="button"
-                    onClick={handleOpenSingleStemPicker}
-                    disabled={Boolean(busyMessage || deletingTrackId)}
-                    className="ui-pressable-soft group min-h-[8.2rem] rounded-[1.35rem] border border-cyan-300/24 bg-cyan-300/[0.09] p-4 text-left text-cyan-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] hover:border-cyan-300/36 hover:bg-cyan-300/[0.13] disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    <span className="flex h-11 w-11 items-center justify-center rounded-[1rem] border border-cyan-300/24 bg-black/24 text-cyan-100">
-                      <Upload className="h-5 w-5" />
-                    </span>
-                    <span className="mt-4 block text-[0.96rem] font-semibold tracking-tight text-white">
-                      Agregar un stem
-                    </span>
-                    <span className="mt-1 block text-[0.74rem] leading-relaxed text-white/56">
-                      Sube una sola pista y conserva todos los stems actuales.
-                    </span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleOpenTrackLoadModal}
-                  disabled={!canManageStemSelection}
-                  className="ui-pressable-soft group min-h-[8.2rem] rounded-[1.35rem] border border-white/10 bg-white/[0.045] p-4 text-left text-white/82 hover:border-cyan-300/22 hover:bg-white/[0.065] disabled:cursor-not-allowed disabled:border-white/8 disabled:bg-white/[0.025] disabled:text-white/38"
-                >
-                  <span className="flex h-11 w-11 items-center justify-center rounded-[1rem] border border-white/10 bg-black/24 text-cyan-100/86">
-                    <SlidersVertical className="h-5 w-5" />
-                  </span>
-                  <span className="mt-4 block text-[0.96rem] font-semibold tracking-tight text-white">
-                    Gestionar stems
-                  </span>
-                  <span className="mt-1 block text-[0.74rem] leading-relaxed text-white/54">
-                    {canManageStemSelection
-                      ? `Prende o apaga pistas antes de aplicar. Ahora: ${activeTracks.length}/${sessionTracks.length} activas.`
-                      : 'Disponible cuando la cancion tenga una carpeta multitrack cargada.'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleOpenStemsLoader}
-                  className="ui-pressable-soft group min-h-[8.2rem] rounded-[1.35rem] border border-white/10 bg-white/[0.045] p-4 text-left text-white/82 hover:border-cyan-300/22 hover:bg-white/[0.065]"
-                >
-                  <span className="flex h-11 w-11 items-center justify-center rounded-[1rem] border border-white/10 bg-black/24 text-cyan-100/86">
-                    <FolderOpen className="h-5 w-5" />
-                  </span>
-                  <span className="mt-4 block text-[0.96rem] font-semibold tracking-tight text-white">
-                    Reemplazar todo
-                  </span>
-                  <span className="mt-1 block text-[0.74rem] leading-relaxed text-white/52">
-                    Selecciona otra carpeta y reemplaza la sesión multitrack completa.
-                  </span>
-                </button>
-              </div>
-
-              <div className="mt-3 rounded-[1rem] border border-white/8 bg-black/22 px-3 py-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="truncate text-[0.72rem] font-semibold text-white/74">{currentSessionLabel}</p>
-                  <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[0.58rem] font-black uppercase tracking-[0.16em] text-white/46">
-                    {hasSessionTracks ? `${sessionTracks.length} stems` : 'Sin stems'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      {showAudioOutputDialog && (
+        <LiveDirectorAudioOutputDialog
+          tracks={sessionTracks.map(track => ({ id: track.id, name: track.name }))}
+          status={selectedMultitrackEngine.getAudioOutputStatus?.() ?? null}
+          onClose={() => setShowAudioOutputDialog(false)}
+        />
       )}
 
       {showTrackLoadModal && canManageStemSelection && (
-        <div
-          className="absolute inset-0 z-[58] flex items-center justify-center bg-black/50 px-4 py-4 backdrop-blur-[10px]"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="live-director-stems-modal-title"
-        >
-          <div className={`flex w-full max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-[1.75rem] border border-white/10 bg-[linear-gradient(180deg,rgba(18,20,22,0.98),rgba(13,15,17,0.98))] shadow-[0_32px_72px_rgba(0,0,0,0.44)] ${useWideTrackLoadModal ? 'max-w-[48rem]' : 'max-w-[34rem]'}`}>
-            <div className={`shrink-0 border-b border-white/8 ${useWideTrackLoadModal ? 'px-5 py-4' : 'px-4 py-4'}`}>
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-[0.66rem] font-black uppercase tracking-[0.24em] text-cyan-100/58">STEMS</p>
-                  <h3
-                    id="live-director-stems-modal-title"
-                    className={`truncate font-semibold tracking-tight text-white ${useWideTrackLoadModal ? 'mt-1 text-[1.18rem]' : 'mt-1 text-[1.05rem]'}`}
-                  >
-                    {currentSessionLabel}
-                  </h3>
-                  <p className={`max-w-2xl text-white/54 ${useWideTrackLoadModal ? 'mt-1 text-[0.78rem]' : 'mt-1 text-[0.74rem]'}`}>
-                    {trackLoadGuidanceText}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCancelTrackLoadModal}
-                  className="ui-pressable-soft flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/26 text-white/58 hover:text-white"
-                  aria-label="Cancelar configuracion de stems"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
+        <LiveDirectorTrackLoadDialog
+          useWideTrackLoadModal={useWideTrackLoadModal}
+          currentSessionLabel={currentSessionLabel}
+          trackLoadGuidanceText={trackLoadGuidanceText}
+          mappedTrackDetails={mappedTrackDetails}
+          pendingEnabledMap={pendingEnabledMap}
+          pendingEnabledCount={pendingEnabledCount}
+          sessionTrackCount={sessionTracks.length}
+          sessionActiveTrackLimit={sessionActiveTrackLimit}
+          hasTrackSession={hasTrackSession}
+          outputLayout={outputLayout}
+          outputLayoutLabel={outputLayoutLabel}
+          canOpenLoader={!isEnsayoMode && canOpenLoadPanel}
+          onCycleOutputLayout={handleCycleOutputLayout}
+          audioOutputLabel={audioOutputLabel}
+          onOpenAudioOutput={usesAudioOutputSettings ? handleOpenAudioOutput : undefined}
+          onSafeSelection={() => {
+            if (!pendingEnabledMap) return;
+            const nextMap: Record<string, boolean> = {};
+            const rankedTracks = sessionTracks
+              .map((track, index) => ({ track, index, rank: stemPriorityRank(track) }))
+              .sort((a, b) => (a.rank - b.rank) || (a.index - b.index));
+            let enabledCount = 0;
+            rankedTracks.forEach(({ track }) => {
+              const canEnable = enabledCount < sessionActiveTrackLimit;
+              nextMap[track.id] = canEnable;
+              if (canEnable) {
+                enabledCount += 1;
+              }
+            });
+            setPendingEnabledMap(nextMap);
+          }}
+          onToggleTrack={(track) => {
+            if (!pendingEnabledMap) return;
+            const isEnabling = pendingEnabledMap[track.id] === false;
+            const enabledCount = Object.values(pendingEnabledMap).filter(Boolean).length;
+            if (isEnabling && enabledCount >= sessionActiveTrackLimit) {
+              window.alert(`Para estabilidad, no cargues más de ${sessionActiveTrackLimit} stems. Desactiva uno antes de activar otro.`);
+              return;
+            }
 
-              <div className={`mt-4 grid gap-2 ${useWideTrackLoadModal ? 'grid-cols-[1fr_1fr_1.35fr_auto] items-stretch' : 'grid-cols-2'}`}>
-                <div className="rounded-[1rem] border border-cyan-300/14 bg-cyan-300/[0.07] px-3 py-2.5">
-                  <p className="text-[0.56rem] font-black uppercase tracking-[0.18em] text-cyan-100/52">Activos</p>
-                  <p className="mt-0.5 text-[1.15rem] font-semibold leading-none text-cyan-50">
-                    {pendingEnabledCount}/{sessionTracks.length}
-                  </p>
-                </div>
-                <div className="rounded-[1rem] border border-white/8 bg-black/24 px-3 py-2.5">
-                  <p className="text-[0.56rem] font-black uppercase tracking-[0.18em] text-white/36">Seguro</p>
-                  <p className="mt-0.5 text-[1.15rem] font-semibold leading-none text-white/88">
-                    {sessionActiveTrackLimit >= sessionTracks.length ? 'Todos' : sessionActiveTrackLimit}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCycleOutputLayout}
-                  disabled={!hasTrackSession}
-                  className={`ui-pressable-soft rounded-[1rem] px-3 py-2.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
-                    outputLayout === 'guide-right'
-                      ? 'border border-orange-300/40 bg-orange-400/[0.14] text-orange-50 hover:border-orange-300/60 hover:bg-orange-400/[0.20]'
-                      : 'border border-blue-300/40 bg-blue-400/[0.14] text-blue-50 hover:border-blue-300/60 hover:bg-blue-400/[0.20]'
-                  } ${useWideTrackLoadModal ? '' : 'col-span-2'}`}
-                  aria-label={`Cambiar distribución de salida. Actual: ${outputLayoutLabel}`}
-                  title="Toca para invertir Click/Guía y stems entre L/R"
-                >
-                  <p className="text-[0.56rem] font-black uppercase tracking-[0.18em] text-white/55">Salida L/R</p>
-                  <p className="mt-0.5 text-[0.78rem] font-semibold leading-tight text-white">
-                    {outputLayoutLabel}
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!pendingEnabledMap) return;
-                    const nextMap: Record<string, boolean> = {};
-                    const rankedTracks = sessionTracks
-                      .map((track, index) => ({ track, index, rank: stemPriorityRank(track) }))
-                      .sort((a, b) => (a.rank - b.rank) || (a.index - b.index));
-                    let enabledCount = 0;
-                    rankedTracks.forEach(({ track }) => {
-                      const canEnable = enabledCount < sessionActiveTrackLimit;
-                      nextMap[track.id] = canEnable;
-                      if (canEnable) {
-                        enabledCount += 1;
-                      }
-                    });
-                    setPendingEnabledMap(nextMap);
-                  }}
-                  className={`ui-pressable-soft rounded-[1rem] border border-white/10 bg-white/[0.05] font-black uppercase tracking-[0.16em] text-white/78 hover:bg-white/[0.08] ${useWideTrackLoadModal ? 'px-4 text-[0.62rem]' : 'col-span-2 px-3 py-2.5 text-[0.62rem]'}`}
-                >
-                  Seleccion segura
-                </button>
-              </div>
-            </div>
+            const next = { ...pendingEnabledMap, [track.id]: !pendingEnabledMap[track.id] };
+            const hasAny = Object.values(next).some(Boolean);
+            if (hasAny) setPendingEnabledMap(next);
+          }}
+          onOpenLoader={handleOpenStemsLoader}
+          onCancel={handleCancelTrackLoadModal}
+          onApply={handleApplyTrackLoadModal}
+        />
+      )}
 
-            <div className={`min-h-0 flex-1 overflow-y-auto ${useWideTrackLoadModal ? 'px-5 py-4' : 'px-4 py-3'}`}>
-              <div className={`grid ${useWideTrackLoadModal ? 'grid-cols-2 gap-2.5' : 'grid-cols-1 gap-2'}`}>
-                {mappedTrackDetails.map((track) => {
-                  const pendingEnabled = pendingEnabledMap ? (pendingEnabledMap[track.id] !== false) : track.enabled;
-                  return (
-                    <button
-                      key={`toggle-track-load-${track.id}`}
-                      type="button"
-                      onClick={() => {
-                        if (!pendingEnabledMap) return;
-                        const isEnabling = pendingEnabledMap[track.id] === false;
-                        const enabledCount = Object.values(pendingEnabledMap).filter(Boolean).length;
-                        if (isEnabling && enabledCount >= sessionActiveTrackLimit) {
-                          window.alert(`Para estabilidad, no cargues más de ${sessionActiveTrackLimit} stems. Desactiva uno antes de activar otro.`);
-                          return;
-                        }
+      {showPadPlayer && (
+        <PadPlayerPanel kits={PAD_KITS} activeKit={activePadKit} deviceKitId={devicePadKitId} songKitId={songPadKitId}
+          songTitle={songTitle} linked={padLinked} songKey={songPadKey} selectedKey={selectedPadKey} playing={isPadActive}
+          notice={padPlayerNotice} autoEnabled={padAutoEnabled} onToggleAuto={togglePadAuto} onChooseDeviceKit={chooseDevicePadKit} onChooseSongKit={kitId => { void chooseSongPadKit(kitId); }}
+          onToggleLink={togglePadLink} onPressKey={pressPadKey} onClose={() => setShowPadPlayer(false)} />
+      )}
 
-                        const next = { ...pendingEnabledMap, [track.id]: !pendingEnabledMap[track.id] };
-                        const hasAny = Object.values(next).some(Boolean);
-                        if (hasAny) setPendingEnabledMap(next);
-                      }}
-                      aria-pressed={pendingEnabled}
-                      className={`group flex w-full items-center gap-3 rounded-[1.05rem] border text-left transition-all ${useWideTrackLoadModal ? 'px-3.5 py-3' : 'px-3 py-3'} ${pendingEnabled
-                        ? 'border-cyan-300/18 bg-cyan-300/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
-                        : 'border-white/7 bg-black/22 opacity-72'
-                        }`}
-                    >
-                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${pendingEnabled ? 'bg-cyan-200 shadow-[0_0_12px_rgba(103,232,249,0.35)]' : 'bg-white/18'}`} />
-                        <div className="min-w-0 flex-1">
-                          <p className={`truncate font-semibold ${useWideTrackLoadModal ? 'text-[0.92rem]' : 'text-[0.86rem]'} ${pendingEnabled ? 'text-white/92' : 'text-white/58'}`}>
-                            {track.sourceFileName}
-                          </p>
-                          <p className={`mt-0.5 truncate uppercase tracking-[0.16em] ${useWideTrackLoadModal ? 'text-[0.62rem]' : 'text-[0.58rem]'} ${pendingEnabled ? 'text-cyan-100/58' : 'text-white/32'}`}>
-                            {track.trackName}
-                          </p>
-                        </div>
-                        <span className={`relative h-7 w-12 shrink-0 rounded-full border transition-all ${pendingEnabled ? 'border-cyan-300/28 bg-cyan-300/16' : 'border-white/10 bg-black/28'}`}>
-                          <span className={`absolute top-1 h-5 w-5 rounded-full transition-all ${pendingEnabled ? 'left-6 bg-cyan-100' : 'left-1 bg-white/38'}`} />
-                        </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+      {showGuideChooser && (
+        <LiveDirectorGuideChooserDialog
+          guideMode={guideMode}
+          dynamicGuideStatus={dynamicGuide.status}
+          dynamicGuideError={dynamicGuide.error}
+          guideModeNotice={guideModeNotice}
+          onChoose={(mode) => { void chooseGuideMode(mode); }}
+          onClose={() => setShowGuideChooser(false)}
+        />
+      )}
 
-            <div className={`shrink-0 border-t border-white/8 bg-black/16 ${useWideTrackLoadModal ? 'px-5 py-4' : 'px-4 py-3'}`}>
-              <div className="flex items-center gap-3">
-                {!isEnsayoMode && canOpenLoadPanel && (
-                  <button
-                    type="button"
-                    onClick={handleOpenStemsLoader}
-                    className="ui-pressable-soft h-12 flex-1 rounded-[1rem] border border-white/10 bg-white/[0.04] px-3 text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-white/70 hover:bg-white/[0.07] hover:text-white"
-                  >
-                    Agregar / reemplazar
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleCancelTrackLoadModal}
-                  className="ui-pressable-soft h-12 flex-1 rounded-[1rem] border border-white/10 bg-white/[0.04] text-[0.82rem] font-semibold uppercase tracking-[0.14em] text-white/70 hover:bg-white/[0.07] hover:text-white"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={handleApplyTrackLoadModal}
-                  className="ui-pressable-soft h-12 flex-[1.25] rounded-[1rem] border border-cyan-300/30 bg-cyan-300/[0.12] text-[0.82rem] font-semibold uppercase tracking-[0.14em] text-cyan-50 shadow-[0_0_18px_rgba(103,232,249,0.10)] hover:bg-cyan-300/[0.16]"
-                >
-                  Aplicar
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+      {showRedownloadConfirm && (
+        <LiveDirectorRedownloadConfirmDialog
+          onCancel={() => setShowRedownloadConfirm(false)}
+          onConfirm={() => { setShowRedownloadConfirm(false); void rehearsalDownload.start(); }}
+        />
       )}
 
       {showBackConfirm && (
-        <div
-          className="absolute inset-0 z-[60] flex items-center justify-center bg-black/58 backdrop-blur-[6px] px-5"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="live-director-back-confirm-title"
-        >
-          <div className="w-full max-w-sm rounded-[1.6rem] border border-white/12 bg-[linear-gradient(180deg,rgba(22,24,26,0.98),rgba(16,18,20,0.98))] px-6 py-6 shadow-[0_32px_72px_rgba(0,0,0,0.42)]">
-            <p className="text-[0.68rem] font-black uppercase tracking-[0.28em] text-amber-200/82">
-              La cancion sigue sonando
-            </p>
-            <h3
-              id="live-director-back-confirm-title"
-              className="mt-2 text-[1.25rem] font-semibold tracking-tight text-white"
-            >
-              ¿Salir del Live Director?
-            </h3>
-            <p className="mt-2 text-[0.88rem] leading-relaxed text-white/60">
-              Si sales ahora, la reproduccion se detiene. Toca Cancelar para seguir dirigiendo.
-            </p>
-            <div className="mt-5 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setShowBackConfirm(false)}
-                className="ui-pressable-soft flex-1 rounded-[1rem] border border-white/12 bg-white/4 px-4 py-3 text-[0.92rem] font-semibold text-white/86 hover:bg-white/8"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  void exitLiveDirector();
-                }}
-                className="ui-pressable-soft flex-1 rounded-[1rem] border border-amber-300/38 bg-amber-300/12 px-4 py-3 text-[0.92rem] font-semibold text-amber-50 hover:bg-amber-300/18"
-              >
-                {resolvedBackActionLabel}
-              </button>
-            </div>
-          </div>
-        </div>
+        <LiveDirectorBackConfirmDialog
+          exitLabel={resolvedBackActionLabel}
+          onCancel={() => setShowBackConfirm(false)}
+          onExit={() => { void exitLiveDirector(); }}
+        />
+      )}
+
+      {entryCount.beat !== null && eventAdvance.countdown === null && (
+        <LiveDirectorEntryCountOverlay
+          songTitle={songTitle}
+          entryCount={entryCount}
+        />
+      )}
+
+      {eventAdvance.countdown !== null && (
+        <LiveDirectorEventAdvanceOverlay
+          nextEventSong={nextEventSong}
+          eventAdvance={eventAdvance}
+        />
       )}
 
       {usesEventMixPersistence && eventMixSaveNotice && (
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-3 z-[59] flex justify-center px-3"
-          role={eventMixSaveStatus === 'error' ? 'alert' : 'status'}
-          aria-live={eventMixSaveStatus === 'error' ? 'assertive' : 'polite'}
-        >
-          <div className={`rounded-full border px-3.5 py-2 text-[0.68rem] font-black uppercase tracking-[0.16em] shadow-[0_12px_28px_rgba(0,0,0,0.34)] backdrop-blur-xl ${eventMixSaveStatus === 'error'
-            ? 'border-rose-300/28 bg-rose-950/88 text-rose-100'
-            : eventMixSaveStatus === 'saved'
-              ? 'border-emerald-300/24 bg-emerald-950/86 text-emerald-100'
-              : 'border-cyan-300/24 bg-slate-950/88 text-cyan-100'
-          }`}>
-            {eventMixSaveNotice}
-          </div>
-        </div>
+        <LiveDirectorEventMixSaveStatus
+          eventMixSaveStatus={eventMixSaveStatus}
+          eventMixSaveNotice={eventMixSaveNotice}
+        />
       )}
 
       {engineSuspensionNotice && (
-        <div className="pointer-events-none absolute inset-x-0 top-3 z-[58] flex justify-center px-3">
-          <div className="pointer-events-auto w-full max-w-md rounded-[1.15rem] border border-emerald-300/22 bg-[linear-gradient(180deg,rgba(13,27,23,0.97),rgba(8,15,14,0.97))] px-4 py-3 shadow-[0_18px_36px_rgba(0,0,0,0.3)]">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.8rem] border border-emerald-300/20 bg-emerald-300/10 text-emerald-100">
-                <Activity className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[0.68rem] font-black uppercase tracking-[0.22em] text-emerald-100/72">
-                  Sesión pausada
-                </p>
-                <p className="mt-0.5 text-[0.86rem] leading-snug text-white/78">
-                  {engineSuspensionNotice.message}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  setBusyMessage('Reanudando sesión...');
-                  try {
-                    await reviveAfterSuspension();
-                    setLoadError(null);
-                  } catch (error) {
-                    setLoadError(error instanceof Error ? error.message : 'No se pudo reanudar la sesión.');
-                  } finally {
-                    setBusyMessage(null);
-                  }
-                }}
-                className="ui-pressable-soft shrink-0 rounded-[0.85rem] border border-emerald-300/28 bg-emerald-300/12 px-3 py-2 text-[0.72rem] font-black uppercase tracking-[0.16em] text-emerald-50 hover:bg-emerald-300/18"
-              >
-                Reanudar
-              </button>
-              <button
-                type="button"
-                onClick={clearSuspensionNotice}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.7rem] border border-white/10 bg-white/5 text-white/64 hover:bg-white/10 hover:text-white"
-                aria-label="Cerrar aviso de sesión pausada"
-                title="Cerrar"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </div>
+        <LiveDirectorSuspensionNotice
+          engineSuspensionNotice={engineSuspensionNotice}
+          onResume={async () => {
+            setBusyMessage('Reanudando sesión...');
+            try {
+              await reviveAfterSuspension();
+              setLoadError(null);
+            } catch (error) {
+              setLoadError(error instanceof Error ? error.message : 'No se pudo reanudar la sesión.');
+            } finally {
+              setBusyMessage(null);
+            }
+          }}
+          onClose={clearSuspensionNotice}
+        />
       )}
 
       {showTrackLimitNotice && trackLimitNotice && (
-        <div className="pointer-events-none absolute inset-x-0 top-3 z-[56] flex justify-center px-3">
-          <div className="pointer-events-auto w-full max-w-xl rounded-[1.1rem] border border-sky-300/22 bg-[linear-gradient(180deg,rgba(13,24,29,0.97),rgba(10,17,21,0.97))] px-4 py-3 shadow-[0_18px_36px_rgba(0,0,0,0.3)]">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.75rem] border border-sky-300/22 bg-sky-300/10 text-sky-100">
-                <SlidersVertical className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[0.72rem] font-black uppercase tracking-[0.22em] text-sky-100/78">
-                  Más de {trackLimitNotice.limit} stems
-                </p>
-                <p className="mt-1 text-[0.88rem] leading-snug text-white/80">
-                  Se cargarán {trackLimitNotice.limit} de {trackLimitNotice.total}. Omitidos: {trackLimitNotice.names.slice(0, 3).join(', ')}{trackLimitNotice.names.length > 3 ? ` +${trackLimitNotice.names.length - 3}` : ''}.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDismissedTrackLimitNoticeKey(trackLimitNotice.key)}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.7rem] border border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
-                aria-label="Cerrar aviso de limite de stems"
-                title="Cerrar"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </div>
+        <LiveDirectorTrackLimitNotice
+          trackLimitNotice={trackLimitNotice}
+          onDismiss={() => setDismissedTrackLimitNoticeKey(trackLimitNotice.key)}
+        />
       )}
 
       {showLoadWarningBanner && loadWarnings && loadWarnings.length > 0 && (
-        <div className={`pointer-events-none absolute inset-x-0 ${showTrackLimitNotice ? 'top-[6.4rem]' : 'top-3'} z-[55] flex justify-center px-3`}>
-          <div className="pointer-events-auto w-full max-w-xl rounded-[1.1rem] border border-amber-300/25 bg-[linear-gradient(180deg,rgba(34,26,12,0.96),rgba(24,18,8,0.96))] px-4 py-3 shadow-[0_18px_36px_rgba(0,0,0,0.3)]">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.75rem] border border-amber-300/25 bg-amber-300/10 text-amber-200">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[0.72rem] font-black uppercase tracking-[0.22em] text-amber-200/80">
-                  {hasUnsupportedStemFormat
-                    ? `Formato incompatible (${unsupportedFormatWarnings.length})`
-                    : hasRecoveredSyntheticClick
-                      ? 'Click recuperado'
-                      : `Stems omitidos (${loadWarnings.length})`}
-                </p>
-                <p className="mt-1 text-[0.88rem] leading-snug text-white/80">
-                  {hasUnsupportedStemFormat
-                    ? 'Hay stems en MP3 que el motor en vivo no puede usar. La sesión continúa con las pistas compatibles.'
-                    : hasRecoveredSyntheticClick
-                    ? 'Safari no pudo abrir el click original, así que generamos un click estable para mantener la guía.'
-                    : 'La sesión cargó sin estos archivos porque el motor no pudo abrirlos:'}
-                </p>
-                <ul className="mt-2 space-y-1 text-[0.82rem] leading-snug text-white/72">
-                  {loadWarnings.slice(0, 4).map((warning) => {
-                    const ext = warning.playExtension ? `.${warning.playExtension}` : '';
-                    const code = warning.fourCharCode
-                      ? ` (${warning.fourCharCode})`
-                      : warning.osStatus
-                        ? ` (OSStatus ${warning.osStatus})`
-                        : '';
-                    return (
-                      <li key={`${warning.trackId}:${warning.reason}`} className="truncate">
-                        {warning.reason === 'unsupported-format' ? (
-                          <span>
-                            <span className="font-semibold text-white/90">{warning.trackName || warning.trackId}</span>
-                            <span className="text-white/60">{ext ? ` ${ext}` : ''}: {warning.message}</span>
-                          </span>
-                        ) : (
-                          <>
-                            <span className="font-semibold text-white/90">{warning.trackName || warning.trackId}</span>
-                            <span className="text-white/60">{ext}{code}</span>
-                          </>
-                        )}
-                      </li>
-                    );
-                  })}
-                  {loadWarnings.length > 4 && (
-                    <li className="text-white/55">+ {loadWarnings.length - 4} más…</li>
-                  )}
-                </ul>
-                <p className="mt-2 text-[0.76rem] leading-snug text-amber-100/70">
-                  {hasUnsupportedStemFormat
-                    ? <>Convierte esos stems a <span className="font-semibold">M4A/AAC-LC (.m4a 256 kbps)</span> y vuelve a subirlos.</>
-                    : browserPlaybackRecommendation
-                      ? browserPlaybackRecommendation
-                      : <>Consejo: pasa los stems problemáticos por el conversor y expórtalos como <span className="font-semibold">M4A/AAC-LC · 256 kbps · 48 kHz · Fast Start</span>.</>}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDismissedLoadWarningKey(loadWarningsKey)}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.7rem] border border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
-                aria-label="Cerrar aviso de stems omitidos"
-                title="Cerrar"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </div>
+        <LiveDirectorLoadWarningBanner
+          loadWarnings={loadWarnings}
+          showTrackLimitNotice={showTrackLimitNotice}
+          hasUnsupportedStemFormat={hasUnsupportedStemFormat}
+          unsupportedFormatWarnings={unsupportedFormatWarnings}
+          hasRecoveredSyntheticClick={hasRecoveredSyntheticClick}
+          browserPlaybackRecommendation={browserPlaybackRecommendation}
+          onDismiss={() => setDismissedLoadWarningKey(loadWarningsKey)}
+        />
       )}
 
-      {(sessionPreparationPending || busyMessage) && (() => {
-        const displayBusyMessage = sessionPreparationPending ? 'Cargando stems...' : busyMessage;
-        // When we have real load progress, compute fill + counts so the
-        // overlay becomes a live progress indicator instead of an opaque
-        // "please wait" spinner. Fall back to indeterminate style when we
-        // don't know the denominator yet.
-        const hasDeterminateProgress =
-          !sessionPreparationPending && !!loadProgress && loadProgress.total > 0 && loadProgress.loaded >= 0;
-        const progressPct = hasDeterminateProgress
-          ? clamp(loadProgress!.loaded / loadProgress!.total, 0, 1) * 100
-          : 0;
-        return (
-          <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/26 backdrop-blur-[8px]">
-            <div className="w-[min(26rem,88vw)] rounded-[1.6rem] border border-white/10 bg-[linear-gradient(180deg,rgba(16,18,19,0.92),rgba(13,15,16,0.92))] px-6 py-5 shadow-[0_28px_48px_rgba(0,0,0,0.28)]">
-              <div className="flex items-center gap-4">
-                <div className="flex h-12 w-12 items-center justify-center rounded-[1rem] border border-cyan-300/15 bg-cyan-300/8">
-                  <div className="flex gap-1">
-                    <span className="h-6 w-1.5 animate-pulse rounded-full bg-cyan-300/70 [animation-delay:-240ms]" />
-                    <span className="h-8 w-1.5 animate-pulse rounded-full bg-cyan-300/90 [animation-delay:-120ms]" />
-                    <span className="h-5 w-1.5 animate-pulse rounded-full bg-cyan-300/60" />
-                  </div>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[0.78rem] font-black uppercase tracking-[0.25em] text-cyan-100/72">En espera</p>
-                  <p className="mt-1 truncate text-[1.18rem] font-semibold text-white">{displayBusyMessage}</p>
-                </div>
-                {hasDeterminateProgress && (
-                  <div className="shrink-0 rounded-full border border-cyan-300/22 bg-cyan-400/10 px-2.5 py-1 text-[0.62rem] font-black uppercase tracking-[0.2em] tabular-nums text-cyan-100/86">
-                    {loadProgress!.loaded}/{loadProgress!.total}
-                  </div>
-                )}
-              </div>
-              {hasDeterminateProgress && (
-                <div className="mt-4">
-                  <div
-                    className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/8"
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={loadProgress!.total}
-                    aria-valuenow={loadProgress!.loaded}
-                    aria-label="Progreso de carga de stems"
-                  >
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-cyan-300 via-cyan-200 to-teal-200 shadow-[0_0_14px_rgba(103,232,249,0.45)]"
-                      style={{
-                        width: `${Math.max(progressPct, 4)}%`,
-                        transition: 'width 200ms ease',
-                        willChange: 'width',
-                      }}
-                    />
-                  </div>
-                  <p className="mt-2 text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-white/46">
-                    {Math.round(progressPct)}% — {loadProgress!.total - loadProgress!.loaded} stem{loadProgress!.total - loadProgress!.loaded === 1 ? '' : 's'} restante{loadProgress!.total - loadProgress!.loaded === 1 ? '' : 's'}
-                  </p>
-                </div>
-              )}
-              {!hasDeterminateProgress && (
-                <div className="mt-4">
-                  <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/8">
-                    <div className="live-director-indeterminate absolute inset-y-0 w-1/3 rounded-full bg-gradient-to-r from-cyan-300/70 via-cyan-200/90 to-cyan-300/70 shadow-[0_0_12px_rgba(103,232,249,0.4)]" />
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })()}
+      {(sessionPreparationPending || busyMessage) && (
+        <LiveDirectorPreparationOverlay
+          sessionPreparationPending={sessionPreparationPending}
+          busyMessage={busyMessage}
+          songTitle={songTitle}
+          isIOSNativeEngineSurface={isIOSNativeEngineSurface}
+          useStreamingEngine={useStreamingEngine}
+          isInitializingSession={isInitializingSession}
+          loadProgress={loadProgress}
+        />
+      )}
 
-      {loadError && (
-        <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/24 backdrop-blur-[8px]">
-          <div className="max-w-lg rounded-[1.8rem] border border-rose-300/18 bg-[linear-gradient(180deg,rgba(23,15,17,0.96),rgba(16,12,13,0.96))] px-7 py-6 shadow-[0_30px_60px_rgba(0,0,0,0.32)]">
-            <p className="text-[0.8rem] font-black uppercase tracking-[0.28em] text-rose-200/70">Error de audio</p>
-            <h2 className="mt-2 text-2xl font-semibold text-white">La sesion multitrack no pudo terminar de cargarse.</h2>
-            <p className="mt-3 text-base leading-relaxed text-white/62">{loadError}</p>
-            <button
-              type="button"
-              onClick={() => {
-                if (hasTrackSession) {
-                  setReloadKey((previous) => previous + 1);
-                  return;
-                }
+      {/* Al administrar los stems el error se aparta: una secuencia que no carga también se puede arreglar o borrar. */}
+      {(loadError || selectedMultitrackEngine.runtimeError) && !showTrackLoadModal && !showStemsActionModal && !showLoadPanel && (
+        <LiveDirectorAudioErrorDialog
+          audioErrorHelp={audioErrorHelp}
+          rawAudioError={rawAudioError}
+          stoppedWhilePlaying={Boolean(selectedMultitrackEngine.runtimeError)}
+          hasTrackSession={hasTrackSession}
+          canUseStemsToolbar={canUseStemsToolbar}
+          canDeleteSession={hasPersistedSongContext && canManagePersistedSongSession && !hasProvidedTracks && hasTrackSession}
+          onRetry={() => {
+            if (hasTrackSession) {
+              setReloadKey((previous) => previous + 1);
+              return;
+            }
 
-                setLoadError(null);
-                if (canOpenLoadPanel) {
-                  setShowLoadPanel(true);
-                }
-              }}
-              className="ui-pressable mt-5 rounded-[1rem] border border-white/10 bg-white/8 px-5 py-3 text-sm tracking-[0.18em] text-white"
-            >
-              {hasTrackSession ? 'REINTENTAR CARGA' : 'VOLVER AL CARGADOR'}
-            </button>
-            <button type="button" onClick={() => { void exitLiveDirector(); }} className="ml-3 mt-3 rounded-xl border border-white/20 px-5 py-3 text-sm text-white">
-              Volver
-            </button>
-          </div>
-        </div>
+            setLoadError(null);
+            if (canOpenLoadPanel) {
+              setShowLoadPanel(true);
+            }
+          }}
+          onReloadPage={() => window.location.reload()}
+          onExit={() => { void exitLiveDirector(); }}
+          onManageStems={handleStemsToolbarAction}
+          onDeleteSession={() => { if (window.confirm(`¿Borrar la secuencia de "${songTitle}"? Se eliminan todos sus stems de la canción y de R2. No se puede deshacer.`)) void clearManualSession(); }}
+        />
       )}
 
       <ManualTempoSongModal

@@ -174,6 +174,7 @@ const cueOneCapture = buildNextChordProCueCapture(
   3,
   56,
 );
+// El cue 1 es el inicio de la sección: marcarlo guarda startSec. No hay una «entrada de la voz» aparte.
 assert.deepEqual(cueOneCapture, { startSec: 56, cueMarkers: [] });
 assert.deepEqual(
   buildNextChordProCueCapture({ startSec: '', cueMarkers: [null, ''] }, 3, 56),
@@ -182,10 +183,15 @@ assert.deepEqual(
 );
 
 const cueTwoCapture = buildNextChordProCueCapture(cueOneCapture, 3, 72.35);
-assert.deepEqual(cueTwoCapture, { startSec: 56, cueMarkers: [72.35] });
+assert.deepEqual(cueTwoCapture, { cueMarkers: [72.35] });
 
-const cueThreeCapture = buildNextChordProCueCapture(cueTwoCapture, 3, 78.12);
-assert.deepEqual(cueThreeCapture, { startSec: 56, cueMarkers: [72.35, 78.12] });
+const cueThreeCapture = buildNextChordProCueCapture({ ...cueOneCapture, ...cueTwoCapture }, 3, 78.12);
+assert.deepEqual(cueThreeCapture, { cueMarkers: [72.35, 78.12] });
+// Una sección que ya trae su inicio (de REAPER) pasa directo al cue 2, aunque guarde una entrada vocal vieja.
+assert.deepEqual(
+  buildNextChordProCueCapture({ startSec: 50, vocalStartSec: 56, cueMarkers: [] }, 3, 53),
+  { cueMarkers: [53] },
+);
 const guidedMarker = {
   startSec: null,
   cueMarkers: [],
@@ -202,7 +208,7 @@ assert.ok(
   'Cue capture patches must never overwrite section guides.',
 );
 assert.equal(
-  buildNextChordProCueCapture(cueThreeCapture, 3, 82),
+  buildNextChordProCueCapture({ startSec: 56, ...cueThreeCapture }, 3, 82),
   null,
   'A completed section must not add extra cue markers.',
 );
@@ -210,6 +216,16 @@ assert.equal(
   buildNextChordProCueCapture(cueOneCapture, 3, 40),
   null,
   'A cue cannot be captured before its section starts.',
+);
+
+// ChartBuilder section names count as sections in the editor too.
+assert.equal(
+  insertChordProSectionAfterIndex('[Vamp]\na\n[Cuenta Inicial]\nb\n[Post Coro]\nc', 1, '[Coro 1]'),
+  '[Vamp]\na\n[Cuenta Inicial]\nb\n\n[Coro 1]\n\n[Post Coro]\nc',
+);
+assert.equal(
+  updateChordProSectionNoteAtIndex('[Vamp]\na\n[Repetir 2]\nb', 1, 'Toda la banda'),
+  '[Vamp]\na\n[Repetir 2|Toda la banda]\nb',
 );
 
 console.log('ChordPro authoring assistant tests passed.');

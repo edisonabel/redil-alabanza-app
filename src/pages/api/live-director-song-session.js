@@ -8,6 +8,7 @@ import {
   normalizePersistedLiveDirectorSession,
 } from '../../utils/liveDirectorSongSession.ts';
 import { resolveTrackOutputRoute } from '../../utils/liveDirectorTrackRouting.ts';
+import { normalizeClickPreference } from '../../utils/liveDirectorClickPreference.ts';
 import { assertCanManageLiveDirectorUploads } from '../../lib/server/live-director-permissions.js';
 import { getSupabaseServerEnv, getSupabaseServiceRoleKey, readEnv } from '../../lib/server/supabase-env.js';
 
@@ -294,6 +295,16 @@ export const POST = async ({ request, cookies }) => {
       ? rawSession.unmatchedFiles.map((value) => String(value || '').trim()).filter(Boolean)
       : [];
     const manifestUrl = `${r2Context.publicBaseUrl}/${folder}/manifest.json`;
+    // Mixer autosaves resend only tracks. The REAPER map (sections, instructions, timing)
+    // belongs to these same stems, so keep it unless the audio itself changed.
+    const currentSession = normalizePersistedLiveDirectorSession(songRow.multitrack_session, { songId, songTitle: String(songRow.titulo || '') });
+    const sameStems = Boolean(currentSession) && tracks.every((track) => currentSession.tracks.some((current) => current.url === track.url));
+    const reaperMap = sameStems ? Object.fromEntries(['sectionMarkers', 'instructionMarkers', 'reaperTiming']
+      .filter((key) => currentSession[key]).map((key) => [key, currentSession[key]])) : {};
+    // El modo de guía es de la canción, no de los archivos: se conserva al guardar la mezcla.
+    if (currentSession?.guideMode) reaperMap.guideMode = currentSession.guideMode;
+    if (currentSession?.padKitId) reaperMap.padKitId = currentSession.padKitId;
+    if (currentSession?.clickPreference) reaperMap.clickPreference = currentSession.clickPreference;
 
     const persistedSession = {
       version: 1,
@@ -301,6 +312,7 @@ export const POST = async ({ request, cookies }) => {
       songTitle: String(songRow.titulo || ''),
       mode,
       sectionOffsetSeconds,
+      ...reaperMap,
       folder,
       manifestUrl,
       updatedAt: new Date().toISOString(),
@@ -374,13 +386,35 @@ export const PATCH = async ({ request, cookies }) => {
     const body = await request.json().catch(() => ({}));
     const songId = String(body?.songId || '').trim();
     const rawOffset = Number(body?.sectionOffsetSeconds);
+    // Cambio parcial: desfase de secciones, modo de guía («recorded» o «dynamic») y/o kit de pads (null = el del equipo).
+    const hasOffset = body?.sectionOffsetSeconds !== undefined;
+    const hasGuideMode = body?.guideMode !== undefined;
+    const hasPadKit = body?.padKitId !== undefined;
+    const hasClick = body?.clickPreference !== undefined;
+    const clickPreference = hasClick ? normalizeClickPreference(body.clickPreference) : null;
 
     if (!songId) {
       return jsonResponse({ error: 'Se requiere songId.' }, 400);
     }
 
-    if (!Number.isFinite(rawOffset)) {
+    if (hasClick && !clickPreference) {
+      return jsonResponse({ error: 'clickPreference no es válido.' }, 400);
+    }
+
+    if (!hasOffset && !hasGuideMode && !hasPadKit && !hasClick) {
+      return jsonResponse({ error: 'No hay cambios para guardar.' }, 400);
+    }
+
+    if (hasOffset && !Number.isFinite(rawOffset)) {
       return jsonResponse({ error: 'sectionOffsetSeconds debe ser un numero valido.' }, 400);
+    }
+
+    if (hasGuideMode && !['recorded', 'dynamic'].includes(body.guideMode)) {
+      return jsonResponse({ error: 'guideMode debe ser recorded o dynamic.' }, 400);
+    }
+
+    if (hasPadKit && body.padKitId !== null && !/^[a-z0-9-]{1,40}$/.test(String(body.padKitId))) {
+      return jsonResponse({ error: 'padKitId no es válido.' }, 400);
     }
 
     const songRow = await fetchSongRow(songId, createSupabaseUserClient(getServerAuthTokens(cookies).accessToken));
@@ -399,12 +433,18 @@ export const PATCH = async ({ request, cookies }) => {
     const r2Context = createR2Context();
     const folder = currentSession.folder || buildLiveDirectorSongFolder(songId, String(songRow.titulo || ''));
     const manifestUrl = `${r2Context.publicBaseUrl}/${folder}/manifest.json`;
+    const { guideMode: _previousGuideMode, padKitId: _previousPadKit, ...sessionWithoutGuideMode } = currentSession;
+    const guideMode = hasGuideMode ? body.guideMode : currentSession.guideMode;
+    const padKitId = hasPadKit ? body.padKitId : currentSession.padKitId;
     const persistedSession = {
-      ...currentSession,
+      ...sessionWithoutGuideMode,
       version: 1,
       songId,
       songTitle: String(songRow.titulo || ''),
-      sectionOffsetSeconds: Math.round(rawOffset * 4) / 4,
+      sectionOffsetSeconds: hasOffset ? Math.round(rawOffset * 4) / 4 : currentSession.sectionOffsetSeconds,
+      ...(guideMode === 'dynamic' ? { guideMode: 'dynamic' } : {}),
+      ...(padKitId ? { padKitId } : {}),
+      ...(clickPreference ? { clickPreference } : {}),
       folder,
       manifestUrl,
       updatedAt: new Date().toISOString(),

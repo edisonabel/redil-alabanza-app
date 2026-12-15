@@ -11,6 +11,13 @@ export type SemanticSectionKind =
   | 'instrumental'
   | 'interlude'
   | 'final'
+  | 'postchorus'
+  | 'vamp'
+  | 'refrain'
+  | 'solo'
+  | 'repeat'
+  | 'countin'
+  | 'breakdown'
   | 'section';
 
 export type SemanticSectionSource = 'directive' | 'bracket' | 'text' | 'generated';
@@ -32,6 +39,7 @@ export type SemanticContentSection = {
   explicitNumber: number | null;
   lines: ParsedChordLine[];
   referenceKey: string;
+  pageBreakBefore?: boolean;
 };
 
 export type SemanticSectionReference = {
@@ -49,6 +57,7 @@ export type SemanticSectionReference = {
   targetTypeMarker: string | null;
   targetFullTitle: string | null;
   resolved: boolean;
+  pageBreakBefore?: boolean;
 };
 
 export type SemanticChordProNode = SemanticContentSection | SemanticSectionReference;
@@ -65,6 +74,7 @@ type PendingSection = {
   descriptor: SemanticSectionDescriptor;
   source: SemanticSectionSource;
   rawLines: string[];
+  pageBreakBefore: boolean;
 };
 
 const CHORD_BODY_PATTERN =
@@ -171,6 +181,55 @@ const SECTION_CONFIG: Record<SemanticSectionKind, SectionConfig> = {
     titleNumberOnFirst: false,
     aliases: ['final'],
   },
+  postchorus: {
+    marker: 'Po',
+    defaultTitle: 'POST-CORO',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['post coro', 'post-coro', 'postcoro', 'post chorus', 'post-chorus', 'post c'],
+  },
+  vamp: {
+    marker: 'Vp',
+    defaultTitle: 'VAMP',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['vamp'],
+  },
+  refrain: {
+    marker: 'Rf',
+    defaultTitle: 'REFRAIN',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['refrain', 'refran'],
+  },
+  solo: {
+    marker: 'So',
+    defaultTitle: 'SOLO',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['solo'],
+  },
+  repeat: {
+    marker: 'Rp',
+    defaultTitle: 'REPETIR',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['repetir'],
+  },
+  countin: {
+    marker: 'Ci',
+    defaultTitle: 'CUENTA INICIAL',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['cuenta inicial', 'count in', 'count-in'],
+  },
+  breakdown: {
+    marker: 'Bi',
+    defaultTitle: 'BAJE INTENSIDAD',
+    markerNumberOnFirst: false,
+    titleNumberOnFirst: false,
+    aliases: ['baje intensidad', 'breakdown'],
+  },
   section: {
     marker: 'S',
     defaultTitle: 'SECCION',
@@ -255,6 +314,13 @@ const createCounterState = (): Record<SemanticSectionKind, number> => ({
   instrumental: 0,
   interlude: 0,
   final: 0,
+  postchorus: 0,
+  vamp: 0,
+  refrain: 0,
+  solo: 0,
+  repeat: 0,
+  countin: 0,
+  breakdown: 0,
   section: 0,
 });
 
@@ -401,7 +467,15 @@ const parseBracketSection = (
   const header = String(match[1] || '').trim();
   if (!header) return null;
 
-  if (isChordSymbol(header)) {
+  // "Coro", "Chorus", "Final" and "Bridge" also fit the chord pattern (a root
+  // letter plus lowercase letters): a section name wins, while "[C]" or "[C2]"
+  // stay chords, as in parseChordProToBlocks.
+  const normalizedHeader = normalizeFold(header);
+  const matchesAlias = Object.values(SECTION_CONFIG).some((config) => config.aliases.some((alias) => {
+    const normalizedAlias = normalizeFold(alias);
+    return normalizedHeader === normalizedAlias || normalizedHeader.startsWith(`${normalizedAlias} `);
+  }));
+  if (!matchesAlias && isChordSymbol(header)) {
     return null;
   }
 
@@ -548,6 +622,7 @@ export function parseChordProSemantic(chordProText: string): SemanticChordProNod
   const referenceTargetsByKey = new Map<string, SemanticContentSection>();
   const latestReferenceTargetByKind = new Map<SemanticSectionKind, SemanticContentSection>();
   let currentSection: PendingSection | null = null;
+  let nextPageBreakBefore = false;
 
   const registerContentNode = (
     descriptor: SemanticSectionDescriptor,
@@ -597,6 +672,7 @@ export function parseChordProSemantic(chordProText: string): SemanticChordProNod
         explicitTitle: currentSection.descriptor.explicitTitle,
         explicitNumber: identity.explicitNumber,
         lines: parsedLines,
+        pageBreakBefore: currentSection.pageBreakBefore,
         referenceKey: buildContentReferenceKey(currentSection.descriptor, {
           kind: currentSection.descriptor.kind,
           fullTitle: identity.fullTitle,
@@ -634,6 +710,7 @@ export function parseChordProSemantic(chordProText: string): SemanticChordProNod
         targetTypeMarker: identity.targetMarker,
         targetFullTitle: identity.targetTitle,
         resolved: Boolean(target),
+        pageBreakBefore: currentSection.pageBreakBefore,
       });
     }
 
@@ -650,7 +727,9 @@ export function parseChordProSemantic(chordProText: string): SemanticChordProNod
       descriptor,
       source,
       rawLines: inlineText.trim() ? [inlineText] : [],
+      pageBreakBefore: nextPageBreakBefore,
     };
+    nextPageBreakBefore = false;
   };
 
   const appendLine = (line = '') => {
@@ -673,7 +752,13 @@ export function parseChordProSemantic(chordProText: string): SemanticChordProNod
       continue;
     }
 
-    if (trimmed.match(DIRECTIVE_RE)) {
+    const genericDirective = trimmed.match(DIRECTIVE_RE);
+    if (genericDirective) {
+      const directiveName = String(genericDirective[1] || '').trim().toLowerCase();
+      if (directiveName === 'new_page' || directiveName === 'np' || directiveName === 'page_break') {
+        finalizeCurrentSection();
+        nextPageBreakBefore = true;
+      }
       continue;
     }
 
@@ -722,6 +807,7 @@ export function adaptSemanticNodesToChordProBlocks(
         typeMarker: node.typeMarker,
         fullTitle: node.fullTitle,
         lines: node.lines.map(cloneParsedChordLine),
+        pageBreakBefore: node.pageBreakBefore,
       };
     }
 
@@ -734,6 +820,7 @@ export function adaptSemanticNodesToChordProBlocks(
       typeMarker: inheritTargetIdentity && target ? target.typeMarker : node.typeMarker,
       fullTitle: inheritTargetIdentity && target ? target.fullTitle : node.fullTitle,
       lines: expandedLines,
+      pageBreakBefore: node.pageBreakBefore,
     };
   });
 }

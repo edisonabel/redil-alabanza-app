@@ -1,5 +1,40 @@
-import type { Browser } from 'puppeteer-core';
+import type { Browser, Page } from 'puppeteer-core';
+import type { AstroCookies } from 'astro';
 import { readEnv } from './supabase-env.js';
+
+// Render routes have the same access rules as the workspace. Give the isolated
+// PDF browser the caller's session, scoped to this origin, without public URLs
+// or authentication tokens in query strings.
+export const setPdfBrowserSession = async (page: Page, origin: string, cookies: AstroCookies) => {
+  for (const name of ['sb-access-token', 'sb-refresh-token']) {
+    const value = cookies.get(name)?.value;
+    if (value) await page.setCookie({ name, value, url: origin, httpOnly: true, sameSite: 'Lax', secure: origin.startsWith('https:') });
+  }
+};
+
+// Hand the document to the PDF browser directly, in its own localStorage, before the
+// render page loads. Nothing is written to the server's disk, so it no longer matters
+// which Netlify instance answers the render page's request.
+export const seedPdfBrowserPayload = async (
+  page: Page,
+  origin: string,
+  storageKey: string,
+  payload: unknown
+) => {
+  const storedValue = JSON.stringify({ createdAt: Date.now(), payload });
+  await page.evaluateOnNewDocument(
+    (expectedOrigin: string, key: string, value: string) => {
+      try {
+        if (window.location.origin === expectedOrigin) window.localStorage.setItem(key, value);
+      } catch {
+        // The render page reports the missing document.
+      }
+    },
+    origin,
+    storageKey,
+    storedValue
+  );
+};
 
 type PdfViewport = {
   width: number;

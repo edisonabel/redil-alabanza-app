@@ -7,6 +7,7 @@ import {
   resolveStreamingFallbackPolicy,
   resolveStreamingSeekPolicy,
   supportsDesktopExactSeekRoute,
+  supportsPreparedSectionJump,
 } from '../src/utils/liveDirectorEnginePolicy.ts';
 import { detectLiveChromeFamily } from '../src/utils/liveDiagnostics.ts';
 
@@ -211,7 +212,7 @@ assert.match(
 );
 assert.match(
   engineSource,
-  /const initializingSessionId = this\.producerSessionId \+ 1;\s+this\.producerSessionId = initializingSessionId;\s+this\.warmAudioProducerRuntime\(\);\s+await this\.context\.audioWorklet\.addModule/,
+  /const initializingSessionId = this\.reserveProducerSessionId\(\);\s+this\.producerSessionId = initializingSessionId;\s+this\.warmAudioProducerRuntime\(\);\s+await this\.context\.audioWorklet\.addModule/,
   'The next producer session must be reserved before initialization yields.',
 );
 assert.match(
@@ -349,12 +350,12 @@ assert.match(
 );
 assert.match(
   workerSource,
-  /this\.track\.retainExtractedSamples &&[\s\S]+this\.initializationChunk = \{/,
+  /!this\.track\.retainExtractedSamples \|\|[\s\S]+?return;\s*\}\s*this\.initializationChunks\.push\(\{/,
   'Only Chrome exact seeks may cache initialization bytes.',
 );
 assert.match(
   workerSource,
-  /canReuseInitializationChunk[\s\S]+this\.initializationChunk\.bytes\.slice\(\)/,
+  /canReuseInitializationChunk[\s\S]+this\.initializationChunks\[0\]\.bytes\.slice\(\)/,
   'A Chrome exact seek must reuse cached initialization bytes instead of refetching every stem header.',
 );
 assert.match(
@@ -414,7 +415,7 @@ assert.match(
 );
 assert.match(
   workerSource,
-  /ensureExactSeekStandbyDemuxer\(\)[\s\S]+this\.initializationChunk\.bytes\.slice\(\)[\s\S]+new Mp4TrackDemuxer/,
+  /ensureExactSeekStandbyDemuxer\(\)[\s\S]+this\.initializationChunks\.map\(\(chunk\) => \(\{ \.\.\.chunk, bytes: chunk\.bytes\.slice\(\) \}\)\)[\s\S]+new Mp4TrackDemuxer[\s\S]+for \(const chunk of initializationChunks\)/,
   'The next Chrome seek cursor must be prewarmed from cached initialization bytes.',
 );
 assert.match(
@@ -424,8 +425,16 @@ assert.match(
 );
 assert.match(
   workletSource,
-  /resetTracks\(\) \{\s+this\.tracks = \[\];\s+this\.trackCount = 0;/,
+  // Puede reiniciar antes otros estados del cambio de canción; lo esencial es vaciar las pistas.
+  /resetTracks\(\) \{(?:\s+this\.\w+ = [^;]+;)*\s+this\.cancelSectionSwitch\(\);\s+this\.tracks = \[\];\s+this\.trackCount = 0;/,
   'The worklet reset must remove tracks left over when the next song has fewer stems.',
 );
 
 console.log('Live Director engine policy regression checks passed.');
+
+const sharedDesktop = {audioDecoder:true,sharedArrayBuffer:true,crossOriginIsolated:true};
+assert.equal(supportsPreparedSectionJump({...sharedDesktop,isSafari:true}),true);
+assert.equal(supportsPreparedSectionJump({...sharedDesktop,isChromeFamily:true}),true);
+for(const missing of ['audioDecoder','sharedArrayBuffer','crossOriginIsolated']) assert.equal(supportsPreparedSectionJump({...sharedDesktop,[missing]:false}),false);
+assert.equal(supportsPreparedSectionJump({...sharedDesktop,isIOS:true}),false);
+assert.equal(supportsPreparedSectionJump({...sharedDesktop,isAndroid:true}),false);

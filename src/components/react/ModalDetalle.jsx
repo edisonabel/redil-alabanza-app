@@ -1,4 +1,4 @@
-import { compareRolesForDisplay, isDirectionLeadershipRoleCode, withRoleDisplayNames } from '../../lib/role-permissions.js';
+import { compareRolesForDisplay, getDirectionRoleLabel, isRetiredEventRoleCode, withRoleDisplayNames } from '../../lib/role-permissions.js';
 import { isLeaderForEventMinistry } from '../../lib/event-management-permissions.js';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -85,16 +85,6 @@ const getRoleSection = (role = {}) => {
         text.includes('líder de alabanza')
     ) {
         return { key: 'direccion', label: 'Dirección', accent: 'text-violet-400', line: 'bg-violet-400/24' };
-    }
-
-    if (
-        codigo.includes('encargado_letras') ||
-        codigo.includes('letra_y_notas') ||
-        codigo.includes('produccion_visual') ||
-        codigo.includes('letras') ||
-        nombre.includes('letras')
-    ) {
-        return { key: 'letras', label: 'Letras', accent: 'text-amber-400', line: 'bg-amber-400/24' };
     }
 
     if (codigo.startsWith('voz_') || nombre.includes('voz') || nombre.includes('vocal')) {
@@ -341,13 +331,14 @@ export default function ModalDetalle({ initialRoles, sessionUser, isAdmin = fals
     roster.forEach((asig) => {
         if (!asig?.perfiles) return;
         const role = rolesById.get(asig.rol_id) || asig.roles || {};
+        if (isRetiredEventRoleCode(role.codigo)) return;
         const section = getRoleSection(role);
         const group = rosterGroupsMap.get(section.key) || { ...section, members: [] };
         group.members.push({ assignment: asig, profile: asig.perfiles, role });
         rosterGroupsMap.set(section.key, group);
     });
 
-    const rosterGroups = ['direccion', 'letras', 'banda', 'voces', 'produccion']
+    const rosterGroups = ['direccion', 'banda', 'voces', 'produccion']
         .map((key) => rosterGroupsMap.get(key))
         .filter(Boolean)
         .map((group) => ({ ...group, members: group.members.sort((first, second) => compareRolesForDisplay(first.role, second.role)) }));

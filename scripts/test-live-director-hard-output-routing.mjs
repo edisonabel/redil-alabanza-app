@@ -183,7 +183,6 @@ const isHardZero = (channel) => channel.every((sample) => sample === 0);
 
 for (const workletPath of [
   '../public/workers/MultitrackWorkletProcessor.js',
-  '../public/workers/LoopLabMultitrackWorkletProcessor.js',
 ]) {
   const Processor = await loadWorkletProcessor(workletPath);
 
@@ -276,7 +275,6 @@ const assertProducerFoldsEveryChannel = async (path) => {
 };
 
 await assertProducerFoldsEveryChannel('../public/workers/AudioProducerWorker.js');
-await assertProducerFoldsEveryChannel('../public/workers/LoopLabAudioProducerWorker.js');
 
 const legacyEngineSource = await readFile(
   new URL('../src/services/MultitrackEngine.ts', import.meta.url),
@@ -295,7 +293,6 @@ assert.doesNotMatch(
 
 for (const enginePath of [
   '../src/services/StreamingMultitrackEngine.ts',
-  '../src/services/LoopLabStreamingMultitrackEngine.ts',
 ]) {
   const engineSource = await readFile(new URL(enginePath, import.meta.url), 'utf8');
   assert.doesNotMatch(

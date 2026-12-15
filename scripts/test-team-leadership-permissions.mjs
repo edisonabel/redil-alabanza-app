@@ -22,7 +22,6 @@ const expectedLeadershipRoles = [
   'gestor_secuencias',
 ];
 const expectedOperationalRoles = [
-  'encargado_letras',
   'audiovisuales',
   'pastor',
 ];
@@ -39,7 +38,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   [...LEADERSHIP_PERMISSION_ROLE_CODE_ORDER],
-  [...expectedLeadershipRoles, 'director_musical', ...expectedOperationalRoles],
+  [...expectedLeadershipRoles, 'director_musical', ...expectedOperationalRoles, 'encargado_letras'],
   'La union debe excluir todos los roles especiales de los instrumentos.',
 );
 

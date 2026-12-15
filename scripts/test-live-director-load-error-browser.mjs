@@ -41,15 +41,16 @@ try {
     root.render(React.createElement(LiveDirectorView,props));
   });
   console.log('Waiting for visible error');
-  await page.waitForFunction(()=>document.body.textContent.includes('Error de audio'),{timeout:30000});
+  await page.waitForFunction(()=>document.querySelector('[role=alertdialog] #ld-audio-error-title'),{timeout:30000});
   assert.match(await page.evaluate(()=>document.body.textContent),/Faltan archivos/);
+  assert.equal(await page.evaluate(()=>document.getElementById('ld-audio-error-title').dataset.liveDirectorErrorKind),'missing-file','A 404 must be explained as a missing stem');
   const afterFailure=missingRequests;
   await new Promise(r=>setTimeout(r,4500));
   assert.equal(missingRequests,afterFailure,'Failure must not restart the download');
   assert.equal(await page.evaluate(()=>document.body.textContent.includes('Preparando motor')),false);
   await page.screenshot({path:'/tmp/live-director-missing-error.png'});
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='REINTENTAR CARGA').click());
-  await page.waitForFunction(()=>document.body.textContent.includes('Error de audio'),{timeout:30000});
+  await page.waitForFunction(()=>document.querySelector('[role=alertdialog] #ld-audio-error-title'),{timeout:30000});
   assert.ok(missingRequests>afterFailure,'Explicit retry must work');
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Volver').click());
   assert.equal(await page.evaluate(()=>window.__wentBack),true);

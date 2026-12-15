@@ -3,7 +3,11 @@ import { supabase } from '../../lib/supabase';
 import { buildWordGroups } from '../../utils/chordProLineUtils';
 import { buildLiveDirectorSyncChannelName } from '../../utils/liveDirectorSync';
 import { buildDisplayTrack } from '../../utils/splitSectionIntoCues';
+import { useEventKeys } from '../../hooks/useEventKeys';
+import { useChordSpelling } from '../../hooks/useChordSpelling';
+import { CHORD_SPELLINGS, spellChord, spellChordProLine } from '../../utils/chordSpelling';
 import { toRgba } from '../../utils/sectionVisuals';
+import { liveAnnouncedSectionIndex } from '../../utils/liveSectionLead.js';
 import {
   REHEARSAL_PERSONAL_SETTINGS_TOAST_MS,
   formatRehearsalSongSettingsSummary,
@@ -405,6 +409,8 @@ function MonitorChordOverlayLine({
 
 /** @param {{ songs?: any[]; eventId?: string; eventTitle?: string; userId?: string }} props */
 export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle = '', userId = '' }) {
+  const { eventKeys, announceEventKey } = useEventKeys(eventId);
+  const [chordSpelling, setChordSpelling] = useChordSpelling();
   const [activeTrackIndex, setActiveTrackIndex] = useState(0);
   const [activeSectionIndex, setActiveSectionIndex] = useState(0);
   const [activeCueIndex, setActiveCueIndex] = useState(0);
@@ -442,6 +448,9 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
   const lastServerTimeRef = useRef(0);
   const lastReceiveTimestampRef = useRef(0);
   const lastPayloadSongIdRef = useRef('');
+  // Live Director announces the lyric section (kind + order). The monitor's cue times come
+  // from the mp3 markers, so they only choose the line inside that section, never the section.
+  const announcedSectionRef = useRef({ songId: '', sectionIndex: -1 });
   const remoteIsPlayingRef = useRef(false);
   const lastHeartbeatAtRef = useRef(0);
   const interpolatedTimeRef = useRef(0);
@@ -581,10 +590,15 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
     eventId,
     songId: activeTrack?.songId || '',
   }), [activeTrack?.songId, eventId, userId]);
-  const personalChordShift = Number(settings.transposeSteps || 0) - Number(settings.capoFret || 0);
+  // El tono del evento es la base; el ajuste personal se suma encima.
+  const eventKeySemitones = eventKeys[String(activeTrack?.songId || '')]?.semitones || 0;
+  const personalChordShift = eventKeySemitones + Number(settings.transposeSteps || 0) - Number(settings.capoFret || 0);
   const activeTrackBaseTone = useMemo(
-    () => normalizeMonitorTone(activeTrack?.key || activeTrack?.originalKey || ''),
-    [activeTrack?.key, activeTrack?.originalKey],
+    () => {
+      const tone = normalizeMonitorTone(activeTrack?.key || activeTrack?.originalKey || '');
+      return tone ? transposeNoteBySteps(tone, eventKeySemitones) : '';
+    },
+    [activeTrack?.key, activeTrack?.originalKey, eventKeySemitones],
   );
   const buildPersonalSettingsToastDetail = useCallback((settingsValue, options = {}) => {
     const safeSettings = sanitizeRehearsalSongSettings(settingsValue);
@@ -716,7 +730,16 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
     const track = timelineRef.current.tracks[trackIndex] || null;
     if (!track) return null;
 
-    const nextCueIndex = Math.max(0, Math.min(cueIndex, Math.max(track.cues.length - 1, 0)));
+    let nextCueIndex = Math.max(0, Math.min(cueIndex, Math.max(track.cues.length - 1, 0)));
+    const announced = announcedSectionRef.current;
+    const announcedIndex = liveAnnouncedSectionIndex(announced, performance.now(), undefined, activeSectionIndexRef.current);
+    const announcedFresh = Date.now() - lastHeartbeatAtRef.current < 5000;
+    const announcedSection = announcedFresh && announced.songId === String(track.songId) ? track.sections[announcedIndex] : null;
+    const timedSection = track.cues[nextCueIndex]?.sectionIndex;
+    if (announcedSection && Number.isInteger(announcedSection.startCueIndex) && timedSection !== announcedIndex) {
+      const lastCue = Math.max(announcedSection.startCueIndex, announcedSection.startCueIndex + (announcedSection.cueCount ?? track.cues.filter(item => item?.sectionIndex === announcedIndex).length) - 1);
+      nextCueIndex = Number(timedSection) > announcedIndex ? lastCue : announcedSection.startCueIndex;
+    }
     const cue = track.cues[nextCueIndex] || null;
     const nextSectionIndex = cue?.sectionIndex ?? fallbackSectionIndex;
 
@@ -793,10 +816,19 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
         lastAppliedDisplayTimeRef.current = nextDisplayTime;
         interpolatedTimeRef.current = nextDisplayTime;
 
-        const nextCueIndex = findCueAtTime(nextDisplayTime, track);
-        if (nextCueIndex !== activeCueIndexRef.current) {
-          syncDisplayState(trackIndex, nextCueIndex, track.cues[nextCueIndex]?.sectionIndex ?? 0);
+        const timedCueIndex = findCueAtTime(nextDisplayTime, track);
+        const timedSection = track.cues[timedCueIndex]?.sectionIndex;
+        const announced = announcedSectionRef.current;
+        // The director's lyric section wins over the local cue timing; it moves to the next
+        // section a little early (LIVE_SECTION_LEAD_SEC) by counting down on this clock.
+        const announcedIndex = liveAnnouncedSectionIndex(announced, performance.now(), undefined, activeSectionIndexRef.current);
+        const sectionOverridden = Date.now() - lastHeartbeatAtRef.current < 5000 && announced.songId === String(track.songId) && announcedIndex >= 0 && timedSection !== announcedIndex;
+        if (sectionOverridden
+          ? activeSectionIndexRef.current !== announcedIndex
+          : timedCueIndex !== activeCueIndexRef.current) {
+          syncDisplayState(trackIndex, timedCueIndex, timedSection ?? 0);
         }
+        const nextCueIndex = activeCueIndexRef.current;
 
         const cue = track.cues[nextCueIndex] || null;
         const section = cue ? track.sections[cue.sectionIndex] : null;
@@ -852,6 +884,10 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
         setConnectionStatus('connected');
 
         const nextSongId = String(payload.songId);
+        announceEventKey(nextSongId, payload.eventKeyTarget);
+        announcedSectionRef.current = payload.sheetAligned === true && Number.isInteger(payload.sectionIndex)
+          ? { ...payload, songId: nextSongId, receivedAt: performance.now() }
+          : { songId: '', sectionIndex: -1 };
         const songChanged = nextSongId !== String(lastPayloadSongIdRef.current);
         const receiveTimestamp = performance.now();
 
@@ -950,7 +986,7 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [eventId, findCueAtTime, syncDisplayState]);
+  }, [announceEventKey, eventId, findCueAtTime, syncDisplayState]);
 
   useEffect(() => {
     const check = setInterval(() => {
@@ -1298,7 +1334,7 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                   fontSize: isMobile ? 11 : 14,
                 }}
               >
-                {activeTrack.key}
+                {spellChord(eventKeys[String(activeTrack?.songId || '')]?.targetKey || activeTrack.key, chordSpelling)}
               </span>
             )}
             {bpmLabel && (
@@ -1464,7 +1500,7 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                           settings.showChords
                             ? segments.map((segment) => ({
                                 ...segment,
-                                chord: transposeChordBySteps(segment.chord, personalChordShift),
+                                chord: spellChord(transposeChordBySteps(segment.chord, personalChordShift), chordSpelling),
                               }))
                             : segments.map((segment) => ({ ...segment, chord: '' }))
                         }
@@ -1512,7 +1548,7 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                             textWrap: shouldWrapMobileLyrics ? 'balance' : 'nowrap',
                           }}
                         >
-                          {transposeLineBySteps(line, personalChordShift)}
+                          {spellChordProLine(transposeLineBySteps(line, personalChordShift), chordSpelling)}
                         </div>
                       ))}
                     </div>
@@ -1661,7 +1697,7 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                       }}
                     >
                       <MonitorChordDisplay
-                        chord={transposeChordBySteps(nextCuePrimaryChord, personalChordShift)}
+                        chord={spellChord(transposeChordBySteps(nextCuePrimaryChord, personalChordShift), chordSpelling)}
                         fontSize={viewport.width >= 1180 ? 44 : 40}
                         color={toRgba(nextCue?.sectionColor || activeCue?.sectionColor || [249, 115, 22], 0.98)}
                       />
@@ -1985,6 +2021,35 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
 
           <div style={{ marginTop: 8, width: 'min(92vw, 520px)' }}>
             <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', opacity: 0.45, marginBottom: 10, textAlign: 'center' }}>
+              Ver acordes en
+            </div>
+            <div role="radiogroup" aria-label="Ver acordes en" style={{ display: 'flex', gap: 6, justifyContent: 'center', marginBottom: 14 }}>
+              {CHORD_SPELLINGS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={chordSpelling === option.id}
+                  data-chord-spelling={option.id}
+                  onClick={() => setChordSpelling(option.id)}
+                  style={{
+                    minWidth: 52,
+                    height: 34,
+                    padding: '0 10px',
+                    borderRadius: 8,
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontWeight: 800,
+                    fontSize: option.id === 'written' ? 13 : 18,
+                    background: chordSpelling === option.id ? '#f0f0f0' : 'rgba(255,255,255,0.1)',
+                    color: chordSpelling === option.id ? '#0a0a0a' : '#f0f0f0',
+                  }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', opacity: 0.45, marginBottom: 8 }}>
               Tono personal
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import SongSheet from './SongSheet';
+import PaginatedSongSheet from './PaginatedSongSheet';
 import type { ChordProSetlistPdfPayload } from '../../lib/chordproSetlistPdfPayload';
 import {
   deleteChordProSetlistPdfBrowserToken,
@@ -18,6 +18,8 @@ type ChordProSetlistPdfDocumentProps = {
   payload?: ChordProSetlistPdfPayload | null;
   clientToken?: string;
   autoPrint?: boolean;
+  /** PDF hecho en el servidor: sin el botón «Imprimir», que se vería en la hoja. */
+  hidePrintAction?: boolean;
 };
 
 const PAGE_WIDTH_PX = 816;
@@ -72,6 +74,7 @@ export default function ChordProSetlistPdfDocument({
   payload: initialPayload = null,
   clientToken = '',
   autoPrint = false,
+  hidePrintAction = false,
 }: ChordProSetlistPdfDocumentProps) {
   const [payload, setPayload] = useState<ChordProSetlistPdfPayload | null>(() =>
     readResolvedPayload(initialPayload, clientToken)
@@ -157,6 +160,12 @@ export default function ChordProSetlistPdfDocument({
       window.__CHORDPRO_SETLIST_PDF_READY__ = false;
 
       await waitForPdfFonts();
+      for (let index = 0; index < 300; index += 1) {
+        if (document.querySelectorAll('.song-sheet-pagination[data-pagination-ready="true"]').length === preparedSongs.length) break;
+        await nextFrame();
+        if (cancelled) return;
+      }
+      if (document.querySelectorAll('.song-sheet-pagination[data-pagination-ready="true"]').length !== preparedSongs.length) return;
       for (let index = 0; index < 8; index += 1) {
         await nextFrame();
       }
@@ -231,7 +240,7 @@ export default function ChordProSetlistPdfDocument({
       id="chordpro-setlist-pdf-root"
       className="song-sheet-pdf-export mx-auto w-[8.5in] min-w-[8.5in] max-w-[8.5in] bg-white text-black"
     >
-      {!autoPrint ? (
+      {!autoPrint && !hidePrintAction ? (
         <button
           type="button"
           onClick={() => window.print()}
@@ -244,9 +253,9 @@ export default function ChordProSetlistPdfDocument({
       {preparedSongs.map(({ song, blocks, collapseMap }, index) => (
         <div
           key={`${song.id}-${index}`}
-          className="chordpro-setlist-pdf-page mx-auto h-[11in] w-[8.5in] overflow-hidden bg-white"
+          className="chordpro-setlist-pdf-page mx-auto w-[8.5in] bg-white"
         >
-          <SongSheet
+          <PaginatedSongSheet
             blocks={blocks}
             title={song.title || `Cancion ${index + 1}`}
             artist={song.artist}
@@ -256,7 +265,7 @@ export default function ChordProSetlistPdfDocument({
             pageHeightPx={PAGE_HEIGHT_PX}
             pageWidthPx={PAGE_WIDTH_PX}
             framed={false}
-            className="h-full"
+            pageGap={0}
             printProfile="v2-optimized"
           />
         </div>

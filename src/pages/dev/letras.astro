@@ -1,0 +1,19 @@
+---
+import ProPlayerGlobal from '../../components/ProPlayerGlobal.astro';
+import '../../styles/global.css';
+import LyricsLab from '../../components/react/dev/LyricsLab.jsx';
+if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(Astro.url.hostname)) return new Response('Not found', { status: 404 });
+---
+<!doctype html>
+<html lang="es" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Laboratorio de letras · local</title>
+  </head>
+  <body class="bg-zinc-950">
+    <ProPlayerGlobal />
+    <LyricsLab client:only="react" />
+  </body>
+</html>

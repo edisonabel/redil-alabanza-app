@@ -2,6 +2,8 @@
 import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabase';
 import AdminVocalWarmups from './AdminVocalWarmups';
+import AdminReaperWorkspace from './AdminReaperWorkspace';
+import AdminChordProImport from './AdminChordProImport';
 import { audioSessionService } from '../services/AudioSessionService';
 import { getAudioCrossOrigin, resolveFetchableAudioUrl } from '../lib/audio-playback.js';
 import {
@@ -18,6 +20,8 @@ import {
   MessageSquarePlus,
   Mic2,
   Music2,
+  PackageOpen,
+  ScanText,
   Pause,
   PencilLine,
   Play,
@@ -211,6 +215,14 @@ const isLikelySectionHeader = (rawHeader = '') => {
     'tag',
     'outro',
     'final',
+    'vamp',
+    'refrain',
+    'refrán',
+    'repetir',
+    'cuenta inicial',
+    'baje intensidad',
+    'post coro',
+    'post-coro',
   ].some((label) => normalized.startsWith(label))) {
     return true;
   }
@@ -296,7 +308,7 @@ const normalizarChordPro = (rawValue) => {
     .trim();
 };
 
-const parseChordProSections = (rawChordpro = '') => {
+export const parseChordProSections = (rawChordpro = '') => {
   const content = String(rawChordpro || '').replace(/\r\n/g, '\n').trim();
   if (!content) return [];
 
@@ -572,6 +584,10 @@ const stripChordsFromLine = (line = '') => (
     .replace(/\s+/g, ' ')
     .trim()
 );
+
+// Letra completa de cada cue (sin acordes ni compases) para marcar sus tiempos viéndola.
+export const chordProCueLines = (cues = []) => (cues.length ? cues : [{ rawLines: [] }]).map((cue) => (cue.rawLines || [])
+  .map(stripChordsFromLine).filter((line) => /\p{L}/u.test(line)));
 
 const compactCuePreview = (rawLines = [], maxWords = 6) => {
   const sourceLines = Array.isArray(rawLines) ? rawLines : [];
@@ -1044,7 +1060,70 @@ const MarkerTimeInput = ({
   );
 };
 
-export default function AdminRepertorio({ libraryScope = 'general' }) {
+// Una sección del panel de tiempos, en orden cronológico: primero entra la música, luego la voz con la
+// primera estrofa (cue 1) y después cada estrofa siguiente. Cada fila muestra su letra completa, su tiempo
+// y su propio «Marcar»; la fila que toca marcar se resalta.
+export const ChordProMarkerCard = ({
+  marker, cueLines = [[]], canCapture = false, badge = null, style,
+  onStartCommit, onCaptureStart, onCueCommit, onCaptureCue,
+  onCaptureNext, onClear, onNoteChange,
+}) => {
+  const cueCount = Math.max(1, cueLines.length);
+  const startSec = marker?.startSec ?? null;
+  const hasStart = startSec != null && Number.isFinite(Number(startSec));
+  const capturedCues = normalizeCueMarkerTimes(marker?.cueMarkers, startSec).slice(0, cueCount - 1);
+  // Lo que marca el botón «siguiente»: el inicio (que es el cue 1) o el próximo cue sin tiempo.
+  const nextCue = !hasStart ? 1 : capturedCues.length + 2;
+  const allMarked = nextCue > cueCount;
+  const pending = allMarked ? null : nextCue === 1 ? 'start' : `cue-${nextCue - 2}`;
+  const row = (active) => `grid grid-cols-[minmax(0,1fr)_6.3rem_4.6rem] items-start gap-2 rounded-lg px-2 py-2 ${active ? 'bg-brand/10 ring-1 ring-brand/35' : ''}`;
+  const markButton = 'h-9 rounded-md border border-brand/25 px-2 text-[11px] font-semibold text-brand hover:bg-brand/10 disabled:cursor-not-allowed disabled:opacity-40';
+  const lyrics = (lines) => lines.length
+    ? <p className="mt-1 whitespace-pre-line text-[13px] leading-snug text-content">{lines.join('\n')}</p>
+    : <p className="mt-1 text-[12px] italic text-content-muted">Instrumental</p>;
+  return (
+    <div className="border-b border-l-2 border-border/50 bg-surface/35 px-2.5 py-2.5 scroll-mt-36" style={style}>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold text-content">
+          <span className="h-2 w-2 shrink-0 rounded-full" style={getSectionDotStyle(marker?.sectionName)} aria-hidden="true" />
+          <span className="truncate">{marker?.sectionName}</span>
+          {badge}
+        </p>
+        <button type="button" onClick={onCaptureNext} disabled={!canCapture || allMarked} className="h-9 rounded-lg border border-brand/25 bg-brand/10 px-3 text-[11px] font-semibold text-brand hover:bg-brand/15 disabled:cursor-not-allowed disabled:opacity-50">
+          {allMarked ? 'Listo' : cueCount > 1 ? `Marcar cue ${nextCue}` : 'Marcar inicio'}
+        </button>
+        <button type="button" onClick={onClear} className="h-9 rounded-lg px-2.5 text-[11px] font-medium text-content-muted hover:bg-surface hover:text-content">Limpiar</button>
+      </div>
+      <div className="mt-2 grid gap-1">
+        <div className={row(pending === 'start')}>
+          <div className="min-w-0">
+            <p className="text-[12px] font-semibold text-content">{cueCount > 1 ? 'Cue 1 · inicio de la sección' : 'Inicio de la sección'}</p>
+            {lyrics(cueLines[0] || [])}
+          </div>
+          <MarkerTimeInput value={startSec} onCommit={onStartCommit} ariaLabel={`Inicio de ${marker?.sectionName}`} />
+          <button type="button" onClick={onCaptureStart} disabled={!canCapture} className={markButton}>Marcar</button>
+        </div>
+        {cueLines.slice(1).map((lines, cueIndex) => {
+          const locked = !hasStart || cueIndex > capturedCues.length;
+          return (
+            <div key={cueIndex} className={row(pending === `cue-${cueIndex}`)}>
+              <div className="min-w-0">
+                <p className="text-[12px] font-semibold text-content">Cue {cueIndex + 2}</p>
+                {lyrics(lines)}
+              </div>
+              <MarkerTimeInput value={capturedCues[cueIndex] ?? null} onCommit={(value) => onCueCommit(cueIndex, value)} disabled={locked} ariaLabel={`Tiempo del cue ${cueIndex + 2} en ${marker?.sectionName}`} />
+              <button type="button" onClick={() => onCaptureCue(cueIndex)} disabled={!canCapture || locked} className={markButton}>Marcar</button>
+            </div>
+          );
+        })}
+      </div>
+      <input type="text" value={marker?.note || ''} onChange={(event) => onNoteChange(event.target.value)} placeholder="Nota de sección"
+        className="mt-2 h-9 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-content outline-none focus:border-brand focus:ring-2 focus:ring-brand/20" />
+    </div>
+  );
+};
+
+export default function AdminRepertorio({ libraryScope = 'general', isAdmin = false, initialArea = 'songs' }) {
   const repertoireScope = libraryScope === 'sin_filtros' ? 'sin_filtros' : 'general';
   const [canciones, setCanciones] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1115,7 +1194,7 @@ export default function AdminRepertorio({ libraryScope = 'general' }) {
   const [songWizardFeedback, setSongWizardFeedback] = useState('');
   const [songWizardDirty, setSongWizardDirty] = useState(false);
   const [songWizardMp3File, setSongWizardMp3File] = useState(null);
-  const [activeAdminArea, setActiveAdminArea] = useState('songs');
+  const [activeAdminArea, setActiveAdminArea] = useState(isAdmin && libraryScope === 'general' && ['reaper', 'chordpro'].includes(initialArea) ? initialArea : 'songs');
   const [warmupCreateSignal, setWarmupCreateSignal] = useState(0);
   const [warmupCount, setWarmupCount] = useState(0);
   const songWizardHeadingRef = useRef(null);
@@ -1165,6 +1244,7 @@ export default function AdminRepertorio({ libraryScope = 'general' }) {
       return {
         cueCount: cues.length,
         sectionStartPreview: compactCuePreview(cues[0]?.rawLines),
+        cueLines: chordProCueLines(cues),
         cueMarkerPreview: cues
           .slice(1)
           .map((cue, cueIndex) => ({
@@ -2807,6 +2887,20 @@ export default function AdminRepertorio({ libraryScope = 'general' }) {
     }));
   };
 
+  const capturarInicioMusicalActual = (markerIndex) => {
+    const currentTime = toPreciseSeconds(editorAudioCurrentTimeRef.current);
+    setEditorSectionMarkers((prev) => prev.map((item, itemIndex) => {
+      if (itemIndex !== markerIndex) return item;
+      return {
+        ...item,
+        ...toManualMarkerPatch({
+          startSec: currentTime,
+          cueMarkers: normalizeCueMarkerTimes(item?.cueMarkers, currentTime),
+        }),
+      };
+    }));
+  };
+
   const actualizarCueMarkerIndividual = (markerIndex, cueMarkerIndex, nextValue) => {
     setEditorSectionMarkers((prev) => prev.map((item, itemIndex) => {
       if (itemIndex !== markerIndex) return item;
@@ -3096,6 +3190,7 @@ export default function AdminRepertorio({ libraryScope = 'general' }) {
 
   const headerActions = (
     <>
+      {activeAdminArea !== 'reaper' && <>
       <button
         onClick={() => {
           if (activeAdminArea === 'warmups') {
@@ -3132,6 +3227,7 @@ export default function AdminRepertorio({ libraryScope = 'general' }) {
           <code className="mx-1 text-[11px] font-semibold">section_markers</code>
         </span>
       )}
+      </>}
     </>
   );
 
@@ -3165,7 +3261,7 @@ export default function AdminRepertorio({ libraryScope = 'general' }) {
           </div>
         ))}
 
-      {repertoireScope === 'general' && <nav className="mx-3 mb-2 grid shrink-0 grid-cols-2 gap-1 rounded-xl border border-border bg-surface/90 p-1 md:mx-4 md:max-w-md" aria-label="Áreas de administración">
+      {repertoireScope === 'general' && <nav className={`mx-3 mb-2 grid shrink-0 ${isAdmin ? 'grid-cols-2 sm:grid-cols-4 md:max-w-3xl' : 'grid-cols-2 md:max-w-md'} gap-1 rounded-xl border border-border bg-surface/90 p-1 md:mx-4`} aria-label="Áreas de administración">
         <button
           type="button"
           onClick={() => {
@@ -3190,6 +3286,30 @@ export default function AdminRepertorio({ libraryScope = 'general' }) {
           <Mic2 className="h-4 w-4" />
           Calentamientos
         </button>
+        {isAdmin && <button
+          type="button"
+          onClick={() => {
+            setActiveAdminArea('reaper');
+            setSongWizardOpen(false);
+          }}
+          aria-current={activeAdminArea === 'reaper' ? 'page' : undefined}
+          className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors ${activeAdminArea === 'reaper' ? 'bg-brand text-white shadow-sm' : 'text-content-muted hover:bg-background hover:text-content'}`}
+        >
+          <PackageOpen className="h-4 w-4" />
+          REAPER
+        </button>}
+        {isAdmin && <button
+          type="button"
+          onClick={() => {
+            setActiveAdminArea('chordpro');
+            setSongWizardOpen(false);
+          }}
+          aria-current={activeAdminArea === 'chordpro' ? 'page' : undefined}
+          className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors ${activeAdminArea === 'chordpro' ? 'bg-brand text-white shadow-sm' : 'text-content-muted hover:bg-background hover:text-content'}`}
+        >
+          <ScanText className="h-4 w-4" />
+          Importar ChordPro
+        </button>}
       </nav>}
 
       <div className="hidden mb-6 flex-col sm:flex-row sm:items-center justify-between gap-4 px-4 max-w-7xl mx-auto w-full">
@@ -3279,6 +3399,11 @@ export default function AdminRepertorio({ libraryScope = 'general' }) {
           createSignal={warmupCreateSignal}
           onCountChange={setWarmupCount}
         />
+      ) : activeAdminArea === 'reaper' ? (
+        <AdminReaperWorkspace songs={canciones} isAdmin={isAdmin} />
+      ) : activeAdminArea === 'chordpro' ? (
+        <AdminChordProImport songs={canciones} isAdmin={isAdmin}
+          onSongUpdated={(updated) => setCanciones((previous) => previous.map((song) => (song.id === updated.id ? { ...song, chordpro: updated.chordpro } : song)))} />
       ) : loading && canciones.length === 0 ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 py-16">
           <Loader2 className="w-10 h-10 text-brand animate-spin" />
@@ -4683,56 +4808,15 @@ export default function AdminRepertorio({ libraryScope = 'general' }) {
 
                   <div className="editor-column-scroll mt-3 min-h-0 flex-1 space-y-2.5 overflow-y-scroll pr-1">
                     {editorSectionMarkers.length > 0 ? editorSectionMarkers.map((marker, index) => {
-                      const cueDraft = cueDraftsEditor[index] || { cueCount: 1, sectionStartPreview: '', cueMarkerPreview: [] };
-                      const cueTransitionCount = Math.max(0, cueDraft.cueCount - 1);
-                      const capturedCueMarkers = normalizeCueMarkerTimes(marker?.cueMarkers, marker?.startSec)
-                        .slice(0, cueTransitionCount);
-                      const hasSectionStart = marker?.startSec != null && Number.isFinite(Number(marker.startSec));
-                      const capturedCueCount = hasSectionStart ? 1 + capturedCueMarkers.length : 0;
-                      const nextCueNumber = Math.min(cueDraft.cueCount, capturedCueCount + 1);
-                      const allCuesCaptured = cueDraft.cueCount > 1 && capturedCueCount >= cueDraft.cueCount;
-                      const hasMultipleCues = cueDraft.cueCount > 1;
-                      const groupedCuePreviews = hasMultipleCues
-                        ? [
-                            {
-                              label: 'Cue 1',
-                              text: cueDraft.sectionStartPreview,
-                              cueMarkerIndex: null,
-                            },
-                            ...cueDraft.cueMarkerPreview.map((preview, previewIndex) => ({
-                              ...preview,
-                              cueMarkerIndex: previewIndex,
-                            })),
-                          ]
-                        : [];
-
+                      const cueDraft = cueDraftsEditor[index] || { cueCount: 1, cueLines: [[]] };
                       return (
-                        <div
-                          id={`marker-card-${index}`}
-                          key={marker.id || `${marker.sectionName}-${index}`}
-                          className="border-b border-l-2 border-border/50 bg-surface/35 px-2.5 py-2.5 scroll-mt-36"
-                          style={getSectionCardStyle(marker.sectionName)}
-                        >
-                          <div className={`grid grid-cols-2 items-center gap-1.5 ${
-                            hasMultipleCues
-                              ? 'sm:grid-cols-[minmax(6.75rem,0.9fr)_minmax(0,1fr)_auto_auto]'
-                              : 'sm:grid-cols-[minmax(6.75rem,0.9fr)_6.3rem_minmax(0,1fr)_auto_auto]'
-                          }`}>
-                            <div className="min-w-0">
-                              <p className="flex min-w-0 items-center gap-2 truncate text-sm font-medium text-content">
-                                <span
-                                  className="h-2 w-2 shrink-0 rounded-full"
-                                  style={getSectionDotStyle(marker.sectionName)}
-                                  aria-hidden="true"
-                                />
-                                <span className="truncate">{marker.sectionName}</span>
-                              </p>
-                              {!hasMultipleCues && cueDraft.sectionStartPreview && (
-                                <p className="mt-0.5 truncate pl-4 text-[10px] text-content-muted">
-                                  {cueDraft.sectionStartPreview}
-                                </p>
-                              )}
-                              {marker._autoDetected && (
+                        <div id={`marker-card-${index}`} key={marker.id || `${marker.sectionName}-${index}`}>
+                          <ChordProMarkerCard
+                            marker={marker}
+                            cueLines={cueDraft.cueLines}
+                            canCapture={Boolean(editorChordproCancion?.mp3)}
+                            style={getSectionCardStyle(marker.sectionName)}
+                            badge={marker._autoDetected && (
                                 <span className={`mt-1 inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-normal ${marker._method === 'guide-cue'
                                   ? 'bg-emerald-950/70 text-emerald-400'
                                   : marker._method === 'whisper-match' && marker._confidence > 0.7
@@ -4766,92 +4850,17 @@ export default function AdminRepertorio({ libraryScope = 'general' }) {
                                           : 'Sin match'}
                                 </span>
                               )}
-                            </div>
-                            {!hasMultipleCues && (
-                              <MarkerTimeInput
-                                value={marker.startSec}
-                                onCommit={(nextValue) => {
-                                  actualizarEditorSectionMarker(index, toManualMarkerPatch({
-                                    startSec: nextValue,
-                                    cueMarkers: normalizeCueMarkerTimes(marker?.cueMarkers, nextValue),
-                                  }));
-                                }}
-                                placeholder=""
-                              />
-                            )}
-                            <input
-                              type="text"
-                              value={marker.note || ''}
-                              onChange={(e) => {
-                                actualizarEditorSectionNote(index, e.target.value);
-                              }}
-                              placeholder="Nota de seccion"
-                              className="col-span-2 h-9 min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-content outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 sm:col-span-1"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => capturarSiguienteCueActual(index, cueDraft.cueCount)}
-                              disabled={!editorChordproCancion?.mp3 || allCuesCaptured}
-                              className="inline-flex h-9 w-full items-center justify-center rounded-lg border border-brand/25 bg-brand/10 px-2.5 text-[11px] font-medium text-brand transition-colors hover:bg-brand/15 disabled:cursor-not-allowed disabled:border-border disabled:bg-background disabled:text-content-muted sm:w-auto"
-                            >
-                              {allCuesCaptured
-                                ? 'Cues listos'
-                                : cueDraft.cueCount > 1
-                                  ? `Marcar cue ${nextCueNumber}`
-                                  : 'Marcar ahora'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                actualizarEditorSectionMarker(index, toManualMarkerPatch({ startSec: null, cueMarkers: [] }));
-                              }}
-                              className="inline-flex h-9 w-full items-center justify-center rounded-lg px-2.5 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface hover:text-content sm:w-auto"
-                            >
-                              Limpiar
-                            </button>
-                          </div>
-
-                          {hasMultipleCues && (
-                            <div className="mt-2 border-t border-border/50 px-1 pt-2.5">
-                              <div className="grid gap-1.5">
-                                {groupedCuePreviews.map((preview) => {
-                                  const isSectionStartCue = preview.cueMarkerIndex == null;
-                                  const cueMarkerIndex = preview.cueMarkerIndex;
-
-                                  return (
-                                    <div
-                                      key={`${marker.sectionKey || marker.id}-${preview.label}`}
-                                      className="grid grid-cols-[minmax(0,1fr)_6.3rem] items-center gap-2"
-                                    >
-                                      <p className="min-w-0 truncate text-[13px] text-content-muted">
-                                        <span className="font-medium text-content">{preview.label}</span>
-                                        {preview.text ? ` · ${preview.text}` : ''}
-                                      </p>
-                                      <MarkerTimeInput
-                                        value={isSectionStartCue
-                                          ? marker.startSec
-                                          : capturedCueMarkers[cueMarkerIndex] ?? null}
-                                        onCommit={(nextValue) => {
-                                          if (isSectionStartCue) {
-                                            actualizarEditorSectionMarker(index, toManualMarkerPatch({
-                                              startSec: nextValue,
-                                              cueMarkers: normalizeCueMarkerTimes(marker?.cueMarkers, nextValue),
-                                            }));
-                                            return;
-                                          }
-                                          actualizarCueMarkerIndividual(index, cueMarkerIndex, nextValue);
-                                        }}
-                                        disabled={!isSectionStartCue && (
-                                          !hasSectionStart || cueMarkerIndex > capturedCueMarkers.length
-                                        )}
-                                        ariaLabel={`Tiempo de ${preview.label} en ${marker.sectionName}`}
-                                      />
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
+                            onStartCommit={(nextValue) => actualizarEditorSectionMarker(index, toManualMarkerPatch({
+                              startSec: nextValue,
+                              cueMarkers: normalizeCueMarkerTimes(marker?.cueMarkers, nextValue),
+                            }))}
+                            onCaptureStart={() => capturarInicioMusicalActual(index)}
+                            onCueCommit={(cueMarkerIndex, nextValue) => actualizarCueMarkerIndividual(index, cueMarkerIndex, nextValue)}
+                            onCaptureCue={(cueMarkerIndex) => actualizarCueMarkerIndividual(index, cueMarkerIndex, toPreciseSeconds(editorAudioCurrentTimeRef.current))}
+                            onCaptureNext={() => cueDraft.cueCount > 1 ? capturarSiguienteCueActual(index, cueDraft.cueCount) : capturarInicioMusicalActual(index)}
+                            onClear={() => actualizarEditorSectionMarker(index, toManualMarkerPatch({ startSec: null, cueMarkers: [] }))}
+                            onNoteChange={(text) => actualizarEditorSectionNote(index, text)}
+                          />
                         </div>
                       );
                     }) : (

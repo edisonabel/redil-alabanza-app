@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock3, ExternalLink, GripVertical, ListMusic, Loader2, Mic2, Play, Plus, Printer, RadioReceiver, Share2, X, Zap } from 'lucide-react';
+import { deliverPhonePdf, fetchPdf, isPhonePrintDevice, preparePhonePdf, releasePhonePdf } from '../../utils/phonePdf';
+import { showPdfLoadingPage } from '../../utils/pdfLoadingPage';
+import PdfProgressDialog from './PdfProgressDialog';
+import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock3, ExternalLink, FileText, GripVertical, ListMusic, Loader2, Mic2, Play, Plus, Printer, RadioReceiver, Share2, X, Zap } from 'lucide-react';
 import ModoEnsayoCompacto from './ModoEnsayoCompacto.jsx';
+import { useEventKeys } from '../../hooks/useEventKeys';
+import { useChordSpelling } from '../../hooks/useChordSpelling';
+import { spellChord } from '../../utils/chordSpelling';
+import { withEventMp3 } from '../../utils/liveDirectorEventKey';
 import EnsayoPersonalView from './EnsayoPersonalView.jsx';
 import { supabase } from '../../lib/supabase';
 import { metronomeService } from '../../services/MetronomeEngine';
@@ -16,6 +23,8 @@ import {
   sanitizeVoiceTrackAnchors,
 } from '../../utils/voiceTrackSync.js';
 import { buildLiveDirectorSyncChannelName } from '../../utils/liveDirectorSync';
+import { fetchEventArrangement } from '../../utils/liveDirectorEventArrangement';
+import { applyChordProEventArrangement } from '../../utils/applyChordProEventArrangement';
 import {
   PRO_PLAYER_REPEAT_MODES,
   resolveProPlayerQueueIndex,
@@ -185,6 +194,7 @@ const formatServiceDuration = (startValue, endValue) => {
 };
 
 const dispatchProPlayerEvent = ({
+  songId,
   url,
   title,
   artist,
@@ -206,6 +216,7 @@ const dispatchProPlayerEvent = ({
   if (window.__REDIL_PRO_PLAYER__?.open) {
     window.__REDIL_PRO_PLAYER__.open({
       url: cleanUrl,
+      songId,
       title,
       artist,
       subtitle,
@@ -225,6 +236,7 @@ const dispatchProPlayerEvent = ({
   window.dispatchEvent(new CustomEvent('play-pro-audio', {
     detail: {
       url: cleanUrl,
+      songId,
       title,
       artist,
       subtitle,
@@ -640,6 +652,7 @@ function SongArtworkThumb({ song, index }) {
  *   canAssignVoices?: boolean;
  *   userId?: string;
  *   rosterMembers?: any[];
+ *   currentUserRoleCodes?: string[];
  *   initialSongVoiceAssignments?: Record<string, any>;
  *   isCustomSetlist?: boolean;
  *   shareUrl?: string;
@@ -656,6 +669,7 @@ export default function EnsayoHub({
   canAssignVoices = false,
   userId = '',
   rosterMembers = [],
+  currentUserRoleCodes = [],
   initialSongVoiceAssignments = {},
   isCustomSetlist = false,
   shareUrl = '',
@@ -671,6 +685,9 @@ export default function EnsayoHub({
 
   const songs = localPlaylist;
   const rehearsalEventId = String(eventMeta?.id || '').trim();
+  // Tono de cada canción en este evento: el que suena es el que se anuncia en la lista.
+  const { eventKeys, refreshEventKeys, announceEventKey } = useEventKeys(rehearsalEventId);
+  const [chordSpelling] = useChordSpelling();
 
   const initialSong = useMemo(() => (
     initialSongId
@@ -679,6 +696,9 @@ export default function EnsayoHub({
   ), [initialSongId, songs]);
 
   const [cancionActiva, setCancionActiva] = useState(initialSong);
+  const cancionActivaEnTono = useMemo(() => (
+    withEventMp3(cancionActiva, eventKeys[String(cancionActiva?.id || '')])
+  ), [cancionActiva, eventKeys]);
   const [cancionPersonalActiva, setCancionPersonalActiva] = useState(null);
   const [lastViewedSongId, setLastViewedSongId] = useState(initialSong ? String(initialSong.id || '') : null);
   const [activeMetronomeSongId, setActiveMetronomeSongId] = useState(null);
@@ -698,6 +718,11 @@ export default function EnsayoHub({
   const [setlistRenderMode, setSetlistRenderMode] = useState('chords-lyrics');
   const [personalSongSettings, setPersonalSongSettings] = useState({});
   const [isGeneratingSetlistPdf, setIsGeneratingSetlistPdf] = useState(false);
+  // Teléfono: el PDF del setlist espera un toque para abrir el menú Compartir (Guardar en Archivos, Imprimir…).
+  const [setlistPhonePdf, setSetlistPhonePdf] = useState(null);
+  const [setlistPdfDialog, setSetlistPdfDialog] = useState(null);
+  const [setlistPdfDialogError, setSetlistPdfDialogError] = useState('');
+  useEffect(() => () => releasePhonePdf(setlistPhonePdf), [setlistPhonePdf]);
   const [setlistPrintError, setSetlistPrintError] = useState('');
 
   const queueSongsRef = useRef([]);
@@ -894,6 +919,7 @@ export default function EnsayoHub({
     channel.on('broadcast', { event: 'SECTION_CHANGE' }, (payload) => {
       if (!payload.payload?.songId) return;
       const incomingSongId = String(payload.payload.songId);
+      announceEventKey(incomingSongId, payload.payload.eventKeyTarget);
 
       setCancionActiva(current => {
         if (current && String(current.id) === incomingSongId) return current;
@@ -907,7 +933,7 @@ export default function EnsayoHub({
     }).subscribe();
 
     return () => { channel.unsubscribe(); supabase.removeChannel(channel); };
-  }, [isSyncReceiver, playableSongs, playlistId, rehearsalEventId]);
+  }, [announceEventKey, isSyncReceiver, playableSongs, playlistId, rehearsalEventId]);
 
   // ── Cuenta regresiva de conexión ──
   useEffect(() => {
@@ -957,11 +983,13 @@ export default function EnsayoHub({
     updateProPlayerQueueState({ active: false, index: -1, length: 0 });
   }, []);
 
-  const openSongInPlayer = useCallback((song, autoPlay = true, preserveExpanded = false) => {
+  const openSongInPlayer = useCallback((rawSong, autoPlay = true, preserveExpanded = false) => {
+    const song = withEventMp3(rawSong, eventKeys[String(rawSong?.id || '')]);
     if (!song?.mp3) return;
     const safeUrl = song.mp3.replace(/ /g, '%20');
     dispatchProPlayerEvent({
       url: safeUrl,
+      songId: song.id,
       title: song.title,
       artist: song.artist,
       autoPlay,
@@ -969,7 +997,7 @@ export default function EnsayoHub({
       sectionMarkers: song.sectionMarkers || [],
       preserveExpanded,
     });
-  }, []);
+  }, [eventKeys]);
 
   const openPersonalVoiceView = useCallback((song) => {
     if (!song) return;
@@ -1327,7 +1355,8 @@ export default function EnsayoHub({
       const songId = String(song?.id || '');
       const baseTone = normalizeKeyToAmerican(song?.originalKey || song?.key || '');
       const savedSettings = sanitizeRehearsalSongSettings(mergedPersonalSettings[songId]);
-      const savedTone = transposeChordSymbol(baseTone, savedSettings.transposeSteps);
+      // El cancionero parte del tono de este evento; el ajuste personal se suma encima.
+      const savedTone = transposeChordSymbol(baseTone, (eventKeys[songId]?.semitones || 0) + savedSettings.transposeSteps);
       nextCapos[songId] = savedSettings.capoFret;
       nextTones[songId] = CHROMATIC_NOTES.includes(savedTone) ? savedTone : baseTone;
     });
@@ -1336,7 +1365,7 @@ export default function EnsayoHub({
     setSetlistPicker(null);
     setSetlistPrintError('');
     setShowSetlistPrintModal(true);
-  }, [loadPersonalSongSettingsForSongs, personalSongSettings, printableSongs]);
+  }, [eventKeys, loadPersonalSongSettingsForSongs, personalSongSettings, printableSongs]);
 
   const updateSetlistCapo = useCallback((songId, capo) => {
     setSetlistCapos((current) => ({
@@ -1362,11 +1391,17 @@ export default function EnsayoHub({
     setIsGeneratingSetlistPdf(true);
     setSetlistPrintError('');
 
+    const onPhone = isPhonePrintDevice();
+    setSetlistPhonePdf(null);
+    const pdfSubject = `Setlist · ${printableSongs.length} ${printableSongs.length === 1 ? 'canción' : 'canciones'}`;
+    if (onPhone) {
+      setSetlistPdfDialogError('');
+      setSetlistPdfDialog('generating');
+    }
     let previewWindow = null;
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && !onPhone) {
       previewWindow = window.open('', 'redil-setlist-pdf-v2');
-      const writableDocument = /** @type {{ write?: (html: string) => void }} */ (previewWindow?.document);
-      writableDocument?.write?.('<!doctype html><title>Generando PDF</title><body style="font-family:system-ui;margin:32px;color:#18181b">Generando PDF del setlist...</body>');
+      showPdfLoadingPage(previewWindow, pdfSubject);
     }
 
     let payload = null;
@@ -1390,6 +1425,19 @@ export default function EnsayoHub({
     };
 
     try {
+      const eventArrangements = new Map();
+      if (rehearsalEventId) {
+        await Promise.all(printableSongs.map(async (song) => {
+          const songId = String(song?.id || '');
+          if (!songId) return;
+          const result = await fetchEventArrangement(rehearsalEventId, songId);
+          const arrangement = result.arrangement;
+          // An outdated arrangement (the song's sections changed since) prints in the original order.
+          const current = arrangement?.entries && arrangement.sourceSignature === result.sourceSignature;
+          eventArrangements.set(songId, current ? arrangement.entries : null);
+        }));
+      }
+
       const subtitle = [serviceDate, serviceHour].filter(Boolean).join(' · ');
       const fileName = `${buildSafePdfFileName(displayContextTitle)} - setlist V2.pdf`;
       payload = {
@@ -1405,7 +1453,10 @@ export default function EnsayoHub({
           const selectedTone = CHROMATIC_NOTES.includes(setlistTones[songId])
             ? setlistTones[songId]
             : baseTone;
-          const metadataTone = setlistRenderMode === 'chords-lyrics' ? selectedTone : baseTone;
+          const eventKey = eventKeys[songId];
+          const metadataTone = setlistRenderMode === 'chords-lyrics'
+            ? selectedTone
+            : eventKey ? transposeChordSymbol(baseTone, eventKey.semitones) : baseTone;
           const toneDelta = getToneDelta(baseTone, selectedTone);
           const transpositionSteps = setlistRenderMode === 'chords-lyrics' ? toneDelta - capo : 0;
           const shapeTone = capo > 0 && selectedTone !== '-'
@@ -1420,7 +1471,14 @@ export default function EnsayoHub({
             order: index + 1,
             title: song?.title || `Cancion ${index + 1}`,
             artist: song?.artist || '',
-            chordProText: transposeChordProText(song?.chordpro || '', transpositionSteps),
+            chordProText: transposeChordProText(
+              applyChordProEventArrangement(
+                song?.chordpro || '',
+                song?.sectionMarkers || [],
+                eventArrangements.get(songId),
+              ),
+              transpositionSteps,
+            ),
             metadata: {
               tone: metadataTone === '-' ? '' : metadataTone,
               capo: capo > 0 ? `${capo}${shapeTone ? ` (${shapeTone})` : ''}` : '0',
@@ -1440,8 +1498,19 @@ export default function EnsayoHub({
         }),
       };
 
-      if (isMobilePrintDevice()) {
-        openBrowserPrintFallback(payload);
+      if (onPhone) {
+        // Con la app instalada el teléfono no imprime desde la página: se genera el PDF y se comparte.
+        try {
+          const pdf = preparePhonePdf(await fetchPdf('/api/chordpro-print-setlist-pdf-v2', payload), fileName);
+          setSetlistPhonePdf(pdf);
+          setSetlistPdfDialog('ready');
+          const result = await deliverPhonePdf(pdf, { fromTap: false });
+          if (result === 'downloaded') setSetlistPdfDialog('downloaded');
+        } catch (phoneError) {
+          console.error('EnsayoHub setlist phone PDF failed:', phoneError);
+          setSetlistPdfDialogError(phoneError?.message || 'No se pudo generar el PDF del setlist. Intenta otra vez.');
+          setSetlistPdfDialog('error');
+        }
         return;
       }
 
@@ -1474,6 +1543,10 @@ export default function EnsayoHub({
       } catch (fallbackError) {
         console.error('EnsayoHub setlist browser fallback failed:', fallbackError);
         setSetlistPrintError(fallbackError?.message || 'No se pudo generar el PDF del setlist.');
+        if (onPhone) {
+          setSetlistPdfDialogError(fallbackError?.message || 'No se pudo generar el PDF del setlist.');
+          setSetlistPdfDialog('error');
+        }
         if (previewWindow && !previewWindow.closed) {
           previewWindow.close();
         }
@@ -1481,7 +1554,7 @@ export default function EnsayoHub({
     } finally {
       setIsGeneratingSetlistPdf(false);
     }
-  }, [displayContextTitle, isGeneratingSetlistPdf, printableSongs, serviceDate, serviceHour, setlistCapos, setlistRenderMode, setlistTones]);
+  }, [displayContextTitle, eventKeys, isGeneratingSetlistPdf, printableSongs, rehearsalEventId, serviceDate, serviceHour, setlistCapos, setlistRenderMode, setlistTones]);
 
   const openCompactSong = useCallback((song) => {
     if (!song) return;
@@ -1623,10 +1696,19 @@ export default function EnsayoHub({
     );
   }
 
+  const rehearsalSetlist = songs.filter((song) => song && !song.isPrayer);
+  const activeSetlistIndex = cancionActiva
+    ? rehearsalSetlist.findIndex((song) => String(song.id) === String(cancionActiva.id))
+    : -1;
+  const openSetlistSongAt = (index) => {
+    const nextSong = rehearsalSetlist[index];
+    if (nextSong) openCompactSong(nextSong);
+  };
+
   if (cancionActiva) {
     return (
       <ModoEnsayoCompacto
-        song={cancionActiva}
+        song={cancionActivaEnTono}
         contextTitle={contextTitle}
         onGoBack={handleCompactBack}
         globalSyncMode={isSyncReceiver}
@@ -1634,6 +1716,23 @@ export default function EnsayoHub({
         playlistId={String(playlistId || '')}
         userId={String(userId || '')}
         onPersonalSettingsChange={handlePersonalSettingsChange}
+        eventKeySemitones={eventKeys[String(cancionActiva?.id || '')]?.semitones || 0}
+        onEventKeyAnnounced={announceEventKey}
+        userRoleCodes={currentUserRoleCodes}
+        setlistPosition={activeSetlistIndex >= 0 ? { index: activeSetlistIndex, total: rehearsalSetlist.length } : null}
+        onPrevSong={activeSetlistIndex > 0 ? () => openSetlistSongAt(activeSetlistIndex - 1) : null}
+        onNextSong={activeSetlistIndex >= 0 && activeSetlistIndex < rehearsalSetlist.length - 1 ? () => openSetlistSongAt(activeSetlistIndex + 1) : null}
+        setlistSongs={rehearsalSetlist.map((setlistSong) => {
+          const eventKey = eventKeys[String(setlistSong?.id || '')];
+          const rawKey = eventKey?.targetKey || setlistSong?.originalKey || setlistSong?.key || '';
+          return {
+            id: String(setlistSong?.id || ''),
+            title: setlistSong?.title || '',
+            artist: setlistSong?.artist || '',
+            keyLabel: rawKey ? spellChord(normalizeKeyToAmerican(rawKey), chordSpelling) : '',
+          };
+        })}
+        onOpenSetlistSong={openSetlistSongAt}
       />
     );
   }
@@ -1658,6 +1757,8 @@ export default function EnsayoHub({
           eventId={rehearsalEventId}
           playlistId={String(playlistId || '')}
           onExit={handleLiveModeExit}
+          listedEventKeys={eventKeys}
+          onEventKeyChange={refreshEventKeys}
         />
       </React.Suspense>
     );
@@ -1827,10 +1928,14 @@ export default function EnsayoHub({
               }
 
               // ── Card de Canción normal ──
-              const keyLabel = normalizeKeyToAmerican(song?.originalKey || song?.key || '-');
+              const originalKeyLabel = spellChord(normalizeKeyToAmerican(song?.originalKey || song?.key || '-'), chordSpelling);
+              const eventKey = eventKeys[String(song?.id || '')];
+              const keyLabel = eventKey ? `${spellChord(eventKey.targetKey, chordSpelling)} (original ${originalKeyLabel})` : originalKeyLabel;
               const bpmValue = Number.isFinite(Number(song?.bpm)) ? Math.max(0, Math.round(Number(song.bpm))) : 0;
               const isMetronomeActive = activeMetronomeSongId === song?.id;
               const hasSongAudio = typeof song?.mp3 === 'string' && song.mp3.trim() !== '';
+              // Sin ChordPro no hay nada que ensayar en pantalla: si hay PDF de acordes, se abre ese.
+              const chordsPdfUrl = !String(song?.chordpro || '').trim() ? String(song?.linkAcordes || '').trim() : '';
               const parsedVoices = parseVoiceResources(song?.linkVoces);
               const hasVoiceResources = parsedVoices.hasResources || Boolean(parsedVoices.legacyUrl);
               const voiceLabel = normalizeVoiceLabel(song?.voz);
@@ -2010,6 +2115,20 @@ export default function EnsayoHub({
                         </button>
                       )}
 
+                      {chordsPdfUrl ? (
+                        <a
+                          href={chordsPdfUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(event) => event.stopPropagation()}
+                          className="ui-pressable-soft inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-300/40 bg-emerald-500/10 px-3 text-[12px] font-bold text-emerald-700 shadow-sm transition-all hover:bg-emerald-500/15 hover:text-emerald-800 active:scale-95 dark:border-emerald-300/20 dark:bg-emerald-400/10 dark:text-emerald-200 dark:hover:bg-emerald-400/16 dark:hover:text-emerald-100"
+                          aria-label={`Abrir acordes en PDF de ${song?.title || 'canción'}`}
+                          title="Abrir acordes (PDF)"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          Acordes
+                        </a>
+                      ) : (
                       <button
                         type="button"
                         onClick={(event) => {
@@ -2024,6 +2143,7 @@ export default function EnsayoHub({
                         <ListMusic className="h-3.5 w-3.5" />
                         Ensayar
                       </button>
+                      )}
 
                       {song?.id && (
                         <a
@@ -2224,6 +2344,15 @@ export default function EnsayoHub({
           </div>
         </div>
       )}
+
+      <PdfProgressDialog
+        status={setlistPdfDialog}
+        subject={`Setlist · ${printableSongs.length} ${printableSongs.length === 1 ? 'canción' : 'canciones'}`}
+        errorMessage={setlistPdfDialogError}
+        onShare={setlistPhonePdf ? () => { void deliverPhonePdf(setlistPhonePdf).then((result) => { if (result === 'downloaded') setSetlistPdfDialog('downloaded'); }); } : undefined}
+        onRetry={() => { void generateSetlistPdf(); }}
+        onClose={() => setSetlistPdfDialog(null)}
+      />
 
       {showSetlistPrintModal && setlistPicker && setlistPickerSong && (
         <div

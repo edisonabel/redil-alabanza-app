@@ -47,6 +47,20 @@ export const supportsDesktopExactSeekRoute = (
   )
 );
 
+/** Separate destination decoders need WebCodecs and shared rendering, not a
+ * Chrome-specific foreground seek policy. Desktop Safari supports this too. */
+export const supportsPreparedSectionJump = (capabilities: LiveDirectorBrowserCapabilities) => Boolean(
+  !capabilities.isIOS && !capabilities.isAndroid && capabilities.audioDecoder &&
+  capabilities.sharedArrayBuffer && capabilities.crossOriginIsolated
+);
+
+/** Edited arrangements also prepare their jumps on phones: one extra set of
+ * stem decoders for a few seconds keeps the band in time, where a seek leaves
+ * an audible hole. Callers fall back to that seek if preparation fails. */
+export const supportsArrangementPreparedJump = (capabilities: LiveDirectorBrowserCapabilities) => Boolean(
+  capabilities.audioDecoder && capabilities.sharedArrayBuffer && capabilities.crossOriginIsolated
+);
+
 /**
  * iOS must never degrade a multitrack session to one HTMLMediaElement per stem.
  * Those elements use independent clocks and become expensive and unstable when

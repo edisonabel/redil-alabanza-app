@@ -499,6 +499,7 @@ const buildSongFromRow = async (songRow: any, orderIndex = 0) => {
     mp3: songRow?.mp3 || '',
     linkVoces: voicePayload,
     linkSecuencias: songRow?.link_secuencias || '',
+    linkAcordes: songRow?.link_acordes || '',
     multitrackSession: songRow?.multitrack_session || null,
     chordpro: chordproContent,
     sectionMarkers: rawSectionMarkers,
@@ -512,6 +513,7 @@ let eventData: any = null;
 let playlistSongs: any[] = [];
 let playlistDbId: string | null = null;
 let rosterMembers: any[] = [];
+let currentUserRoleCodes: string[] = [];
 let initialSongVoiceAssignments: Record<string, any> = {};
 let canAssignVoices = false;
 
@@ -640,6 +642,8 @@ if (!routeIsDemo && !isCustomSetlist) {
         rosterMap.set(profileId, existing);
       });
 
+      currentUserRoleCodes = Array.from(new Set(currentUserEventRoleCodes));
+
       const allMembers = Array.from(rosterMap.values()).map((member) => ({
         id: member.id,
         name: member.name,
@@ -711,21 +715,21 @@ if (!routeIsDemo && !isCustomSetlist) {
 
       const playlistQueryWithMarkers = await supabaseSSR
         .from('playlist_canciones')
-        .select('orden, cancion_id, canciones(id, titulo, cantante, tonalidad, bpm, categoria, voz, mp3, voces, link_voces, link_secuencias, chordpro, section_markers, voice_track_anchors, multitrack_session)')
+        .select('orden, cancion_id, canciones(id, titulo, cantante, tonalidad, bpm, categoria, voz, mp3, voces, link_voces, link_secuencias, link_acordes, chordpro, section_markers, voice_track_anchors, multitrack_session)')
         .eq('playlist_id', playlistRow.id)
         .order('orden', { ascending: true });
 
       if (playlistQueryWithMarkers.error) {
         const playlistQueryWithoutVoiceAnchors = await supabaseSSR
           .from('playlist_canciones')
-          .select('orden, cancion_id, canciones(id, titulo, cantante, tonalidad, bpm, categoria, voz, mp3, voces, link_voces, link_secuencias, chordpro, section_markers, multitrack_session)')
+          .select('orden, cancion_id, canciones(id, titulo, cantante, tonalidad, bpm, categoria, voz, mp3, voces, link_voces, link_secuencias, link_acordes, chordpro, section_markers, multitrack_session)')
           .eq('playlist_id', playlistRow.id)
           .order('orden', { ascending: true });
 
         if (playlistQueryWithoutVoiceAnchors.error) {
           const playlistQueryFallback = await supabaseSSR
             .from('playlist_canciones')
-            .select('orden, cancion_id, canciones(id, titulo, cantante, tonalidad, bpm, categoria, voz, mp3, voces, link_voces, link_secuencias, chordpro, multitrack_session)')
+            .select('orden, cancion_id, canciones(id, titulo, cantante, tonalidad, bpm, categoria, voz, mp3, voces, link_voces, link_secuencias, link_acordes, chordpro, multitrack_session)')
             .eq('playlist_id', playlistRow.id)
             .order('orden', { ascending: true });
 
@@ -760,7 +764,8 @@ if (!routeIsDemo && !isCustomSetlist) {
 if (isCustomSetlist && customPlaylistId) {
   const { data: customPlaylist, error: customPlaylistError } = await supabaseSSR
     .from('playlists')
-    .select('id')
+    // '*' y no 'id, created_by': la página sigue abriendo aunque la migración 058 aún no esté aplicada.
+    .select('*')
     .eq('id', customPlaylistId)
     .is('evento_id', null)
     .maybeSingle();
@@ -771,11 +776,14 @@ if (isCustomSetlist && customPlaylistId) {
 
   if (customPlaylist?.id) {
     playlistDbId = String(customPlaylist.id);
-    canEditSetlist = true;
+    // Solo quien la creó o un administrador (migración 058). Los demás la ven y ensayan.
+    const customPlaylistOwner = String((customPlaylist as { created_by?: string | null }).created_by || '');
+    canEditSetlist = Boolean(Astro.locals.perfil?.is_admin)
+      || Boolean(customPlaylistOwner && user?.id && customPlaylistOwner === user.id);
 
     const { data: customItems, error: customItemsError } = await supabaseSSR
       .from('playlist_canciones')
-      .select('orden, cancion_id, canciones(id, titulo, cantante, tonalidad, bpm, categoria, voz, mp3, voces, link_voces, link_secuencias, chordpro, section_markers, voice_track_anchors, multitrack_session)')
+      .select('orden, cancion_id, canciones(id, titulo, cantante, tonalidad, bpm, categoria, voz, mp3, voces, link_voces, link_secuencias, link_acordes, chordpro, section_markers, voice_track_anchors, multitrack_session)')
       .eq('playlist_id', customPlaylist.id)
       .order('orden', { ascending: true });
 
@@ -938,6 +946,7 @@ const resolvedColorTokens = {
       canAssignVoices={canAssignVoices}
       userId={user.id}
       rosterMembers={rosterMembers}
+      currentUserRoleCodes={currentUserRoleCodes}
       initialSongVoiceAssignments={initialSongVoiceAssignments}
       isCustomSetlist={isCustomSetlist}
       shareUrl={customShareUrl}

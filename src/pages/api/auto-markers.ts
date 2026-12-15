@@ -22,6 +22,7 @@ import {
   securityErrorResponse,
   serviceRoleClient,
 } from '../../lib/server/api-security.js';
+import { readBlobWithLimit } from '../../lib/server/read-blob-with-limit';
 
 export const prerender = false;
 
@@ -606,7 +607,7 @@ const downloadAudioBlob = async (rawUrl: string, requestUrl: URL) => {
         try {
           const response = await fetchAudioResponse(candidate, '', 0, controller.signal);
           validateAudioResponse(response);
-          return await response.blob();
+          return await readBlobWithLimit(response, MAX_AUDIO_BYTES, 'Audio excede 25MB (limite actual de la API).');
         } catch (error) {
           lastError = error instanceof Error ? error : new Error(String(error || 'Error descargando Google Drive.'));
         }
@@ -617,7 +618,7 @@ const downloadAudioBlob = async (rawUrl: string, requestUrl: URL) => {
 
     const response = await fetchAudioResponse(targetUrl, '', 0, controller.signal);
     validateAudioResponse(response);
-    return await response.blob();
+    return await readBlobWithLimit(response, MAX_AUDIO_BYTES, 'Audio excede 25MB (limite actual de la API).');
   } finally {
     clearTimeout(timeoutId);
   }

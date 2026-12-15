@@ -68,6 +68,7 @@ function normalizeExplicitCueAnchors(
     return [];
   }
 
+  const cueStartSec = marker.startSec;
   const normalized = (Array.isArray(rawCueMarkers) ? rawCueMarkers : [])
     .map((entry) => {
       if (typeof entry === 'number') return entry;
@@ -77,13 +78,13 @@ function normalizeExplicitCueAnchors(
     })
     .filter((value) => Number.isFinite(value))
     .map((value) => Number(value))
-    .filter((value) => value > marker.startSec && value < marker.endSec)
+    .filter((value) => value > cueStartSec && value < marker.endSec)
     .sort((left, right) => left - right)
     .filter((value, index, source) => index === 0 || Math.abs(value - source[index - 1]) >= 0.75);
 
   if (normalized.length === 0) return [];
 
-  if (normalized.length >= cueCount && Math.abs(normalized[0] - marker.startSec) <= 1) {
+  if (normalized.length >= cueCount && Math.abs(normalized[0] - cueStartSec) <= 1) {
     return normalized.slice(1, cueCount);
   }
 
@@ -108,16 +109,17 @@ function buildCueTimingWindows(
     return rawCueGroups.map(() => ({ startSec: null, endSec: null }));
   }
 
-  const totalDuration = marker.endSec - marker.startSec;
+  const cueStartSec = marker.startSec;
+  const totalDuration = marker.endSec - cueStartSec;
   if (totalDuration <= 0 || rawCueGroups.length === 0) {
-    return rawCueGroups.map(() => ({ startSec: marker.startSec, endSec: marker.endSec }));
+    return rawCueGroups.map(() => ({ startSec: cueStartSec, endSec: marker.endSec }));
   }
 
   const cueWeights = rawCueGroups.map((group) => estimateCueWeight(group));
   const explicitAnchors = normalizeExplicitCueAnchors(marker?.cueMarkers, marker, rawCueGroups.length);
 
   if (explicitAnchors.length > 0) {
-    const fixedStarts = [marker.startSec, ...explicitAnchors].slice(0, rawCueGroups.length);
+    const fixedStarts = [cueStartSec, ...explicitAnchors].slice(0, rawCueGroups.length);
     const explicitWindowCount = Math.max(0, fixedStarts.length - 1);
     const explicitWindows = [];
 
@@ -132,7 +134,7 @@ function buildCueTimingWindows(
       return explicitWindows.slice(0, rawCueGroups.length);
     }
 
-    const tailStart = fixedStarts[fixedStarts.length - 1] ?? marker.startSec;
+    const tailStart = fixedStarts[fixedStarts.length - 1] ?? cueStartSec;
     const tailGroups = rawCueGroups.slice(explicitWindowCount);
     const tailWeights = cueWeights.slice(explicitWindowCount);
     const tailDuration = Math.max(0, marker.endSec - tailStart);
@@ -176,15 +178,15 @@ function buildCueTimingWindows(
   if (!Number.isFinite(totalWeight) || totalWeight <= 0) {
     const equalDuration = totalDuration / rawCueGroups.length;
     return rawCueGroups.map((_, index) => ({
-      startSec: marker.startSec + equalDuration * index,
+      startSec: cueStartSec + equalDuration * index,
       endSec:
         index === rawCueGroups.length - 1
           ? marker.endSec
-          : marker.startSec + equalDuration * (index + 1),
+          : cueStartSec + equalDuration * (index + 1),
     }));
   }
 
-  let cursor = marker.startSec;
+  let cursor = cueStartSec;
   return rawCueGroups.map((_, index) => {
     const startSec = cursor;
     const sliceDuration =
@@ -320,7 +322,6 @@ export function splitSectionIntoCues(
   }
 
   const cueTimings = buildCueTimingWindows(rawCueGroups, marker);
-
   return rawCueGroups.map((group, cueIndex) => ({
     id: `${songId}-s${sectionIndex}-c${cueIndex}`,
     type: 'lyrics' as const,

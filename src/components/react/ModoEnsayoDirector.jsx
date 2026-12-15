@@ -1,30 +1,44 @@
+import { createLiveDirectorSaveQueue } from '../../utils/liveDirectorSaveQueue';
+import { getLiveDirectorSongArtworkUrl } from '../../utils/songArtwork.js';
+import { applyBetaSongCalibration, applyBetaSessionCalibration, betaClickGrid } from '../../utils/liveDirectorBetaCalibration';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { screenWakeLockService } from '../../services/ScreenWakeLockService';
 import { LiveDirectorView } from './LiveDirectorView';
 import { useLiveDirectorSyncTransmitter } from '../../hooks/useLiveDirectorSyncTransmitter';
+import { resolveFetchableAudioUrl } from '../../lib/audio-playback';
 import {
   buildLiveDirectorSectionsFromMarkers,
   normalizePersistedLiveDirectorSession,
+  resolveLiveDirectorSessionSections,
+  shouldRefreshLiveDirectorSession,
 } from '../../utils/liveDirectorSongSession';
-import { fetchLiveDirectorSongSession } from '../../utils/liveDirectorUploadClient';
+import {
+  readEventArrangementForRehearsal,
+  readEventMixForRehearsal,
+  readSongSessionForRehearsal,
+} from '../../utils/rehearsalDeviceData';
 import {
   applyLiveDirectorEventMix,
-  fetchLiveDirectorEventMix,
+  buildLiveDirectorEventMix,
+  clearPendingLiveDirectorEventMixIfMatching,
+  fetchLiveDirectorEventMixPermission,
   liveDirectorEventMixSignature,
   normalizeLiveDirectorEventMix,
   readPendingLiveDirectorEventMix,
-  retryPendingLiveDirectorEventMix,
   saveLiveDirectorEventMix,
   stagePendingLiveDirectorEventMix,
 } from '../../utils/liveDirectorEventMix';
 import { getPadUrlForSongKey } from '../../utils/padAudio';
+import { applyEventKey, clearEventKey, discardUnfinishedEventKey, EVENT_KEY_MP3_ID, isEventKeyFresh, isTransposableTrack, parseSongKey, readEventKey, requestEventKeyUpload, saveEventKey } from '../../utils/liveDirectorEventKey';
 import {
   isNativeLiveDirectorEngineAvailable,
   NativeLiveDirectorEngine,
 } from '../../services/NativeLiveDirectorEnginePlugin';
 import { shouldRunLiveDirectorFullFileWebPrewarm } from '../../utils/liveDirectorPreloadPolicy';
 import { parseChordProMetadata } from '../../utils/chordProAuthoring.js';
+import { sheetSectionIndexAtTime } from '../../utils/sheetSectionAlignment';
+import { nextAnnouncedSection } from '../../utils/liveSectionLead.js';
 import {
   buildLiveDirectorFallbackTempoConfig,
   createLiveDirectorManualSong,
@@ -223,10 +237,10 @@ const resolveSongSession = (song, sessionOverride = null) => {
   const songId = resolveSongId(song);
   const songTitle = String(song?.title || song?.titulo || '').trim();
 
-  return normalizePersistedLiveDirectorSession(sessionOverride || song?.multitrackSession || null, {
+  return applyBetaSessionCalibration(songId, normalizePersistedLiveDirectorSession(sessionOverride || song?.multitrackSession || null, {
     songId,
     songTitle,
-  }) || buildLegacySequenceSession(song);
+  }) || buildLegacySequenceSession(song));
 };
 
 const buildSongCacheUrls = (song, sessionOverride = null) => {
@@ -305,40 +319,6 @@ const findNextPreloadableSong = (songs, startIndex, sessionOverrides) => {
   return { song: null, songId: '' };
 };
 
-const buildSessionTrackSignature = (session) => (
-  Array.isArray(session?.tracks)
-    ? session.tracks
-      .map((track) => [
-        String(track?.id || '').trim(),
-        String(track?.url || '').trim(),
-        track?.enabled !== false ? '1' : '0',
-        Number.isFinite(Number(track?.volume)) ? Number(track.volume).toFixed(4) : '1',
-        track?.isMuted ? '1' : '0',
-        String(track?.outputRoute || '').trim(),
-      ].join(':'))
-      .join('|')
-    : ''
-);
-
-const shouldUseFetchedSession = (currentSession, fetchedSession) => {
-  if (!fetchedSession?.tracks?.length) {
-    return false;
-  }
-
-  if (!currentSession?.tracks?.length) {
-    return true;
-  }
-
-  const currentUpdatedAt = String(currentSession?.updatedAt || '').trim();
-  const fetchedUpdatedAt = String(fetchedSession?.updatedAt || '').trim();
-
-  if (currentUpdatedAt && fetchedUpdatedAt && currentUpdatedAt === fetchedUpdatedAt) {
-    return false;
-  }
-
-  return buildSessionTrackSignature(currentSession) !== buildSessionTrackSignature(fetchedSession);
-};
-
 const cacheUrlIfNeeded = async (cache, url, signal) => {
   const cached = await cache.match(url);
   if (cached) {
@@ -354,7 +334,7 @@ const cacheUrlIfNeeded = async (cache, url, signal) => {
   return 'skipped';
 };
 
-const buildQueueSongs = (songs) =>
+const buildQueueSongs = (songs, listedEventKeys = {}) =>
   songs
     .map((song) => ({
       id: resolveSongId(song),
@@ -363,10 +343,11 @@ const buildQueueSongs = (songs) =>
         ? [
           `${Math.round(Number(song?.bpm) || 0)} BPM`,
           getManualMeterLabel(song.manualTempo),
-          String(song?.originalKey || song?.key || '').trim(),
+          String(listedEventKeys[resolveSongId(song)]?.targetKey || song?.originalKey || song?.key || '').trim(),
         ].filter(Boolean).join(' · ')
-        : [String(song?.artist || '').trim(), String(song?.originalKey || song?.key || '').trim()].filter(Boolean).join(' · '),
+        : [String(song?.artist || '').trim(), String(listedEventKeys[resolveSongId(song)]?.targetKey || song?.originalKey || song?.key || '').trim()].filter(Boolean).join(' · '),
       mp3: String(song?.mp3 || '').trim(),
+      artworkUrl: getLiveDirectorSongArtworkUrl(song),
       kind: String(song?.kind || '').trim() || undefined,
       manualTempo: isManualTempoSong(song) ? song.manualTempo : undefined,
     }));
@@ -377,6 +358,8 @@ export default function ModoEnsayoDirector({
   eventId = '',
   playlistId = '',
   onExit,
+  listedEventKeys = {},
+  onEventKeyChange,
 }) {
   const realEnsayoSongs = useMemo(
     () =>
@@ -385,7 +368,7 @@ export default function ModoEnsayoDirector({
         const hasSession = Boolean(song?.multitrackSession?.tracks?.length);
         const hasLegacySequence = Boolean(buildLegacySequenceSession(song)?.tracks?.length);
         return hasMp3 || hasSession || hasLegacySequence;
-      }),
+      }).map(applyBetaSongCalibration),
     [playlist],
   );
   const manualSongStorageScope = useMemo(
@@ -406,9 +389,17 @@ export default function ModoEnsayoDirector({
     [realEnsayoSongs, visibleManualSongs],
   );
   const [activeSongIndex, setActiveSongIndex] = useState(0);
+  const [autoPlayRequest, setAutoPlayRequest] = useState(null);
   const [downloadStatus, setDownloadStatus] = useState({ active: false, progress: 0, total: 0, done: false });
-  const [padVolume, setPadVolume] = useState(0.42);
   const [sessionOverrides, setSessionOverrides] = useState({});
+  const [mixPermission, setMixPermission] = useState({ eventId: '', allowed: false });
+  const canSaveEventMix = mixPermission.eventId === eventId && mixPermission.allowed;
+  useEffect(() => {
+    let cancelled = false;
+    setMixPermission({ eventId: '', allowed: false });
+    if (eventId) void fetchLiveDirectorEventMixPermission(eventId).then(allowed => { if (!cancelled) setMixPermission({ eventId, allowed }); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [eventId]);
   const [eventMixOverrides, setEventMixOverrides] = useState({});
   const [eventMixLoadedSongIds, setEventMixLoadedSongIds] = useState(() => new Set());
   const [eventMixSaveStates, setEventMixSaveStates] = useState({});
@@ -423,11 +414,12 @@ export default function ModoEnsayoDirector({
   const autoCacheStartedRef = useRef(false);
   const prewarmedSongIdsRef = useRef(new Set());
   const prewarmInFlightUrlsRef = useRef(new Set());
-  const eventMixSaveQueueRef = useRef(Promise.resolve());
+  const eventMixSaveQueueRef = useRef(null);
   const eventMixSaveVersionsRef = useRef({});
   const eventMixStatusTimersRef = useRef(new Map());
   const eventMixRetryTimerRef = useRef(null);
   const queueSelectionTokenRef = useRef(0);
+  useEffect(() => { queueSelectionTokenRef.current += 1; setAutoPlayRequest(null); }, [eventId]);
   const takeoverCancelButtonRef = useRef(null);
   const {
     broadcastState,
@@ -466,13 +458,18 @@ export default function ModoEnsayoDirector({
   const activeEventMix = activePersistedSongId
     ? eventMixOverrides[activePersistedSongId] || null
     : null;
+  // Tono de esta canción en este evento (copia transportada; la original no se toca).
+  const [eventKeys, setEventKeys] = useState({});
+  const eventKeyState = activePersistedSongId ? eventKeys[activePersistedSongId] : null;
+  const activeEventKey = eventKeyState?.key || null;
+  const activeSourceSession = useMemo(() => resolveSongSession(activeSong, activeSongSessionSource), [activeSong, activeSongSessionSource]);
   const activeSongSession = useMemo(
-    () => applyLiveDirectorEventMix(
-      resolveSongSession(activeSong, activeSongSessionSource),
-      activeEventMix,
-    ),
-    [activeEventMix, activeSong, activePersistedSongId, activeSongSessionSource],
+    () => applyEventKey(applyLiveDirectorEventMix(activeSourceSession, activeEventMix), activeEventKey),
+    [activeEventMix, activeSourceSession, activeEventKey],
   );
+  const activeKeyApplied = isEventKeyFresh(activeSourceSession, activeEventKey);
+  // Se anuncia en la transmisión solo cuando ya se sabe el tono de la canción activa.
+  const announcedEventKey = eventKeyState ? (activeKeyApplied ? activeEventKey.targetKey : '') : undefined;
   const activeSongHasSequence = hasPlayableLiveDirectorSession(activeSongSession);
   const activeSongMeter = useMemo(() => (
     String(activeSong?.meter || activeSong?.metrica || '').trim()
@@ -498,12 +495,12 @@ export default function ModoEnsayoDirector({
   const activeSongSections = useMemo(
     () => activeSongIsManual
       ? []
-      : buildLiveDirectorSectionsFromMarkers(activeSong?.sectionMarkers || []) || undefined,
-    [activeSong?.sectionMarkers, activeSongIsManual],
+      : resolveLiveDirectorSessionSections(activeSongSession, buildLiveDirectorSectionsFromMarkers(activeSong?.sectionMarkers || [])) || undefined,
+    [activeSong?.sectionMarkers, activeSongSession, activeSongIsManual],
   );
   const queueSongs = useMemo(
-    () => buildQueueSongs(ensayoSongs),
-    [ensayoSongs],
+    () => buildQueueSongs(ensayoSongs, listedEventKeys),
+    [ensayoSongs, listedEventKeys],
   );
   const remainingManualSongSlots = getRemainingManualSongSlots(
     realEnsayoSongs.length,
@@ -541,6 +538,60 @@ export default function ModoEnsayoDirector({
   }, [broadcastState, downloadStatus.active, downloadStatus.done, downloadStatus.progress, downloadStatus.total]);
 
   const hasEventMixContext = Boolean(String(eventId || '').trim() && String(playlistId || '').trim());
+  useEffect(() => {
+    if (!hasEventMixContext || !activePersistedSongId) return undefined;
+    let cancelled = false;
+    void readEventKey(eventId, activePersistedSongId).then(state => { if (!cancelled) setEventKeys(previous => ({ ...previous, [activePersistedSongId]: state })); });
+    return () => { cancelled = true; };
+  }, [hasEventMixContext, eventId, activePersistedSongId]);
+  const songOriginalKey = String(activeSong?.originalKey || activeSong?.key || '').trim();
+  const eventKeyControl = useMemo(() => {
+    const tracks = activeSourceSession?.tracks || [];
+    // El permiso lo decide el servidor; quien no lo tiene no ve el control.
+    if (!hasEventMixContext || !eventKeyState?.canEdit || !parseSongKey(songOriginalKey) || !tracks.length) return null;
+    const moved = tracks.filter(isTransposableTrack), songId = activePersistedSongId;
+    if (!moved.length) return null;
+    const songMp3 = String(activeSong?.mp3 || '').trim();
+    return {
+      originalKey: songOriginalKey, eventKey: activeKeyApplied ? activeEventKey : null,
+      moved: [...moved.map(track => track.name || track.id), ...(songMp3 ? ['MP3 de ensayo'] : [])], kept: tracks.filter(track => !isTransposableTrack(track)).map(track => track.name || track.id),
+      onRestore: async () => { await clearEventKey(eventId, songId); setEventKeys(previous => ({ ...previous, [songId]: { ...previous[songId], key: null } })); onEventKeyChange?.(); },
+      onPrepare: async (semitones, targetKey, onProgress, signal) => {
+        const { transposeTracks } = await import('../../utils/eventKeyProcessor');
+        const uploaded = [], total = moved.length + (songMp3 ? 1 : 0);
+        const upload = async (track, m4a) => {
+          const { uploadUrl, key } = await requestEventKeyUpload(eventId, songId, semitones, track.id);
+          const response = await fetch(uploadUrl, { method: 'PUT', body: m4a, headers: { 'Content-Type': 'audio/mp4' }, signal });
+          if (!response.ok) throw new Error(`No se pudo subir la pista «${track.name || track.id}».`);
+          return key;
+        };
+        let mp3 = null;
+        try {
+          await transposeTracks(moved, semitones, { signal, onProgress: progress => onProgress({ ...progress, total }), deliver: async (track, m4a) => {
+            uploaded.push({ id: track.id, key: await upload(track, m4a), sourceUrl: track.url });
+          } });
+          // El MP3 va de último y no detiene el cambio: si falla, la secuencia cambia igual y el MP3 suena original.
+          if (songMp3) {
+            const url = resolveFetchableAudioUrl(songMp3, { origin: window.location.origin, preferSameOrigin: true });
+            await transposeTracks([{ id: EVENT_KEY_MP3_ID, name: 'MP3 de ensayo', url }], semitones, {
+              signal, onProgress: progress => onProgress({ ...progress, index: moved.length, total }),
+              deliver: async (track, m4a) => { mp3 = { key: await upload(track, m4a), sourceUrl: songMp3 }; },
+            }).catch((error) => {
+              if (signal?.aborted) throw error;
+              console.warn('[ModoEnsayoDirector] No se pudo transportar el MP3.', error);
+            });
+          }
+          const key = await saveEventKey(eventId, songId, { semitones, targetKey, originalKey: songOriginalKey, tracks: uploaded, mp3 });
+          setEventKeys(previous => ({ ...previous, [songId]: { ...previous[songId], key } }));
+          onEventKeyChange?.();
+        } catch (error) {
+          // Nada a medias en R2: el tono que ya estaba sigue sonando.
+          if (uploaded.length || mp3) await discardUnfinishedEventKey(eventId, songId);
+          throw error;
+        }
+      },
+    };
+  }, [activeSourceSession, activeEventKey, activeKeyApplied, activeSong?.mp3, eventKeyState?.canEdit, hasEventMixContext, songOriginalKey, eventId, activePersistedSongId]);
   const activeEventMixSaveStatus = eventMixSaveStates[activePersistedSongId] || 'idle';
   const isActiveEventMixLoading = Boolean(
     hasEventMixContext
@@ -575,14 +626,14 @@ export default function ModoEnsayoDirector({
 
     const refreshPersistedSession = async () => {
       try {
-        const fetchedSession = await fetchLiveDirectorSongSession(activePersistedSongId);
+        const fetchedSession = (await readSongSessionForRehearsal(activePersistedSongId)).value;
         if (cancelled || !fetchedSession?.tracks?.length) {
           return;
         }
 
         setSessionOverrides((previous) => {
           const currentSession = previous[activePersistedSongId] || activeSong?.multitrackSession || null;
-          if (!shouldUseFetchedSession(currentSession, fetchedSession)) {
+          if (!shouldRefreshLiveDirectorSession(currentSession, fetchedSession)) {
             return previous;
           }
 
@@ -598,10 +649,16 @@ export default function ModoEnsayoDirector({
       }
     };
 
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void refreshPersistedSession();
+    };
     void refreshPersistedSession();
-
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
   }, [activePersistedSongId, activeSong?.multitrackSession]);
 
@@ -613,10 +670,10 @@ export default function ModoEnsayoDirector({
       || eventMixLoadedSongIds.has(activePersistedSongId)
     ) return;
 
-    const pending = readPendingLiveDirectorEventMix({
+    const pending = canSaveEventMix ? readPendingLiveDirectorEventMix({
       eventId,
       songId: activePersistedSongId,
-    });
+    }) : null;
     if (pending?.mix) {
       setEventMixOverrides((previous) => ({
         ...previous,
@@ -633,8 +690,8 @@ export default function ModoEnsayoDirector({
     }
 
     let cancelled = false;
-    void fetchLiveDirectorEventMix({ eventId, songId: activePersistedSongId })
-      .then((fetchedMix) => {
+    void readEventMixForRehearsal(eventId, activePersistedSongId)
+      .then(({ value: fetchedMix }) => {
         if (cancelled || !fetchedMix) return;
         setEventMixOverrides((previous) => {
           const currentMix = previous[activePersistedSongId] || null;
@@ -663,7 +720,7 @@ export default function ModoEnsayoDirector({
     return () => {
       cancelled = true;
     };
-  }, [activePersistedSongId, activeSongHasSequence, eventId, eventMixLoadedSongIds, hasEventMixContext]);
+  }, [activePersistedSongId, activeSongHasSequence, eventId, eventMixLoadedSongIds, hasEventMixContext, canSaveEventMix]);
 
   useEffect(() => {
     screenWakeLockService.setRequested('modo-ensayo-director', true);
@@ -839,53 +896,45 @@ export default function ModoEnsayoDirector({
     let cancelled = false;
 
     const prewarmNextSong = async () => {
-      await wait(NEXT_SONG_WEB_PRELOAD_START_DELAY_MS, abortController.signal);
-
-      const preloadTracks = buildSongPreloadTracks(nextSong, sessionOverrides[nextSongId], {
-        limit: NEXT_SONG_WEB_PRELOAD_TRACK_LIMIT,
-        includePad: true,
-      });
-      const urls = Array.from(new Set(preloadTracks.map((track) => track.url).filter(Boolean)));
-      if (urls.length === 0) {
-        prewarmedSongIdsRef.current.add(nextSongId);
-        return;
-      }
-
+      const ownedUrls = [];
       try {
+        await wait(NEXT_SONG_WEB_PRELOAD_START_DELAY_MS, abortController.signal);
+        const preloadTracks = buildSongPreloadTracks(nextSong, sessionOverrides[nextSongId], {
+          limit: NEXT_SONG_WEB_PRELOAD_TRACK_LIMIT,
+          includePad: true,
+        });
+        const urls = Array.from(new Set(preloadTracks.map((track) => track.url).filter(Boolean)));
+        if (urls.length === 0) return;
+
         const cache = await window.caches.open(CACHE_NAME);
         const urlsToWarm = urls.filter((url) => !prewarmInFlightUrlsRef.current.has(url));
+        if (urlsToWarm.length === 0) return;
+        ownedUrls.push(...urlsToWarm);
+        ownedUrls.forEach((url) => prewarmInFlightUrlsRef.current.add(url));
 
-        if (urlsToWarm.length === 0) {
-          return;
-        }
-
-        urlsToWarm.forEach((url) => prewarmInFlightUrlsRef.current.add(url));
-
+        let allSucceeded = urlsToWarm.length === urls.length;
         for (const url of urlsToWarm) {
-          if (cancelled || abortController.signal.aborted) {
-            return;
-          }
-
+          if (cancelled || abortController.signal.aborted) return;
           try {
-            await cacheUrlIfNeeded(cache, url, abortController.signal);
+            const result = await cacheUrlIfNeeded(cache, url, abortController.signal);
+            if (result !== 'hit' && result !== 'stored') allSucceeded = false;
           } catch (error) {
+            allSucceeded = false;
             if (!abortController.signal.aborted) {
               console.warn('[ModoEnsayoDirector] No se pudo precalentar la siguiente cancion.', url, error);
             }
-          } finally {
-            prewarmInFlightUrlsRef.current.delete(url);
           }
-
           await wait(NEXT_SONG_WEB_PRELOAD_GAP_MS, abortController.signal);
         }
-
-        if (!cancelled) {
+        if (!cancelled && !abortController.signal.aborted && allSucceeded) {
           prewarmedSongIdsRef.current.add(nextSongId);
         }
       } catch (error) {
         if (!abortController.signal.aborted) {
           console.warn('[ModoEnsayoDirector] Fallo el prewarm de la siguiente cancion.', error);
         }
+      } finally {
+        ownedUrls.forEach((url) => prewarmInFlightUrlsRef.current.delete(url));
       }
     };
 
@@ -897,8 +946,22 @@ export default function ModoEnsayoDirector({
     };
   }, [ensayoSongs, safeActiveSongIndex, sessionOverrides]);
 
+  const liveSheetSectionAtRef = useRef(() => -1);
+  liveSheetSectionAtRef.current = (songId, time) => {
+    const song = ensayoSongs.find(item => String(resolveSongId(item)) === String(songId));
+    const sheetNames = (Array.isArray(song?.sections) ? song.sections : []).map(section => section?.name || '');
+    if (!song || !sheetNames.length) return -1;
+    const session = resolveSongSession(song, sessionOverrides[songId] || null);
+    const markers = Array.isArray(session?.sectionMarkers) && session.sectionMarkers.length
+      ? session.sectionMarkers
+      : song.sectionMarkers;
+    return sheetSectionIndexAtTime(Array.isArray(markers) ? markers : [], sheetNames, Number(time) || 0);
+  };
+  const pushLiveSnapshotRef = useRef(null);
+  const lastImmediateLivePushRef = useRef(0);
   useEffect(() => {
     if (!isBroadcasting || !activePersistedSongId) {
+      pushLiveSnapshotRef.current = null;
       return;
     }
 
@@ -908,28 +971,109 @@ export default function ModoEnsayoDirector({
         return;
       }
 
+      // Musicians read the lyric sheet: announce its section (same kind + order rule as
+      // Ensayo), never the REAPER marker number, which counts halves and extra verses.
+      const sheetSectionIndex = liveSheetSectionAtRef.current(snapshot.songId, snapshot.currentTime);
+      // Receivers count down to the next lyric section on their own clock and switch a
+      // little before it, so the change never arrives late (see liveSectionLead).
+      const staleSec = Number.isFinite(snapshot.capturedAt) ? Math.max(0, (performance.now() - snapshot.capturedAt) / 1000) : 0;
+      const next = snapshot.isPlaying && sheetSectionIndex >= 0
+        ? nextAnnouncedSection(
+          (snapshot.upcoming || []).map(entry => ({ ...entry, inSec: entry.inSec - staleSec })),
+          sheetSectionIndex,
+          time => liveSheetSectionAtRef.current(snapshot.songId, time),
+        )
+        : null;
       sendSectionChange({
         songId: snapshot.songId,
-        sectionIndex: snapshot.sectionIndex,
+        sectionIndex: sheetSectionIndex >= 0 ? sheetSectionIndex : snapshot.sectionIndex,
+        sheetAligned: sheetSectionIndex >= 0,
+        ...(next ? { nextSectionIndex: next.sectionIndex, nextSectionInSec: Math.round(next.inSec * 1000) / 1000 } : {}),
         currentTime: snapshot.currentTime,
         currentTimeRaw: snapshot.currentTimeRaw,
         sectionOffsetSeconds: snapshot.sectionOffsetSeconds || 0,
         isPlaying: snapshot.isPlaying,
+        ...(String(snapshot.songId) === activePersistedSongId ? { eventKeyTarget: announcedEventKey } : {}),
       }).catch((error) => {
         console.warn('[ModoEnsayoDirector] Sync broadcast failed.', error);
       });
     };
 
+    pushLiveSnapshotRef.current = pushSnapshot;
     pushSnapshot();
     const heartbeat = window.setInterval(pushSnapshot, 1500);
-    return () => window.clearInterval(heartbeat);
-  }, [activePersistedSongId, isBroadcasting, sendSectionChange]);
+    return () => {
+      pushLiveSnapshotRef.current = null;
+      window.clearInterval(heartbeat);
+    };
+  }, [activePersistedSongId, announcedEventKey, isBroadcasting, sendSectionChange]);
 
   const handlePlaybackSnapshot = useCallback((snapshot) => {
+    const previous = playbackSnapshotRef.current;
     playbackSnapshotRef.current = snapshot;
+    // A section change, play/pause or a seek goes out at once, not at the next heartbeat.
+    const expectedTime = previous.isPlaying && Number.isFinite(previous.capturedAt) && Number.isFinite(snapshot.capturedAt)
+      ? previous.currentTime + (snapshot.capturedAt - previous.capturedAt) / 1000
+      : previous.currentTime;
+    const changed = previous.songId === snapshot.songId && (
+      previous.sectionIndex !== snapshot.sectionIndex
+      || previous.isPlaying !== snapshot.isPlaying
+      || Math.abs(snapshot.currentTime - expectedTime) > 0.75
+    );
+    const now = performance.now();
+    if (changed && now - lastImmediateLivePushRef.current > 200) {
+      lastImmediateLivePushRef.current = now;
+      pushLiveSnapshotRef.current?.();
+    }
   }, []);
 
-  const handleQueueSongSelect = useCallback((songId) => {
+  const handleCancelAutoPlay = useCallback(() => {
+    queueSelectionTokenRef.current += 1;
+    setAutoPlayRequest(null);
+  }, []);
+  const handleAutoPlayHandled = useCallback((token) => {
+    setAutoPlayRequest(previous => previous?.token === token ? null : previous);
+  }, []);
+  const prepareQueueSong = useCallback(async (songId) => {
+    const sourceSelection=queueSelectionTokenRef.current;
+    const song = ensayoSongs.find(item => resolveSongId(item) === songId);
+    if (!song || isManualTempoSong(song)) throw new Error('Elige una canción con stems para el cambio al compás.');
+    const [{value: fetchedSession}, {value: fetchedMix}] = await Promise.all([
+      readSongSessionForRehearsal(songId),
+      hasEventMixContext ? readEventMixForRehearsal(eventId,songId) : Promise.resolve({value:null}),
+    ]);
+    if(queueSelectionTokenRef.current!==sourceSelection)throw new DOMException('Cambió la selección.','AbortError');
+    const session = resolveSongSession(song,fetchedSession || sessionOverrides[songId]);
+    const mix = readPendingLiveDirectorEventMix({eventId,songId})?.mix || (eventMixSaveQueueRef.current?.isPending(songId) ? eventMixOverrides[songId] : fetchedMix || eventMixOverrides[songId]);
+    if (!hasPlayableLiveDirectorSession(session)) throw new Error('Esta canción todavía no tiene stems preparados.');
+    setSessionOverrides(previous => ({...previous,[songId]:session}));
+    if (mix) setEventMixOverrides(previous => ({...previous,[songId]:mix}));
+    setEventMixLoadedSongIds(previous => new Set([...previous,songId]));
+    const keyState = hasEventMixContext ? await readEventKey(eventId,songId) : null;
+    if (keyState) setEventKeys(previous => ({...previous,[songId]:keyState}));
+    return applyEventKey(applyLiveDirectorEventMix(session,mix),keyState?.key);
+  },[ensayoSongs,sessionOverrides,eventMixOverrides,hasEventMixContext,eventId]);
+
+  // Saving the rehearsal on the device reads each song's enabled stems with its
+  // event mix, without selecting it or touching the saved mixes.
+  const resolveQueueSongTracks = useCallback(async (songId) => {
+    const song = ensayoSongs.find(item => resolveSongId(item) === songId);
+    if (!song || isManualTempoSong(song)) return [];
+    // These reads also refresh the device copy of session, mix and arrangement.
+    const [{value: fetchedSession}, {value: fetchedMix}] = await Promise.all([
+      readSongSessionForRehearsal(songId),
+      hasEventMixContext ? readEventMixForRehearsal(eventId,songId) : Promise.resolve({value:null}),
+      eventId ? readEventArrangementForRehearsal(eventId,songId).catch(() => null) : Promise.resolve(null),
+    ]);
+    const session = resolveSongSession(song,fetchedSession || sessionOverrides[songId]);
+    if (!hasPlayableLiveDirectorSession(session)) return [];
+    const mix = readPendingLiveDirectorEventMix({eventId,songId})?.mix || eventMixOverrides[songId] || fetchedMix;
+    const keyState = hasEventMixContext ? await readEventKey(eventId,songId) : null;
+    return applyEventKey(applyLiveDirectorEventMix(session,mix),keyState?.key).tracks.filter(track => track.enabled !== false);
+  },[ensayoSongs,sessionOverrides,eventMixOverrides,hasEventMixContext,eventId]);
+
+  const handleQueueSongSelect = useCallback((songId, options) => {
+    setAutoPlayRequest(null);
     const nextSongId = String(songId || '').trim();
     const nextIndex = ensayoSongs.findIndex((song) => resolveSongId(song) === nextSongId);
     if (nextIndex === -1) {
@@ -955,36 +1099,11 @@ export default function ModoEnsayoDirector({
     const selectionToken = queueSelectionTokenRef.current + 1;
     queueSelectionTokenRef.current = selectionToken;
 
-    if (!hasEventMixContext || eventMixLoadedSongIds.has(nextSongId)) {
-      setActiveSongIndex(nextIndex);
-      return;
-    }
-
-    void (async () => {
-      let fetchedMix = null;
-
-      try {
-        fetchedMix = await fetchLiveDirectorEventMix({ eventId, songId: nextSongId });
-      } catch (error) {
-        console.warn('[ModoEnsayoDirector] No se pudo preparar la mezcla de la siguiente cancion.', error);
-      }
-
-      if (queueSelectionTokenRef.current !== selectionToken) {
-        return;
-      }
-
-      if (fetchedMix) {
-        setEventMixOverrides((previous) => ({ ...previous, [nextSongId]: fetchedMix }));
-      }
-      setEventMixLoadedSongIds((previous) => {
-        if (previous.has(nextSongId)) return previous;
-        const next = new Set(previous);
-        next.add(nextSongId);
-        return next;
-      });
-      setActiveSongIndex(nextIndex);
-    })();
-  }, [ensayoSongs, eventId, eventMixLoadedSongIds, hasEventMixContext, sessionOverrides]);
+    // Select immediately. The session preparation gate waits for its mix while
+    // the selected card and loading state already acknowledge the tap.
+    setAutoPlayRequest(options?.autoPlay && hasEventMixContext ? { songId: nextSongId, token: selectionToken } : null);
+    setActiveSongIndex(nextIndex);
+  }, [ensayoSongs, hasEventMixContext, sessionOverrides]);
 
   const handleAddManualSong = useCallback((input) => {
     if (getRemainingManualSongSlots(realEnsayoSongs.length, manualSongs.length) <= 0) {
@@ -1044,26 +1163,31 @@ export default function ModoEnsayoDirector({
     }));
   }, []);
 
-  const enqueueEventMixSave = useCallback((songId, mix, recoverPending = false) => {
-    const saveTask = eventMixSaveQueueRef.current
-      .catch(() => undefined)
-      .then(() => recoverPending
-        ? retryPendingLiveDirectorEventMix({ eventId, songId })
-        : saveLiveDirectorEventMix({ eventId, songId, mix }));
-
-    eventMixSaveQueueRef.current = saveTask.then(
-      () => undefined,
-      () => undefined,
-    );
-    return saveTask;
-  }, [eventId]);
+  const eventMixSaveQueue = useMemo(() => createLiveDirectorSaveQueue({
+    save: (songId, mix) => saveLiveDirectorEventMix({ eventId, songId, mix }),
+    signature: liveDirectorEventMixSignature,
+  }), [eventId]);
+  eventMixSaveQueueRef.current = eventMixSaveQueue;
+  useEffect(() => () => eventMixSaveQueue.flush(activePersistedSongId), [eventMixSaveQueue, activePersistedSongId]);
+  useEffect(() => () => eventMixSaveQueue.flush(), [eventMixSaveQueue]);
+  useEffect(() => {
+    const flush = () => eventMixSaveQueue.flush();
+    window.addEventListener('pagehide', flush);
+    return () => window.removeEventListener('pagehide', flush);
+  }, [eventMixSaveQueue]);
+  const enqueueEventMixSave = useCallback((songId, mix, immediate = false) => (
+    eventMixSaveQueue.enqueue(songId, mix, immediate)
+  ), [eventMixSaveQueue]);
 
   const markEventMixSaveSucceeded = useCallback((songId, version, savedMix) => {
     if (Number(eventMixSaveVersionsRef.current[songId] || 0) !== version) return;
 
-    if (savedMix) {
-      setEventMixOverrides((previous) => ({ ...previous, [songId]: savedMix }));
-    }
+    // A coalesced snapshot may already be confirmed without another request.
+    // Clear its local recovery record only if it is still the latest edit.
+    if (savedMix) clearPendingLiveDirectorEventMixIfMatching({
+      eventId, songId, signature: liveDirectorEventMixSignature(savedMix),
+    });
+    // Confirm persistence without reapplying faders during the next gesture.
     setEventMixSaveStates((previous) => ({ ...previous, [songId]: 'saved' }));
 
     const existingTimer = eventMixStatusTimersRef.current.get(songId);
@@ -1074,7 +1198,7 @@ export default function ModoEnsayoDirector({
       setEventMixSaveStates((previous) => ({ ...previous, [songId]: 'idle' }));
     }, 2400);
     eventMixStatusTimersRef.current.set(songId, timeoutId);
-  }, []);
+  }, [eventId]);
 
   const markEventMixSaveFailed = useCallback((songId, version) => {
     if (Number(eventMixSaveVersionsRef.current[songId] || 0) === version) {
@@ -1089,6 +1213,10 @@ export default function ModoEnsayoDirector({
       return Promise.resolve();
     }
 
+    if (liveDirectorEventMixSignature(eventMixOverrides[songId] || buildLiveDirectorEventMix(activeSongSession?.tracks || [])) === liveDirectorEventMixSignature(mix)) {
+      eventMixSaveQueue.flush(songId);
+      return Promise.resolve();
+    }
     setEventMixOverrides((previous) => ({ ...previous, [songId]: mix }));
     setEventMixLoadedSongIds((previous) => {
       if (previous.has(songId)) return previous;
@@ -1096,6 +1224,7 @@ export default function ModoEnsayoDirector({
       next.add(songId);
       return next;
     });
+    if (!canSaveEventMix) return Promise.resolve();
     stagePendingLiveDirectorEventMix({ eventId, songId, mix });
 
     const nextVersion = Number(eventMixSaveVersionsRef.current[songId] || 0) + 1;
@@ -1116,14 +1245,14 @@ export default function ModoEnsayoDirector({
         markEventMixSaveFailed(songId, nextVersion);
         throw error;
       });
-  }, [activePersistedSongId, enqueueEventMixSave, eventId, hasEventMixContext, markEventMixSaveFailed, markEventMixSaveSucceeded]);
+  }, [activePersistedSongId, activeSongSession, enqueueEventMixSave, eventMixOverrides, eventMixSaveQueue, eventId, hasEventMixContext, markEventMixSaveFailed, markEventMixSaveSucceeded, canSaveEventMix]);
 
   const retryPendingActiveEventMix = useCallback(async () => {
     const songId = activePersistedSongId;
-    if (!hasEventMixContext || !songId) return null;
+    if (!hasEventMixContext || !songId || !canSaveEventMix) return null;
 
     const pending = readPendingLiveDirectorEventMix({ eventId, songId });
-    if (!pending?.mix) return null;
+    if (!pending?.mix || eventMixSaveQueueRef.current?.isPending(songId)) return null;
 
     const version = Number(eventMixSaveVersionsRef.current[songId] || 0);
     setEventMixSaveStates((previous) => ({ ...previous, [songId]: 'saving' }));
@@ -1136,7 +1265,7 @@ export default function ModoEnsayoDirector({
       markEventMixSaveFailed(songId, version);
       throw error;
     }
-  }, [activePersistedSongId, enqueueEventMixSave, eventId, hasEventMixContext, markEventMixSaveFailed, markEventMixSaveSucceeded]);
+  }, [activePersistedSongId, enqueueEventMixSave, eventId, hasEventMixContext, markEventMixSaveFailed, markEventMixSaveSucceeded, canSaveEventMix]);
 
   const schedulePendingEventMixRetry = useCallback((delayMs = 250) => {
     if (!hasEventMixContext || !activePersistedSongId) return;
@@ -1155,25 +1284,18 @@ export default function ModoEnsayoDirector({
     if (!hasEventMixContext || !activePersistedSongId) return undefined;
 
     const scheduleRecovery = () => schedulePendingEventMixRetry(200);
-    const scheduleAfterInteraction = () => schedulePendingEventMixRetry(1400);
     const scheduleWhenVisible = () => {
       if (document.visibilityState === 'visible') scheduleRecovery();
     };
 
     window.addEventListener('focus', scheduleRecovery);
     window.addEventListener('online', scheduleRecovery);
-    window.addEventListener('pointerup', scheduleAfterInteraction, { passive: true });
-    window.addEventListener('touchend', scheduleAfterInteraction, { passive: true });
-    window.addEventListener('keyup', scheduleAfterInteraction);
     document.addEventListener('visibilitychange', scheduleWhenVisible);
     schedulePendingEventMixRetry(0);
 
     return () => {
       window.removeEventListener('focus', scheduleRecovery);
       window.removeEventListener('online', scheduleRecovery);
-      window.removeEventListener('pointerup', scheduleAfterInteraction);
-      window.removeEventListener('touchend', scheduleAfterInteraction);
-      window.removeEventListener('keyup', scheduleAfterInteraction);
       document.removeEventListener('visibilitychange', scheduleWhenVisible);
       if (eventMixRetryTimerRef.current !== null) {
         window.clearTimeout(eventMixRetryTimerRef.current);
@@ -1185,17 +1307,27 @@ export default function ModoEnsayoDirector({
   return (
     <>
       <LiveDirectorView
+        experimentalTools
+        eventId={hasEventMixContext ? eventId : ''}
+        eventTitle={contextTitle}
         mode="ensayo"
         songId={activePersistedSongId}
         songTitle={String(activeSong?.title || '').trim()}
         subtitle={String(activeSong?.artist || activeSong?.cantante || '').trim()}
         songMp3={String(activeSong?.mp3 || '').trim()}
-        songKey={String(activeSong?.originalKey || activeSong?.key || '').trim()}
+        songArtworkUrl={getLiveDirectorSongArtworkUrl(activeSong)}
+        songKey={activeKeyApplied ? activeEventKey.targetKey : songOriginalKey}
+        eventKeyControl={eventKeyControl}
         sections={activeSongSections}
         initialSession={activeSongSession}
         queueSongs={queueSongs}
         activeQueueSongId={activeSongId}
         onSelectQueueSong={handleQueueSongSelect}
+        onPrepareQueueSong={prepareQueueSong}
+        onResolveQueueSongTracks={resolveQueueSongTracks}
+        autoPlayRequest={autoPlayRequest}
+        onCancelAutoPlay={handleCancelAutoPlay}
+        onAutoPlayHandled={handleAutoPlayHandled}
         canAddQueueSong={remainingManualSongSlots > 0}
         onAddQueueSong={handleAddManualSong}
         onRemoveQueueSong={handleRemoveManualSong}
@@ -1209,8 +1341,6 @@ export default function ModoEnsayoDirector({
         liveBroadcastState={broadcastState}
         onToggleLiveBroadcast={toggleBroadcasting}
         sessionPreparationPending={isActiveEventMixLoading}
-        internalPadVolume={padVolume}
-        onInternalPadVolumeChange={setPadVolume}
         onPlaybackSnapshot={handlePlaybackSnapshot}
         onSessionPersisted={handleSessionPersisted}
         onEventMixChange={hasEventMixContext && !activeSongIsManual && activeSongHasSequence ? handleEventMixChange : undefined}
@@ -1218,7 +1348,9 @@ export default function ModoEnsayoDirector({
         onBack={onExit}
         backLabel="Volver al modo ensayo"
         title={`Modo Ensayo - ${contextTitle}`}
-        bpm={Number(activeSong?.bpm || 0)}
+        bpm={betaClickGrid(activeSongId)?.bpm ?? Number(activeSong?.bpm || 0)}
+        generatedClickGrid={betaClickGrid(activeSongId)}
+        timeSignature={activeSong?.timeSignature}
       />
 
       {takeoverPromptOpen && (

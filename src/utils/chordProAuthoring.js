@@ -35,6 +35,7 @@ export const CHORDPRO_GUIDE_PRESETS = [
   'Teclado suave',
   'Entra batería',
   'Sube intensidad',
+  'Baja intensidad',
   'Toda la banda',
   'A capela',
   'Sostener',
@@ -205,26 +206,26 @@ export const buildNextChordProCueCapture = (
 ) => {
   const totalCues = Math.max(1, Math.floor(Number(rawTotalCues) || 1));
   const currentTime = Math.round(Math.max(0, Number(rawCurrentTime) || 0) * 1000) / 1000;
-  const normalizedSectionStart = normalizeOptionalChordProMarkerTime(marker?.startSec);
-  const hasSectionStart = normalizedSectionStart != null;
+  // El cue 1 es el inicio de la sección: no hay una «entrada de la voz» aparte.
+  const startSec = normalizeOptionalChordProMarkerTime(marker?.startSec);
   const expectedCueMarkers = totalCues - 1;
 
-  if (!hasSectionStart || expectedCueMarkers === 0) {
+  if (startSec == null) {
     return { startSec: currentTime, cueMarkers: [] };
   }
+  if (expectedCueMarkers === 0) return null;
 
-  const sectionStartSec = normalizedSectionStart;
-  const currentCueMarkers = normalizeCueSeconds(marker?.cueMarkers, sectionStartSec)
+  const currentCueMarkers = normalizeCueSeconds(marker?.cueMarkers, startSec)
     .slice(0, expectedCueMarkers);
   if (currentCueMarkers.length >= expectedCueMarkers) return null;
 
   const nextCueMarkers = normalizeCueSeconds(
     [...currentCueMarkers, currentTime],
-    sectionStartSec,
+    startSec,
   ).slice(0, expectedCueMarkers);
 
   return nextCueMarkers.length > currentCueMarkers.length
-    ? { startSec: sectionStartSec, cueMarkers: nextCueMarkers }
+    ? { cueMarkers: nextCueMarkers }
     : null;
 };
 
@@ -289,7 +290,7 @@ const isAuthoringSectionHeader = (value = '') => {
   const isKnownSection = CHORDPRO_SECTION_PRESETS.some((preset) => (
     normalized === normalizeFold(preset.label) ||
     normalized.startsWith(`${normalizeFold(preset.label)} `)
-  )) || /^(tag|final)(?:\s+\d+)?$/.test(normalized);
+  )) || /^(tag|final|vamp|refrain|refran|repetir|cuenta inicial|baje intensidad|post coro)(?:\s+\d+)?$/.test(normalized);
 
   if (isKnownSection) return true;
   return !CHORD_SYMBOL_RE.test(rawName) && /\d/.test(rawName);
