@@ -271,14 +271,15 @@ const firstTourResourcesId =
  </dialog>
 
  <div id="repPlayAllBar" class="rep-play-all max-w-7xl mx-auto">
-  <button id="btnRepPlayAll" type="button" class="rep-play-all-btn">
-   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-[18px] w-[18px] fill-current" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
-   Reproducir
-  </button>
-  <button id="btnRepShuffle" type="button" class="rep-play-all-btn">
-   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>
-   Aleatorio
-  </button>
+  <span id="repSongCount" class="rep-song-count"></span>
+  <div class="rep-play-all-actions">
+   <button id="btnRepShuffle" type="button" class="rep-shuffle-btn" aria-label="Reproducir en aleatorio" title="Aleatorio">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>
+   </button>
+   <button id="btnRepPlayAll" type="button" class="rep-play-btn" aria-label="Reproducir todas" title="Reproducir todas">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5 fill-current" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
+   </button>
+  </div>
  </div>
 
  <!-- Lista compacta de canciones -->
@@ -1895,6 +1896,13 @@ const clearPlaylistSelection = () => {
   card.dataset.originalIndex = String(index);
  });
  let cancionesFiltradas = sortSongsSelectedFirst([...todasLasCanciones]);
+ function updateRepSongCount() {
+  const el = document.getElementById('repSongCount');
+  if (!el) return;
+  const n = cancionesFiltradas.length;
+  el.textContent = n === 1 ? '1 canción' : `${n} canciones`;
+ }
+ updateRepSongCount();
  applySongOrder(cancionesFiltradas);
  const limite = 15;
  let indiceActual = Math.min(limite, cancionesFiltradas.length);
@@ -2035,6 +2043,7 @@ function filterCards() {
 
  cancionesFiltradas = sortSongsSelectedFirst(cancionesFiltradas);
  applySongOrder(cancionesFiltradas);
+ updateRepSongCount();
 
  cargarMasCanciones();
  requestAnimationFrame(bindResourceActionHints);
@@ -3531,39 +3540,53 @@ function filterCards() {
  }
 
  .rep-play-all {
-   display: grid;
-   grid-template-columns: repeat(2, minmax(0, 1fr));
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
    gap: 0.75rem;
-   margin-top: 0.25rem;
-   margin-bottom: 0.75rem;
+   margin-bottom: 0.25rem;
+   padding: 0 0.125rem;
  }
- .rep-play-all-btn {
+ .rep-song-count {
+   font-size: 13px;
+   font-weight: 500;
+   color: rgb(var(--text-muted));
+ }
+ .rep-play-all-actions {
+   display: flex;
+   align-items: center;
+   gap: 0.5rem;
+ }
+ .rep-shuffle-btn,
+ .rep-play-btn {
    display: inline-flex;
-   height: 2.75rem;
+   width: 2.5rem;
+   height: 2.5rem;
    align-items: center;
    justify-content: center;
-   gap: 0.5rem;
-   border-radius: 12px;
-   background: #EEF1F6;
-   color: rgb(var(--color-action));
-   font-size: 15px;
-   font-weight: 600 !important;
+   border-radius: 999px;
    transition: background-color 160ms ease, transform 160ms ease;
  }
- .rep-play-all-btn:hover {
-   background: #E3E8F0;
+ .rep-shuffle-btn {
+   color: rgb(var(--color-action));
  }
- .rep-play-all-btn:active {
-   transform: scale(0.98);
+ .rep-shuffle-btn:hover {
+   background: rgb(var(--color-action) / 0.08);
  }
- .dark .rep-play-all-btn {
-   background: rgba(255, 255, 255, 0.08);
+ .rep-play-btn {
+   background: rgb(var(--color-action));
+   color: #FFFFFF;
+   box-shadow: 0 4px 12px rgb(var(--color-action) / 0.28);
+ }
+ .rep-play-btn svg {
+   margin-left: 2px;
+ }
+ .rep-shuffle-btn:active,
+ .rep-play-btn:active {
+   transform: scale(0.94);
+ }
+ .dark .rep-shuffle-btn {
    color: #8DB8FF;
- }
- @media (min-width: 768px) {
-   .rep-play-all {
-     grid-template-columns: repeat(2, minmax(0, 11rem));
-   }
  }
  body.repertorio-selection-mode .rep-play-all,
  body.repertorio-shared-setlist-mode .rep-play-all,
