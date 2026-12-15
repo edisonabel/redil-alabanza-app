@@ -3743,6 +3743,22 @@ function filterCards() {
  .dark .compact-song-list .song-more-btn {
    color: rgba(255, 255, 255, 0.6);
  }
+ /* Navidad en la lista nueva: el arbolito ocupa el lugar de los tres puntos y abre el mismo menú. */
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .card-cancion.es-navidad .navidad-escena {
+   grid-area: more;
+   align-self: center;
+   justify-self: center;
+   width: 2.25rem;
+   height: 2.6rem;
+   z-index: 1;
+   pointer-events: none;
+ }
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .card-cancion.es-navidad .navidad-escena-arbol {
+   width: 1.55rem;
+ }
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .card-cancion.es-navidad .song-more-btn svg {
+   opacity: 0;
+ }
  .compact-song-list .btn-add-setlist {
    width: 2.25rem;
    height: 2.25rem;
