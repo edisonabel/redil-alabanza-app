@@ -327,7 +327,7 @@ const DashboardInicio = ({
         <div className={`mx-auto flex w-full max-w-[1180px] flex-col gap-7 pb-8 selection:bg-brand/20 lg:gap-8 ${isStandaloneApp ? 'pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-8' : ''}`}>
             <header className="px-5 pt-2 lg:px-0">
                 <div className="mb-3.5 flex items-center gap-2.5 lg:hidden">
-                    <a href="/" aria-label="Inicio Redil" className="block h-[34px] w-[34px] overflow-hidden rounded-[9px] bg-white">
+                    <a href="/" aria-label="Inicio Redil" className="block h-[34px] w-[34px] overflow-hidden rounded-[9px] bg-white dark:bg-transparent">
                         <img src="/LOGO%20REDIL%20LIGHT.png" alt="Redil" decoding="async" className="h-full w-full object-contain dark:hidden" />
                         <img src="/LOGO%20REDIL.png" alt="Redil" decoding="async" className="hidden h-full w-full object-contain dark:block" />
                     </a>
