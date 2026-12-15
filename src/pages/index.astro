@@ -1,7 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import DashboardInicio from '../components/react/DashboardInicio.jsx';
-import DashboardShortcuts from '../components/react/DashboardShortcuts.jsx';
 import ModalDetalle from '../components/react/ModalDetalle.jsx';
 import OnboardingRoot from '../components/onboarding/OnboardingRoot';
 import { createClient } from '@supabase/supabase-js';
@@ -301,9 +300,8 @@ const proximosServicios = (eventosData || [])
     };
   </script>
 
-  <div id="dashboard-scroll-root" class="h-[calc(100dvh-80px)] overflow-y-auto bg-background w-full pt-4 md:pt-8 pb-32 relative">
-    <div class="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_80%_50%_at_50%_-5%,rgba(59,130,246,0.06),transparent)] dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-5%,rgba(59,130,246,0.10),transparent)]"></div>
-    <div class="relative max-w-[2000px] mx-auto w-full h-full px-3 sm:px-4 xl:px-8">
+  <div id="dashboard-scroll-root" class="h-[calc(100dvh-80px)] overflow-y-auto bg-background w-full pt-[max(env(safe-area-inset-top),0.5rem)] md:pt-8 pb-32 relative">
+    <div class="relative mx-auto w-full h-full lg:px-8">
       <DashboardInicio
         client:idle
         usuario={perfil}
@@ -313,8 +311,8 @@ const proximosServicios = (eventosData || [])
         cumpleanerosTodos={cumpleanerosTodos || []}
         todayLabel={dashboardTodayLabel}
         currentMonthLabel={dashboardCurrentMonthLabel}
+        userId={user.id}
       />
-      <DashboardShortcuts client:idle userId={user.id} isAdmin={Boolean(perfil?.is_admin)} />
       <ModalDetalle client:only="react" initialRoles={rolesCatalog || []} sessionUser={user} isAdmin={Boolean(perfil?.is_admin)} />
     </div>
   </div>

@@ -67,6 +67,7 @@ export default function BotonNotificaciones({
   className = '',
   compact = false,
   profileMode = false,
+  rowMode = false,
 }) {
   const [isReady, setIsReady] = useState(false);
   const [isSupported, setIsSupported] = useState(true);
@@ -242,6 +243,56 @@ export default function BotonNotificaciones({
     }
   };
 
+  const bellIcon = (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+      <path d="M15 17h5l-1.4-1.4a2 2 0 0 1-.6-1.4V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5" />
+      <path d="M9 17a3 3 0 0 0 6 0" />
+    </svg>
+  );
+  const renderRow = (trailing, { onClick, disabled = false, detail = '' } = {}) => {
+    const Tag = onClick ? 'button' : 'div';
+    return (
+      <Tag
+        {...(onClick ? { type: 'button', onClick, disabled } : {})}
+        className={`flex min-h-[52px] w-full items-center gap-3 px-4 py-2.5 text-left disabled:cursor-not-allowed ${className}`}
+      >
+        <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-slate-200/80 text-content dark:bg-white/10">{bellIcon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-medium text-content">Notificaciones</span>
+          {detail ? <span className="block text-xs text-content-muted">{detail}</span> : null}
+        </span>
+        {trailing}
+      </Tag>
+    );
+  };
+
+  const renderBlockedIOS = () => (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6 shadow-2xl">
+            <h3 className="text-lg font-bold text-content">Notificaciones Bloqueadas</h3>
+            <p className="mt-2 text-sm text-content-muted">
+              Parece que las notificaciones están desactivadas en los ajustes de tu iPhone. Para recibirlas, sigue estos pasos:
+            </p>
+            <ol className="mt-4 space-y-2 text-sm text-content">
+              <li>1. Sal al menú de tu iPhone y ve a Ajustes.</li>
+              <li>2. Busca la sección de Notificaciones.</li>
+              <li>3. Busca la App Redil Worship en la lista.</li>
+              <li>4. Activa el interruptor de Permitir notificaciones.</li>
+            </ol>
+            <button
+              type="button"
+              onClick={() => setErrorState('')}
+              className="mt-5 w-full rounded-xl bg-action px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-action/90"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+  );
+
+  if (rowMode && !isReady) return renderRow(<span className="text-sm text-content-muted">…</span>);
+  if (rowMode && !isSupported) return renderRow(<span className="text-sm text-content-muted">No disponible</span>);
+
   if (!isReady) {
     return (
       <div
@@ -263,6 +314,27 @@ export default function BotonNotificaciones({
   }
 
   const showIOSInstallHint = isIOSDevice && !isStandaloneApp;
+
+  if (rowMode) {
+    const isDenied = permissionState === 'denied';
+    const rowLabel = !userId ? 'Inicia sesión' : isDenied ? 'Bloqueadas' : isLoading ? 'Activando…' : isSubscribed ? 'Activadas' : 'Activar';
+    const rowMuted = isSubscribed || isDenied || !userId;
+    return (
+      <>
+        {showIOSInstallHint
+          ? renderRow(null, { detail: 'Instala la app para activarlas' })
+          : renderRow(
+              <span className={`text-sm font-semibold ${rowMuted ? 'text-content-muted' : 'text-action'}`}>{rowLabel}</span>,
+              {
+                onClick: handleSubscribe,
+                disabled: isLoading || permissionState === 'denied' || !userId,
+                detail: isDenied ? 'Actívalas en los ajustes del navegador' : statusMessage,
+              },
+            )}
+        {errorState === 'bloqueado_ios' ? renderBlockedIOS() : null}
+      </>
+    );
+  }
 
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
@@ -310,29 +382,7 @@ export default function BotonNotificaciones({
         </p>
       )}
 
-      {errorState === 'bloqueado_ios' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-content">Notificaciones Bloqueadas</h3>
-            <p className="mt-2 text-sm text-content-muted">
-              Parece que las notificaciones están desactivadas en los ajustes de tu iPhone. Para recibirlas, sigue estos pasos:
-            </p>
-            <ol className="mt-4 space-y-2 text-sm text-content">
-              <li>1. Sal al menú de tu iPhone y ve a Ajustes.</li>
-              <li>2. Busca la sección de Notificaciones.</li>
-              <li>3. Busca la App Redil Worship en la lista.</li>
-              <li>4. Activa el interruptor de Permitir notificaciones.</li>
-            </ol>
-            <button
-              type="button"
-              onClick={() => setErrorState('')}
-              className="mt-5 w-full rounded-xl bg-action px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-action/90"
-            >
-              Entendido
-            </button>
-          </div>
-        </div>
-      )}
+      {errorState === 'bloqueado_ios' ? renderBlockedIOS() : null}
     </div>
   );
 }
