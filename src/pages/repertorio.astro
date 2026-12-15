@@ -270,6 +270,17 @@ const firstTourResourcesId =
   </div>
  </dialog>
 
+ <div id="repPlayAllBar" class="rep-play-all max-w-7xl mx-auto">
+  <button id="btnRepPlayAll" type="button" class="rep-play-all-btn">
+   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-[18px] w-[18px] fill-current" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
+   Reproducir
+  </button>
+  <button id="btnRepShuffle" type="button" class="rep-play-all-btn">
+   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>
+   Aleatorio
+  </button>
+ </div>
+
  <!-- Lista compacta de canciones -->
  <div
   id="gridCanciones"
@@ -379,6 +390,13 @@ import { metronomeService } from '../services/MetronomeEngine';
 import { safeHtml } from '../lib/client/html-safety.js';
 import { buildCustomSetlistPath } from '../utils/customSetlistShare';
 import { matchesSongLibrary } from '../lib/song-library.js';
+import {
+ REPERTORIO_QUEUE_CHANGE_EVENT,
+ getRepertorioQueueSnapshot,
+ setRepertorioQueueItemListener,
+ startRepertorioQueue,
+ type RepertorioQueueItem,
+} from '../utils/repertorioPlayQueue';
 
  type RepertorioWindow = Window & {
   __REPERTORIO_INIT_BOUND__?: boolean;
@@ -1305,6 +1323,83 @@ function applySongOrder(songCards: Iterable<HTMLElement>) {
   window.dispatchEvent(new CustomEvent('play-pro-audio', { detail: payload }));
  };
 
+ const countSongPlay = (cancionId: string | null | undefined) => {
+  if (!cancionId || !hasAuthSession) return;
+  void (async () => {
+   try {
+    const { error } = await supabase.rpc('incrementar_reproduccion', { cancion_id: cancionId });
+    if (error) console.warn('Aviso: No se pudo sumar la reproducción', error.message);
+   } catch (err) {
+    console.warn('Aviso: Excepción silenciosa en el contador', err);
+   }
+  })();
+ };
+ setRepertorioQueueItemListener((item) => countSongPlay(item.id));
+
+ const canQueueFromList = () => (
+  !document.body.classList.contains('repertorio-selection-mode')
+  && !document.body.classList.contains('repertorio-shared-setlist-mode')
+ );
+
+ const getPlayableSongButton = (card: HTMLElement) => card.querySelector<HTMLElement>('.btn-open-mp3[data-mp3]:not([data-mp3=""])');
+
+ const cardToQueueItem = (card: HTMLElement): RepertorioQueueItem | null => {
+  const button = getPlayableSongButton(card);
+  const url = (button?.getAttribute('data-mp3') || '').trim();
+  if (!button || !url) return null;
+  const id = String(button.getAttribute('data-id') || card.getAttribute('data-id') || '');
+  const registryEntry = id ? ((window as any).__REDIL_SONG_REGISTRY__?.[id] || null) : null;
+  return {
+   id,
+   url,
+   title: button.getAttribute('data-title') || button.getAttribute('data-cancion') || 'Canción',
+   artist: button.getAttribute('data-artist') || '',
+   chordpro: typeof registryEntry?.c === 'string' ? registryEntry.c : '',
+   sectionMarkers: Array.isArray(registryEntry?.m) ? registryEntry.m : [],
+   artworkUrl: typeof registryEntry?.a === 'string' ? registryEntry.a : '',
+  };
+ };
+
+ // La lista completa ya filtrada (no solo lo que se ve al hacer scroll).
+ const getQueueItemsFromList = (): RepertorioQueueItem[] => {
+  let source: HTMLElement[] = [];
+  try {
+   source = cancionesFiltradas;
+  } catch {
+   source = Array.from(cards) as HTMLElement[];
+  }
+  return source.map(cardToQueueItem).filter((item): item is RepertorioQueueItem => Boolean(item));
+ };
+
+ const syncNowPlayingRow = () => {
+  const { currentId } = getRepertorioQueueSnapshot();
+  const audioEl = document.getElementById('mp3Audio') as HTMLAudioElement | null;
+  const isPlaying = Boolean(audioEl && !audioEl.paused && !audioEl.ended);
+  cards.forEach((card) => {
+   const element = card as HTMLElement;
+   const isCurrent = Boolean(currentId) && element.getAttribute('data-id') === currentId;
+   element.classList.toggle('is-now-playing', isCurrent);
+   element.classList.toggle('is-now-playing-active', isCurrent && isPlaying);
+   const playButton = element.querySelector<HTMLElement>('.list-play-btn.btn-open-mp3');
+   if (playButton) {
+    const title = element.querySelector('.card-title')?.textContent?.trim() || '';
+    playButton.setAttribute('aria-label', `${isCurrent && isPlaying ? 'Pausar' : 'Reproducir'} ${title}`.trim());
+   }
+  });
+ };
+
+ addListener(window, REPERTORIO_QUEUE_CHANGE_EVENT, syncNowPlayingRow);
+ const playerAudioEl = document.getElementById('mp3Audio');
+ addListener(playerAudioEl, 'play', syncNowPlayingRow);
+ addListener(playerAudioEl, 'pause', syncNowPlayingRow);
+ addListener(document.getElementById('btnRepPlayAll'), 'click', () => {
+  startRepertorioQueue(getQueueItemsFromList());
+ });
+ addListener(document.getElementById('btnRepShuffle'), 'click', () => {
+  startRepertorioQueue(getQueueItemsFromList(), { shuffle: true });
+ });
+ syncNowPlayingRow();
+
  // Listener global para abrir modal MP3 desde la tarjeta (debe existir en todos los modos, incluido setlist)
  addListener(document, 'click', async (e) => {
  const mp3Button = (e.target as Element).closest('.btn-open-mp3') as HTMLElement | null;
@@ -1313,28 +1408,29 @@ function applySongOrder(songCards: Iterable<HTMLElement>) {
  e.preventDefault();
  e.stopPropagation();
 
+ const card = mp3Button.closest('article') as HTMLElement | null;
+ const cancionId = mp3Button.getAttribute('data-id') || card?.getAttribute('data-id') || '';
+
+ // En la lista normal: tocar ▶ reproduce esa canción y sigue con el resto (como Apple Music).
+ if (card && gridCanciones?.contains(card) && canQueueFromList()) {
+  const snapshot = getRepertorioQueueSnapshot();
+  const audioEl = document.getElementById('mp3Audio') as HTMLAudioElement | null;
+  if (snapshot.active && cancionId && snapshot.currentId === String(cancionId) && audioEl?.src) {
+   document.getElementById('btnMp3MiniPlay')?.click();
+   return;
+  }
+  startRepertorioQueue(getQueueItemsFromList(), { startId: String(cancionId) });
+  return;
+ }
+
  const mp3Url = mp3Button.getAttribute('data-mp3') || '';
  const songTitle = mp3Button.getAttribute('data-title') || mp3Button.getAttribute('data-cancion') || 'Canción';
  const songArtist = mp3Button.getAttribute('data-artist') || '';
-
- // Llamada al RPC seguro para sumar una reproducción (sin detener la música si falla)
- const cancionId = mp3Button.getAttribute('data-id') || mp3Button.closest('article')?.getAttribute('data-id');
  const registryEntry = cancionId
    ? ((window as any).__REDIL_SONG_REGISTRY__?.[String(cancionId)] || null)
    : null;
- if (cancionId && hasAuthSession) {
-   try {
-     const { error } = await supabase.rpc('incrementar_reproduccion', { 
-       cancion_id: cancionId 
-     });
-     if (error) {
-       console.warn('Aviso: No se pudo sumar la reproducción', error.message);
-     }
-   } catch (err) {
-     console.warn('Aviso: Excepción silenciosa en el contador', err);
-   }
- }
 
+ // Primero suena (el navegador exige que arranque con el toque); luego se cuenta.
  dispatchProPlayerEvent({
    url: mp3Url,
    title: songTitle,
@@ -1345,6 +1441,7 @@ function applySongOrder(songCards: Iterable<HTMLElement>) {
    sectionMarkers: Array.isArray(registryEntry?.m) ? registryEntry.m : [],
    artworkUrl: typeof registryEntry?.a === 'string' ? registryEntry.a : '',
  });
+ countSongPlay(cancionId);
  }, { capture: true });
 
 // ----- Metronomo Interactivo Logic -----
@@ -3383,11 +3480,118 @@ function filterCards() {
  .song-more-btn {
    display: none;
  }
- body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode) .compact-song-list .list-play-btn {
-   display: none !important;
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .card-header {
+   grid-template-columns: 3rem minmax(0, 1fr) 2.25rem 2.25rem 1.75rem;
+   grid-template-areas:
+     "artwork title play add more"
+     "artwork artist play add more";
+   column-gap: 0.5rem;
+ }
+ @media (min-width: 640px) {
+   body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .card-header {
+     grid-template-columns: 3rem minmax(0, 1fr) 2.5rem 2.5rem 2.25rem;
+     column-gap: 0.75rem;
+   }
+ }
+ body:not(.repertorio-shared-setlist-mode) .compact-song-list .list-play-btn.btn-open-mp3 {
+   width: 2.25rem;
+   height: 2.25rem;
+   justify-self: center;
+   color: rgb(var(--color-action));
+ }
+ body:not(.repertorio-shared-setlist-mode) .compact-song-list .list-play-btn.btn-open-mp3 svg {
+   width: 17px;
+   height: 17px;
+ }
+ .dark body:not(.repertorio-shared-setlist-mode) .compact-song-list .list-play-btn.btn-open-mp3 {
+   color: #8DB8FF;
+ }
+ .compact-song-list .card-cancion.is-now-playing .card-title {
+   color: rgb(var(--color-action));
+ }
+ .dark .compact-song-list .card-cancion.is-now-playing .card-title {
+   color: #8DB8FF;
+ }
+ body:not(.repertorio-shared-setlist-mode) .compact-song-list .card-cancion.is-now-playing .list-play-btn.btn-open-mp3 {
+   background: rgb(var(--color-action));
+   color: #FFFFFF;
+ }
+ /* Sonando: el ▶ se vuelve pausa (dos barras) */
+ .compact-song-list .card-cancion.is-now-playing-active .list-play-btn.btn-open-mp3 svg {
+   display: none;
+ }
+ .compact-song-list .card-cancion.is-now-playing-active .list-play-btn.btn-open-mp3::before,
+ .compact-song-list .card-cancion.is-now-playing-active .list-play-btn.btn-open-mp3::after {
+   content: '';
+   width: 3.5px;
+   height: 12px;
+   margin: 0 1.5px;
+   border-radius: 2px;
+   background: currentColor;
+ }
+
+ .rep-play-all {
+   display: grid;
+   grid-template-columns: repeat(2, minmax(0, 1fr));
+   gap: 0.75rem;
+   margin-top: 0.25rem;
+   margin-bottom: 0.75rem;
+ }
+ .rep-play-all-btn {
+   display: inline-flex;
+   height: 2.75rem;
+   align-items: center;
+   justify-content: center;
+   gap: 0.5rem;
+   border-radius: 12px;
+   background: #EEF1F6;
+   color: rgb(var(--color-action));
+   font-size: 15px;
+   font-weight: 600 !important;
+   transition: background-color 160ms ease, transform 160ms ease;
+ }
+ .rep-play-all-btn:hover {
+   background: #E3E8F0;
+ }
+ .rep-play-all-btn:active {
+   transform: scale(0.98);
+ }
+ .dark .rep-play-all-btn {
+   background: rgba(255, 255, 255, 0.08);
+   color: #8DB8FF;
+ }
+ @media (min-width: 768px) {
+   .rep-play-all {
+     grid-template-columns: repeat(2, minmax(0, 11rem));
+   }
+ }
+ body.repertorio-selection-mode .rep-play-all,
+ body.repertorio-shared-setlist-mode .rep-play-all,
+ body:has(#gridCanciones[style*="display: none"]) .rep-play-all {
+   display: none;
+ }
+
+ /* Con el reproductor abierto, las barras de setlist suben para no quedar debajo */
+ body:has(#mp3MiniPlayer:not(.hidden)) #setlistPanel,
+ body:has(#mp3MiniPlayer:not(.hidden)) #playlistBar {
+   bottom: calc(env(safe-area-inset-bottom) + 10rem);
+ }
+ @media (min-width: 768px) {
+   body:has(#mp3MiniPlayer:not(.hidden)) #setlistPanel,
+   body:has(#mp3MiniPlayer:not(.hidden)) #playlistBar {
+     bottom: 11rem;
+   }
+ }
+ @media (min-width: 1024px) {
+   body:has(#mp3MiniPlayer:not(.hidden)) #setlistPanel {
+     bottom: calc(4.75rem + 1rem);
+   }
+   body:has(#mp3MiniPlayer:not(.hidden)) #playlistBar {
+     bottom: 4.75rem;
+   }
  }
  body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .song-more-btn {
-   grid-area: play;
+   grid-area: more;
    display: flex;
    width: 2.25rem;
    height: 2.25rem;
