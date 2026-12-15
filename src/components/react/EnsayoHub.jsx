@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CalendarDays, ChevronDown, ChevronRight, ChevronUp, Clock3, ExternalLink, GripVertical, ListMusic, Loader2, Mic2, Play, Plus, Printer, RadioReceiver, Share2, X, Zap } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock3, ExternalLink, GripVertical, ListMusic, Loader2, Mic2, Play, Plus, Printer, RadioReceiver, Share2, X, Zap } from 'lucide-react';
 import ModoEnsayoCompacto from './ModoEnsayoCompacto.jsx';
 import EnsayoPersonalView from './EnsayoPersonalView.jsx';
 import { supabase } from '../../lib/supabase';
@@ -603,7 +603,7 @@ function SongArtworkThumb({ song, index }) {
   }, [candidatesKey]);
 
   return (
-    <div className="relative h-[clamp(84px,23vw,99px)] w-[clamp(84px,23vw,99px)] shrink-0 overflow-hidden rounded-[18px] border border-zinc-200 bg-zinc-100 shadow-sm dark:border-white/10 dark:bg-zinc-900 sm:h-[107px] sm:w-[107px] md:h-[131px] md:w-[131px] lg:h-[147px] lg:w-[147px]">
+    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#EEF1F6] dark:bg-white/10 md:h-16 md:w-16">
       {artworkUrl ? (
         <img
           src={artworkUrl}
@@ -621,7 +621,7 @@ function SongArtworkThumb({ song, index }) {
           <ListMusic className="h-5 w-5" aria-hidden="true" />
         </div>
       )}
-      <span className="absolute bottom-1 left-1 inline-flex h-5 min-w-5 items-center justify-center rounded-[7px] border border-white/40 bg-zinc-950/72 px-1 text-[10px] font-black leading-none text-white shadow-lg backdrop-blur dark:border-white/12">
+      <span className="absolute bottom-1 left-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-md bg-[rgba(17,19,24,0.82)] px-1 text-[11px] font-bold leading-none text-white">
         {index + 1}
       </span>
     </div>
@@ -1680,130 +1680,115 @@ export default function EnsayoHub({
   );
 
   return (
-    <div className="flex h-screen w-full flex-col bg-white text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
+    <div className="flex h-screen w-full flex-col bg-[#F5F7FB] text-zinc-950 dark:bg-black dark:text-zinc-50">
       <main className="min-h-0 flex-1 overflow-y-auto px-0 pb-28 pt-0">
-        <header className="ensayo-hub-header border-b border-zinc-200/80 bg-white/95 dark:border-white/10 dark:bg-zinc-950/96">
-        <div className="mx-auto max-w-5xl px-4 pb-4 pt-[calc(env(safe-area-inset-top)+0.8rem)]">
-          <div className="rounded-[2rem] border border-zinc-200/80 bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.18),_transparent_38%),linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(244,244,245,0.96))] px-5 py-5 shadow-[0_24px_80px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.22),_transparent_34%),linear-gradient(180deg,_rgba(9,9,11,0.98),_rgba(15,23,42,0.94))] dark:shadow-[0_28px_80px_rgba(2,6,23,0.5)]">
-            <div className="grid grid-cols-[auto_1fr] items-start gap-4 md:grid-cols-[auto_1fr_auto] md:gap-5">
-            <button
-              type="button"
-              onClick={handleListBack}
-              className="ui-pressable-soft flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-sm transition-colors hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800"
-              aria-label="Volver al inicio"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-
-              <div className="min-w-0">
-                  {!isCustomSetlist && (
-                    <p className="text-[11px] font-black uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">
-                      Setlist de Ensayo
-                    </p>
-                  )}
-                  <h1 className={`${isCustomSetlist ? "" : "mt-2 "}text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50 md:text-4xl`}>
-                    {displayContextTitle}
-                  </h1>
-                  {displayContextPreacher && (
-                    <p className="mt-1.5 text-sm font-light text-zinc-600 dark:text-zinc-300 md:text-base">
-                      {displayContextPreacher}
-                    </p>
-                  )}
-                  <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-medium text-zinc-600 dark:text-zinc-300">
-                    {serviceDate && (
-                      <span className="inline-flex items-center gap-2">
-                        <CalendarDays className="h-4 w-4 text-zinc-400 dark:text-zinc-500" />
-                        {serviceDate}{serviceHour ? ` · ${serviceHour}` : ''}
-                      </span>
-                    )}
-                    {serviceDuration && (
-                      <span className="inline-flex items-center gap-2">
-                        <Clock3 className="h-4 w-4 text-zinc-400 dark:text-zinc-500" />
-                        {serviceDuration}
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-2">
-                      <ListMusic className="h-4 w-4 text-zinc-400 dark:text-zinc-500" />
-                      {songs.length} canciones
-                    </span>
-                    {canEdit && (
-                      <button
-                        type="button"
-                        onClick={() => setIsEditMode(!isEditMode)}
-                        className={`ui-pressable-soft inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-[0.12em] transition-all ${
-                          isEditMode
-                            ? 'bg-brand text-white'
-                            : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700'
-                        }`}
-                      >
-                        <GripVertical className="h-3 w-3" />
-                        {isEditMode ? 'Listo' : 'Ordenar setlist'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
+        <header className="ensayo-hub-header">
+          <div className="mx-auto max-w-[860px] px-4 pt-[calc(env(safe-area-inset-top)+0.25rem)] md:px-8 md:pt-6">
+            <div className="flex h-11 items-center justify-between">
+              <button
+                type="button"
+                onClick={handleListBack}
+                className="ui-no-press -ml-1.5 inline-flex h-11 items-center gap-0.5 text-[17px] !font-normal text-action"
+                aria-label={isCustomSetlist ? 'Volver al repertorio' : 'Volver al inicio'}
+              >
+                <ChevronLeft className="h-[22px] w-[22px]" strokeWidth={2.4} />
+                {isCustomSetlist ? 'Repertorio' : 'Inicio'}
+              </button>
+              <div className="flex items-center gap-2">
+                {isCustomSetlist && (
+                  <button
+                    type="button"
+                    onClick={handleShareCustomSetlist}
+                    className="ui-no-press inline-flex h-[34px] items-center gap-1.5 rounded-full bg-[#E9EEF6] px-3 text-[14px] !font-semibold text-content dark:bg-white/10"
+                    aria-label="Compartir setlist personalizada"
+                  >
+                    <Share2 className="h-4 w-4" />
+                    {shareCopied ? 'Copiado' : 'Compartir'}
+                  </button>
+                )}
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditMode(!isEditMode)}
+                    aria-label={isEditMode ? 'Listo' : 'Ordenar setlist'}
+                    className={`ui-no-press inline-flex h-[34px] items-center gap-1.5 rounded-full px-3 text-[14px] !font-semibold transition-colors ${
+                      isEditMode ? 'bg-action text-white' : 'bg-[#E9EEF6] text-content dark:bg-white/10'
+                    }`}
+                  >
+                    {isEditMode ? <Check className="h-4 w-4" /> : <GripVertical className="h-4 w-4" />}
+                    {isEditMode ? 'Listo' : 'Ordenar'}
+                  </button>
+                )}
               </div>
-
-              {isCustomSetlist && (
-                <button
-                  type="button"
-                  onClick={handleShareCustomSetlist}
-                  className="ui-pressable-soft mt-4 inline-flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-black text-blue-700 shadow-sm transition-colors hover:bg-blue-100 dark:border-blue-400/20 dark:bg-blue-400/10 dark:text-blue-200 dark:hover:bg-blue-400/15"
-                  aria-label="Compartir setlist personalizada"
-                >
-                  <Share2 className="h-4 w-4" />
-                  {shareCopied ? 'Copiado' : 'Compartir'}
-                </button>
-              )}
             </div>
-        </div>
+
+            {!isCustomSetlist && (
+              <p className="mt-1 text-[12px] font-bold uppercase tracking-[0.12em] text-action">
+                Setlist de ensayo
+              </p>
+            )}
+            <h1 className="text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">
+              {displayContextTitle}
+            </h1>
+            {displayContextPreacher && (
+              <p className="mt-0.5 text-[15px] text-content-muted">
+                {displayContextPreacher}
+              </p>
+            )}
+            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[15px] text-content-muted">
+              <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {[
+                serviceDate ? `${serviceDate}${serviceHour ? ` · ${serviceHour}` : ''}` : '',
+                serviceDuration || '',
+                `${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'}`,
+              ].filter(Boolean).join(' · ')}
+            </p>
+          </div>
         </header>
 
-        <div className="mx-auto w-full max-w-5xl pt-4">
-          <div className="overflow-hidden">
+        <div className="mx-auto w-full max-w-[860px] px-4 pt-4 md:px-8">
+          <div>
             {(playableSongs.length > 0 || printableSongs.length > 0) && (
-              <section className="border-y border-zinc-200/90 px-4 py-3.5 dark:border-white/10 sm:px-5">
-                <div className="flex min-w-0 flex-wrap items-center justify-start gap-2 sm:justify-end">
+              <section className="grid grid-cols-2 gap-2.5">
                     {queueState.active && (
                       <button
                         type="button"
                         onClick={stopQueue}
-                        className="inline-flex h-11 items-center justify-center rounded-2xl border border-zinc-200 bg-white px-4 text-sm font-black text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                        className="col-span-2 inline-flex h-11 items-center justify-center rounded-[14px] bg-white text-[15px] font-semibold text-content-muted transition-colors hover:text-content dark:bg-[#1C1C1E]"
                       >
-                        Detener reproduccion
+                        Detener reproducción
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={openSetlistPrintModal}
                       disabled={printableSongs.length === 0 || isGeneratingSetlistPdf}
-                      className="inline-flex h-11 min-w-[7.25rem] flex-1 items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-4 text-sm font-black text-zinc-800 shadow-sm transition-all hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 sm:flex-none"
+                      className="inline-flex h-12 items-center justify-center gap-2 rounded-[14px] bg-white text-[16px] font-bold text-content transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#1C1C1E] dark:hover:bg-[#2C2C2E]"
                       aria-label="Imprimir setlist PDF V2"
                     >
-                      <Printer className="h-4 w-4" />
+                      <Printer className="h-[18px] w-[18px]" />
                       Imprimir todo
                     </button>
                     <button
                       type="button"
                       onClick={() => startQueue(queueState.active ? queueState.index : 0)}
                       disabled={playableSongs.length === 0}
-                      className="inline-flex h-11 min-w-[9.25rem] flex-1 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-sm font-black text-white shadow-lg shadow-brand/20 transition-all hover:bg-brand/90 hover:shadow-brand/35 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
+                      className="inline-flex h-12 items-center justify-center gap-2 rounded-[14px] bg-action text-[16px] font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <Play className="ml-0.5 h-4 w-4" />
+                      <Play className="ml-0.5 h-[18px] w-[18px] fill-current" />
                       {queueState.active ? 'Reiniciar lista' : 'Reproducir todo'}
                     </button>
-                </div>
               </section>
             )}
 
+            <div className="mt-4 overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E]">
             {songs.map((song, index) => {
               // ── Card de Oración ──
               if (song?.isPrayer) {
                 return (
                   <article
                     key={song.id}
-                    className="group flex w-full items-center gap-3 border-b border-zinc-200/90 bg-amber-50/50 px-4 py-4 dark:border-white/10 dark:bg-amber-500/5"
+                    className="group flex w-full items-center gap-3 border-b border-[#EEF1F6] bg-amber-50/60 px-4 py-4 last:border-b-0 dark:border-white/[0.08] dark:bg-amber-500/5"
                   >
                     <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-amber-300/50 bg-amber-100 text-lg dark:border-amber-500/20 dark:bg-amber-500/10">
                       🙏
@@ -1890,7 +1875,7 @@ export default function EnsayoHub({
                   }}
                   role="button"
                   tabIndex={isEditMode ? -1 : 0}
-                  className={`ui-pressable-row group grid w-full items-start gap-x-3.5 gap-y-2 border-b border-zinc-200/90 px-4 py-3.5 text-left transition-colors dark:border-white/10 last:border-b-0 sm:gap-x-4 sm:px-5 ${
+                  className={`ui-pressable-row group grid w-full items-start gap-x-3 gap-y-2 border-b border-[#EEF1F6] px-4 py-3.5 text-left transition-colors dark:border-white/[0.08] last:border-b-0 ${
                     isEditMode
                       ? 'grid-cols-[auto_auto_minmax(0,1fr)]'
                       : 'grid-cols-[auto_minmax(0,1fr)]'
@@ -1920,18 +1905,18 @@ export default function EnsayoHub({
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-start gap-3.5">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-base font-black leading-tight tracking-tight text-zinc-950 dark:text-zinc-50 md:text-lg">
+                        <p className="truncate text-[15px] font-bold leading-tight text-content md:text-[16px]">
                           {song?.title || `Canción ${index + 1}`}
                         </p>
-                        <p className="mt-0.5 truncate text-sm leading-tight text-zinc-500 dark:text-zinc-400">
+                        <p className="mt-0.5 truncate text-[13px] !font-normal leading-tight text-content-muted">
                           {song?.artist || 'Redil Worship'}
                         </p>
                         {metadataItems.length > 0 && (
-                          <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold leading-none text-zinc-500 dark:text-zinc-400">
+                          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] font-semibold leading-none text-[#8A94A6]">
                             {metadataItems.map((item, metaIndex) => (
                               <React.Fragment key={`${songActionKey}-meta-${item}-${metaIndex}`}>
                                 {metaIndex > 0 && (
-                                  <span className="h-1 w-1 rounded-full bg-zinc-300 dark:bg-zinc-700" aria-hidden="true" />
+                                  <span className="text-[#C2C8D2] dark:text-zinc-600" aria-hidden="true">·</span>
                                 )}
                                 <span className="min-w-0 max-w-full truncate">
                                   {item}
@@ -1952,16 +1937,16 @@ export default function EnsayoHub({
                               toggleSongMetronome(song?.id || index, bpmValue);
                             }}
                             disabled={!bpmValue}
-                            className={`ensayo-hub-bpm relative inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl border bg-white text-zinc-900 shadow-sm transition-colors dark:bg-zinc-900 dark:text-zinc-50 ${
+                            className={`ensayo-hub-bpm relative inline-flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-transparent tabular-nums transition-colors ${
                               bpmValue
-                                ? 'border-zinc-200 hover:bg-zinc-100 dark:border-white/10 dark:hover:bg-zinc-800'
-                                : 'cursor-not-allowed border-zinc-200/70 text-zinc-400 dark:border-white/10 dark:text-zinc-500'
+                                ? 'bg-[#EEF1F6] text-content hover:bg-[#E3E8F0] dark:bg-white/10 dark:hover:bg-white/15'
+                                : 'cursor-not-allowed bg-[#F5F7FB] text-zinc-400 dark:bg-white/5 dark:text-zinc-600'
                             } ${isMetronomeActive ? 'beat-active' : ''}`}
                             style={isMetronomeActive && bpmValue ? { '--bpm-duration': `${60 / bpmValue}s` } : undefined}
                             aria-label={isMetronomeActive ? `Detener metrónomo ${bpmValue} BPM` : `Activar metrónomo ${bpmValue || 0} BPM`}
                             title={bpmValue ? `${bpmValue} BPM` : 'Sin BPM'}
                           >
-                            <span className={`relative z-[1] font-black leading-none ${String(bpmValue || '--').length > 2 ? 'text-[11px]' : 'text-sm'}`}>
+                            <span className={`relative z-[1] font-extrabold leading-none ${String(bpmValue || '--').length > 2 ? 'text-[12px]' : 'text-[13px]'}`}>
                               {bpmValue || '--'}
                             </span>
                           </button>
@@ -1975,25 +1960,25 @@ export default function EnsayoHub({
                               openSongInPlayer(song, true);
                             }}
                             disabled={!hasSongAudio}
-                            className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
+                            className={`inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
                               hasSongAudio
-                                ? 'border-zinc-200 bg-white text-zinc-900 shadow-sm hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800'
-                                : 'cursor-not-allowed border-zinc-200/70 bg-zinc-100 text-zinc-400 shadow-none dark:border-white/10 dark:bg-zinc-900/60 dark:text-zinc-600'
+                                ? 'bg-action/10 text-action hover:bg-action/15 dark:bg-action/20 dark:text-[#8DB8FF]'
+                                : 'cursor-not-allowed bg-[#F5F7FB] text-zinc-400 dark:bg-white/5 dark:text-zinc-600'
                             }`}
                             aria-label={hasSongAudio ? `Reproducir ${song?.title || 'canción'}` : 'Sin MP3'}
                             title={hasSongAudio ? 'Escuchar canción' : 'Esta canción no tiene MP3'}
                           >
-                            <Play className="ml-0.5 h-4.5 w-4.5" />
+                            <Play className="ml-0.5 h-[18px] w-[18px] fill-current" />
                           </button>
 
-                          <div className="ensayo-hub-row-chevron hidden h-10 w-10 items-center justify-center rounded-full text-zinc-300 transition-colors group-hover:text-zinc-500 dark:text-zinc-700 dark:group-hover:text-zinc-400 md:flex">
+                          <div className="ensayo-hub-row-chevron hidden h-11 w-6 items-center justify-center rounded-full text-zinc-300 transition-colors group-hover:text-zinc-500 dark:text-zinc-700 dark:group-hover:text-zinc-400 md:flex">
                             <ChevronRight className="h-5 w-5" />
                           </div>
                         </div>
                       )}
                     </div>
 
-                    <div className={`ensayo-song-actions-wrap mt-3 ${hasActionOverflow ? 'has-overflow' : ''}`}>
+                    <div className={`ensayo-song-actions-wrap mt-2.5 ${hasActionOverflow ? 'has-overflow' : ''}`}>
                       <div
                         ref={(node) => {
                           if (node) {
@@ -2012,10 +1997,10 @@ export default function EnsayoHub({
                             event.stopPropagation();
                             openPersonalVoiceView(song);
                           }}
-                          className={`ui-pressable-soft inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-[12px] font-bold transition-all ${
+                          className={`ui-pressable-soft inline-flex h-8 shrink-0 items-center justify-center gap-[5px] rounded-full px-[11px] text-[13px] font-bold transition-colors ${
                             hasPersonalVoiceAssignment
-                              ? 'border-violet-300/55 bg-violet-500/14 text-violet-800 shadow-sm hover:bg-violet-500/18 dark:border-violet-300/25 dark:bg-violet-400/14 dark:text-violet-100 dark:hover:bg-violet-400/18'
-                              : 'border-violet-300/40 bg-violet-500/10 text-violet-700 shadow-sm hover:bg-violet-500/15 hover:text-violet-800 dark:border-violet-300/20 dark:bg-violet-400/10 dark:text-violet-200 dark:hover:bg-violet-400/16 dark:hover:text-violet-100'
+                              ? 'bg-[#E6DAFD] text-[#6D28D9] dark:bg-violet-400/20 dark:text-violet-100'
+                              : 'bg-[#F1EAFE] text-[#7C3AED] hover:bg-[#E9DEFD] dark:bg-violet-400/12 dark:text-violet-200'
                           }`}
                           aria-label={`Abrir vista vocal de ${song?.title || 'cancion'}`}
                           title="Abrir voces"
@@ -2032,7 +2017,7 @@ export default function EnsayoHub({
                           event.stopPropagation();
                           openCompactSong(song);
                         }}
-                        className="ui-pressable-soft inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-brand/30 bg-brand/10 px-3 text-[12px] font-bold text-brand shadow-sm transition-all hover:bg-brand/15 active:scale-95 dark:border-brand/25 dark:bg-brand/10 dark:text-brand dark:hover:bg-brand/16"
+                        className="ui-pressable-soft inline-flex h-8 shrink-0 items-center justify-center gap-[5px] rounded-full bg-[#EAF1FF] px-[11px] text-[13px] font-bold text-action transition-colors hover:bg-[#DFE9FF] active:scale-95 dark:bg-action/15 dark:text-[#8DB8FF]"
                         aria-label={`Abrir modo ensayo de ${song?.title || 'canción'}`}
                         title="Abrir modo ensayo"
                       >
@@ -2044,7 +2029,7 @@ export default function EnsayoHub({
                         <a
                           href={singlePrintHref}
                           onClick={(event) => event.stopPropagation()}
-                          className="ui-pressable-soft inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-300/45 bg-amber-500/10 px-3 text-[12px] font-bold text-amber-800 shadow-sm transition-all hover:bg-amber-500/15 hover:text-amber-900 active:scale-95 dark:border-amber-300/20 dark:bg-amber-300/10 dark:text-amber-200 dark:hover:bg-amber-300/16 dark:hover:text-amber-100"
+                          className="ui-pressable-soft inline-flex h-8 shrink-0 items-center justify-center gap-[5px] rounded-full bg-[#FFF3E0] px-[11px] text-[13px] font-bold text-[#B4610E] transition-colors hover:bg-[#FFEBCF] active:scale-95 dark:bg-amber-300/12 dark:text-amber-200"
                           title="Imprimir hoja de la canción"
                           aria-label={`Imprimir ${song?.title || 'canción'}`}
                         >
@@ -2062,7 +2047,7 @@ export default function EnsayoHub({
 
                 {/* Botón para insertar oración entre canciones (solo en modo edición) */}
                 {isEditMode && (
-                  <div className="flex items-center justify-center border-b border-zinc-200/90 py-1 dark:border-white/10">
+                  <div className="flex items-center justify-center border-b border-[#EEF1F6] py-1 dark:border-white/[0.08]">
                     <button
                       type="button"
                       onClick={() => { setInsertAfterIndex(index); setShowPrayerModal(true); }}
@@ -2076,6 +2061,7 @@ export default function EnsayoHub({
                 </React.Fragment>
               );
             })}
+            </div>
           </div>
         </div>
       </main>
@@ -2324,14 +2310,14 @@ export default function EnsayoHub({
         </div>
       )}
 
-      <div className="ensayo-hub-queuebar fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/96 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl dark:border-white/10 dark:bg-zinc-950/96">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4">
+      <div className="ensayo-hub-queuebar fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.06] bg-[rgb(250_250_252/0.96)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl dark:border-white/10 dark:bg-[rgb(28_28_30/0.97)]">
+        <div className="mx-auto flex max-w-[860px] items-center justify-between gap-3 px-4 md:px-8">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-zinc-500 dark:text-zinc-400">
-              Herramientas de ensayo
+            <p className="text-[15px] font-bold leading-tight text-content">
+              En vivo
             </p>
-            <p className="truncate text-sm font-medium text-zinc-600 dark:text-zinc-300">
-              Live y sincronizacion del director.
+            <p className="truncate text-[13px] text-content-muted">
+              Sincroniza con el director
             </p>
           </div>
 
@@ -2346,15 +2332,16 @@ export default function EnsayoHub({
                   setSyncCountdown(3);
                 }
               }}
-              className={`inline-flex h-11 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-black transition-all ${
+              aria-label={isSyncReceiver ? 'Dejar de recibir live' : 'Conectar al Director'}
+              className={`inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 text-[14px] !font-semibold transition-colors ${
                 isSyncReceiver || syncCountdown !== null
-                  ? 'bg-emerald-500 text-white shadow-[0_0_20px_rgba(16,185,129,0.3)]'
-                  : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700'
+                  ? 'bg-emerald-500 text-white'
+                  : 'bg-[#E9EEF6] text-content hover:bg-[#DFE5EF] dark:bg-white/10 dark:hover:bg-white/15'
               }`}
               title={isSyncReceiver ? 'Sincronización Activa (Escuchando al Director)' : 'Conectar al Director'}
             >
               <RadioReceiver className={`h-4 w-4 ${isSyncReceiver ? 'animate-pulse' : ''}`} />
-              <span className="hidden sm:inline">RECIBIR LIVE</span>
+              <span className="hidden sm:inline">Recibir</span>
             </button>
             {hasMonitorUrl && (
               <button
@@ -2362,7 +2349,7 @@ export default function EnsayoHub({
                 onClick={() => {
                   window.open(monitorUrl, '_blank', 'noopener,noreferrer');
                 }}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-zinc-200 bg-white text-zinc-500 shadow-sm transition-all hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#E9EEF6] text-content transition-colors hover:bg-[#DFE5EF] dark:bg-white/10 dark:hover:bg-white/15"
                 title="Abrir confidence monitor en otra pantalla"
                 aria-label="Abrir confidence monitor en otra pantalla"
               >
@@ -2373,10 +2360,10 @@ export default function EnsayoHub({
               type="button"
               onClick={() => { stopMetronome(); stopQueue(); setIsLiveMode(true); }}
               disabled={playableSongs.length === 0}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-brand px-5 text-sm font-black text-white shadow-lg shadow-brand/25 transition-all hover:bg-brand/90 hover:shadow-brand/40 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-action px-4 text-[15px] font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Zap className="h-4 w-4" />
-              MODO LIVE
+              <Zap className="h-4 w-4 fill-current" />
+              Modo live
             </button>
           </div>
         </div>
@@ -2386,8 +2373,7 @@ export default function EnsayoHub({
         @keyframes ensayo-hub-bpm-pulse {
           0% {
             transform: scale(1);
-            background-color: rgba(255, 255, 255, 0.98);
-            box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+            background-color: #EEF1F6;
           }
           45% {
             transform: scale(1.04);
@@ -2397,8 +2383,7 @@ export default function EnsayoHub({
           }
           100% {
             transform: scale(1);
-            background-color: rgba(255, 255, 255, 0.98);
-            box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+            background-color: #EEF1F6;
           }
         }
 
@@ -2407,7 +2392,7 @@ export default function EnsayoHub({
         }
 
         .dark .ensayo-hub-bpm.beat-active {
-          background-color: rgba(24, 24, 27, 0.98);
+          background-color: rgba(255, 255, 255, 0.1);
         }
 
         .ensayo-song-actions-wrap {
