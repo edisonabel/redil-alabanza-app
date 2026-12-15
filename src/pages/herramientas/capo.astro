@@ -7,12 +7,11 @@ import ToolHeader from '../../components/ToolHeader.astro';
  <div class="max-w-4xl mx-auto px-4">
  <ToolHeader title="Capotraste" subtitle="Posiciones cómodas para guitarra según el tono original." class="!max-w-none !px-0 md:!px-0" />
 
- <!-- Panel de Control -->
- <section class="bg-white border border-neutral-200 rounded-2xl p-6 shadow-lg mb-8 max-w-sm">
- <div class="flex flex-col gap-2">
- <label for="tono-original" class="text-sm font-semibold text-neutral-700">Tono Original de la Canción:</label>
- <div class="relative">
- <select id="tono-original" class="w-full appearance-none bg-white/50 border border-neutral-200 text-neutral-900 text-lg font-bold rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all cursor-pointer">
+ <p class="mb-2 mt-2 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted">Tono original</p>
+ <div class="overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E] md:max-w-md">
+ <label for="tono-original" class="flex min-h-[52px] items-center gap-3 px-4">
+ <span class="shrink-0 whitespace-nowrap text-[17px] text-content">Tono de la canción</span>
+ <select id="tono-original" class="min-w-0 flex-1 cursor-pointer appearance-none bg-transparent pr-1 text-right text-[17px] text-content-muted outline-none focus-visible:text-action">
  <option value="C">Do (C)</option>
  <option value="C#">Do# (C#)</option>
  <option value="D">Re (D)</option>
@@ -26,18 +25,15 @@ import ToolHeader from '../../components/ToolHeader.astro';
  <option value="A#">La# (A#)</option>
  <option value="B">Si (B)</option>
  </select>
- <!-- Custom Arrow Override -->
- <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-neutral-600">
- <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+ <svg class="h-4 w-4 shrink-0 text-[#C2C8D2]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M19 9l-7 7-7-7"></path></svg>
+ </label>
  </div>
- </div>
- </div>
- </section>
 
- <!-- Contenedor de Resultados (Generados por JS) -->
- <div id="resultados-capo" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6 pb-12">
- <!-- Intervención de Javascript -->
+ <p class="mb-2 mt-6 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted">Dónde poner el capo</p>
+ <div id="resultados-capo" class="divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E] md:max-w-md">
+ <!-- Lo llena el script -->
  </div>
+ <p class="mb-32 mt-2 px-4 text-[13px] leading-5 text-content-muted md:mb-12 md:max-w-md">Las recomendadas usan formas cómodas de guitarra acústica (C, A, G, E, D).</p>
  </div>
 </Layout>
 
@@ -71,30 +67,14 @@ import ToolHeader from '../../components/ToolHeader.astro';
  let indiceForma = (indiceBase - traste + 12) % 12;
  let formaResultante = notas[indiceForma];
  
- // Estilos dinámicos si es una forma amigable (CAGED)
- let esAmigable = formasAmigables.includes(formaResultante);
- 
- // Aplicar jerarquía visual: Si es amigable, resaltar con azul primario. Si no, dejar en gris opaco.
- let badgeClass = esAmigable ? 'bg-blue-500/20 text-blue-400 border-blue-500/50 shadow-[0_0_10px_rgba(59,130,246,0.2)]' : 'bg-neutral-50 text-neutral-600 border-neutral-200';
- let cardClass = esAmigable ? 'border-blue-500/30 bg-white shadow-md' : 'border-neutral-200 bg-neutral-50/80 opacity-80';
- let textoSugerencia = esAmigable ? `<span class="text-[10px] sm:text-xs text-blue-500 font-bold ml-1 sm:ml-2 flex items-center gap-1"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none" class="text-yellow-500"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> RECOMENDADO</span>` : '';
- 
+ const esAmigable = formasAmigables.includes(formaResultante);
+ const forma = esAmigable
+ ? `<span class="text-[17px] font-semibold text-action">Forma de ${formaResultante}</span><span class="ml-2 inline-flex h-5 items-center rounded-full bg-[#EEF3FF] px-2 text-[11px] font-bold text-action dark:bg-action/20">Recomendado</span>`
+ : `<span class="text-[17px] text-content-muted">Forma de ${formaResultante}</span>`;
  const tarjeta = `
- <div class="flex items-center justify-between p-2 sm:p-4 border rounded-xl transition-all duration-300 hover:scale-[1.02] ${cardClass}">
- <div class="flex items-center gap-2 sm:gap-3">
- <div class="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-full ${esAmigable ? 'bg-blue-600 text-white' : 'bg-neutral-50/80 text-neutral-600 border border-neutral-200'} text-xs sm:text-sm font-bold shadow-sm">
- T${traste}
- </div>
- <div class="font-medium ${esAmigable ? 'text-neutral-900' : 'text-neutral-700'} text-sm sm:text-base whitespace-nowrap">
- Traste ${traste}
- </div>
- </div>
- <div class="flex items-center">
- <span class="px-2 py-1 sm:px-3 sm:py-1 text-xs sm:text-sm font-bold border rounded-lg whitespace-nowrap transition-colors ${badgeClass}">
- Forma de ${formaResultante}
- </span>
- ${textoSugerencia}
- </div>
+ <div class="flex min-h-[52px] items-center gap-3 px-4">
+ <span class="flex-1 text-[17px] text-content">Traste ${traste}</span>
+ <span class="flex items-center">${forma}</span>
  </div>
  `;
  contenedor.insertAdjacentHTML('beforeend', tarjeta);
