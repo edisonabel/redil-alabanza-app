@@ -175,7 +175,7 @@ function ServiceRow({ service, first, expanded, onToggle }) {
                     {team.length > 0 ? (
                         <>
                             <p className="mt-4 text-[12px] font-semibold uppercase tracking-[0.04em] text-content-muted">Quién sirvió</p>
-                            <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2.5 md:grid-cols-3">
+                            <ul className="mt-2 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
                                 {team.map((person) => (
                                     <li
                                         key={person.id}
@@ -189,17 +189,17 @@ function ServiceRow({ service, first, expanded, onToggle }) {
                                                 crossOrigin="anonymous"
                                                 loading="lazy"
                                                 decoding="async"
-                                                className="h-8 w-8 shrink-0 rounded-full object-cover"
+                                                className="h-9 w-9 shrink-0 rounded-full object-cover"
                                             />
                                         ) : (
-                                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#DCE3EE] text-[11px] font-bold text-[#3B4556] dark:bg-white/10 dark:text-white">
+                                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#DCE3EE] text-[12px] font-bold text-[#3B4556] dark:bg-white/10 dark:text-white">
                                                 {getInitials(person.name)}
                                             </span>
                                         )}
                                         <span className="min-w-0 leading-tight">
-                                            <span className="block text-[13px] font-semibold text-content">{getShortName(person.name)}</span>
+                                            <span className="block text-[15px] font-semibold text-content">{getShortName(person.name)}</span>
                                             {person.roles?.length ? (
-                                                <span className="block truncate text-[11px] text-content-muted">{person.roles.join(' · ')}</span>
+                                                <span className="block text-[13px] text-content-muted">{person.roles.join(' · ')}</span>
                                             ) : null}
                                         </span>
                                     </li>
