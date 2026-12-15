@@ -1,22 +1,12 @@
-﻿---
+---
 import Layout from '../../layouts/Layout.astro';
+import ToolHeader from '../../components/ToolHeader.astro';
 ---
 
-<Layout title="Metronomo PRO | Redil Alabanza">
-  <div class="metronome-page min-h-screen w-full flex flex-col pt-4 md:pt-8 print:hidden pb-20">
+<Layout title="Metrónomo | Redil Alabanza">
+  <div class="metronome-page min-h-screen w-full flex flex-col print:hidden pb-20">
     <div class="w-full max-w-6xl mx-auto px-4 flex-1 flex flex-col">
-      <a href="/herramientas" class="inline-flex items-center text-content-muted hover:text-content transition-colors mb-6 pb-2 w-max">
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 mr-2"><path d="m15 18-6-6 6-6"/></svg>
-        Volver a Herramientas
-      </a>
-
-      <header class="mb-8 text-center md:text-left">
-        <h1 class="text-3xl md:text-5xl font-extrabold tracking-tight text-content mb-2 flex items-center justify-center md:justify-start gap-3 drop-shadow-md">
-          <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" class="text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 11 5-5"/><path d="m11 15 5-5"/><path d="M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10Z"/><path d="M12 22v-3"/><path d="M12 5V2"/><path d="M22 12h-3"/><path d="M5 12H2"/></svg>
-          Metronomo <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">PRO</span>
-        </h1>
-        <p class="text-content-muted font-medium text-sm md:text-base">Motor de Audio de Alta Precision & Tap Tempo.</p>
-      </header>
+      <ToolHeader title="Metrónomo" class="!max-w-none !px-0 md:!px-0" />
 
       <div class="metronome-panel max-w-sm mx-auto flex flex-col items-center gap-8 py-6 select-none p-6 md:p-10 rounded-[2.5rem] border shadow-2xl backdrop-blur-sm w-full">
         <div class="metronome-controls flex items-center justify-between w-full">
