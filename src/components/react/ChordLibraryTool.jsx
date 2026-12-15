@@ -134,14 +134,15 @@ export default function ChordLibraryTool() {
     setTyped('');
   };
 
-  const pill = (active) => `shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-black transition-colors ${active
-    ? 'border-brand bg-brand text-white'
-    : 'border-border bg-surface text-content hover:border-brand hover:text-brand'}`;
+  const pill = (active) => `ui-no-press shrink-0 whitespace-nowrap rounded-full px-3.5 h-9 text-[15px] !font-semibold transition-colors ${active
+    ? 'bg-action text-white'
+    : 'bg-[#EEF1F6] text-content hover:bg-[#E3E7EE] dark:bg-white/[0.08] dark:hover:bg-white/[0.12]'}`;
+  const groupLabel = 'mb-2 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted';
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-full border border-border bg-surface p-1" role="radiogroup" aria-label="Instrumento">
+    <div>
+      <div className="flex flex-col gap-3 md:flex-row md:items-center">
+        <div className="grid h-9 grid-cols-2 gap-0.5 rounded-[10px] bg-[#E3E7EE] p-0.5 dark:bg-white/[0.08] md:w-64 md:shrink-0" role="radiogroup" aria-label="Instrumento">
           {[{ value: 'guitar', label: 'Guitarra' }, { value: 'piano', label: 'Piano' }].map((option) => (
             <button
               key={option.value}
@@ -149,14 +150,14 @@ export default function ChordLibraryTool() {
               role="radio"
               aria-checked={instrument === option.value}
               onClick={() => setInstrument(option.value)}
-              className={`rounded-full px-5 py-2 text-sm font-black transition-colors ${instrument === option.value ? 'bg-brand text-white' : 'text-content-muted hover:text-content'}`}
+              className={`ui-no-press rounded-lg text-[13px] transition-colors ${instrument === option.value ? '!font-bold bg-white text-content shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-white/[0.16]' : '!font-semibold text-content-muted hover:text-content'}`}
             >
               {option.label}
             </button>
           ))}
         </div>
         <form
-          className="flex min-w-[15rem] flex-1 items-center gap-2"
+          className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-white pl-4 pr-1.5 dark:bg-[#1C1C1E]"
           onSubmit={(event) => {
             event.preventDefault();
             if (typedChord && parseChord(typedChord)) { setChord(typedChord.replace(/\s+/g, '')); setTyped(''); }
@@ -165,32 +166,32 @@ export default function ChordLibraryTool() {
           <input
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
-            placeholder="Escribe un acorde: D/F#, Gmaj9, A2…"
+            placeholder="Buscar acorde, ej. D/F#"
             aria-label="Buscar acorde"
             aria-invalid={!typedValid}
-            className={`w-full rounded-full border bg-surface px-4 py-2 text-base font-bold text-content outline-none focus:ring-2 focus:ring-brand ${typedValid ? 'border-border' : 'border-red-400'}`}
+            className={`min-w-0 flex-1 bg-transparent text-[17px] text-content outline-none placeholder:text-content-muted ${typedValid ? '' : 'text-rose-500'}`}
           />
-          <button type="submit" disabled={!typedChord || !typedValid} className="rounded-full bg-brand px-4 py-2 text-sm font-black text-white disabled:opacity-40">
+          <button type="submit" disabled={!typedChord || !typedValid} className="h-8 rounded-lg px-3 text-[15px] !font-semibold text-action disabled:opacity-35">
             Ver
           </button>
         </form>
       </div>
-      {!typedValid && <p className="-mt-4 text-sm font-bold text-red-500">No reconozco «{typedChord}» como acorde.</p>}
+      {!typedValid && <p className="mt-2 px-4 text-[13px] text-rose-500">No reconozco «{typedChord}» como acorde.</p>}
 
-      <section ref={pickerRef} className="space-y-3 overflow-hidden rounded-2xl border border-border bg-surface p-4">
+      <section ref={pickerRef} className="mt-4 space-y-4 overflow-hidden rounded-2xl bg-white py-4 dark:bg-[#1C1C1E]">
         <div>
-          <p className="mb-2 text-xs font-black uppercase tracking-[0.2em] text-content-muted">Nota</p>
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+          <p className={groupLabel}>Nota</p>
+          <div className="flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
             {ROOTS.map((option) => (
               <button key={option.value} type="button" onClick={() => setPart({ root: option.value })} className={pill(NOTE_PC[root] === NOTE_PC[option.value])} aria-pressed={NOTE_PC[root] === NOTE_PC[option.value]}>
-                {pretty(option.label)} <span className="font-bold opacity-70">{option.name}</span>
+                {pretty(option.label)} <span className="!font-normal opacity-70">{option.name}</span>
               </button>
             ))}
           </div>
         </div>
         <div>
-          <p className="mb-2 text-xs font-black uppercase tracking-[0.2em] text-content-muted">Tipo</p>
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+          <p className={groupLabel}>Tipo</p>
+          <div className="flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
             {TYPES.map((option) => (
               <button key={option.label} type="button" onClick={() => setPart({ suffix: option.value })} className={pill(suffix === option.value)} aria-pressed={suffix === option.value}>
                 {option.label}
@@ -199,8 +200,8 @@ export default function ChordLibraryTool() {
           </div>
         </div>
         <div>
-          <p className="mb-2 text-xs font-black uppercase tracking-[0.2em] text-content-muted">Bajo</p>
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+          <p className={groupLabel}>Bajo</p>
+          <div className="flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
             <button type="button" onClick={() => setPart({ bass: '' })} className={pill(!bass)} aria-pressed={!bass}>Sin bajo</button>
             {ROOTS.filter((option) => NOTE_PC[option.value] !== NOTE_PC[root]).map((option) => (
               <button key={option.value} type="button" onClick={() => setPart({ bass: option.value })} className={pill(bass && NOTE_PC[bass] === NOTE_PC[option.value])} aria-pressed={Boolean(bass) && NOTE_PC[bass] === NOTE_PC[option.value]}>
@@ -211,21 +212,21 @@ export default function ChordLibraryTool() {
         </div>
       </section>
 
-      <section>
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <section className="mt-6">
+        <div className="mb-4 flex flex-col gap-3 px-1 md:flex-row md:items-end md:justify-between">
           <div>
-            <h2 className="text-5xl font-black tracking-tight text-content">{pretty(chord)}</h2>
+            <h2 className="text-[56px] font-extrabold leading-none tracking-[-0.04em] text-content">{pretty(chord)}</h2>
             {parsed && (
-              <p className="mt-1 text-sm font-bold text-content-muted">
+              <p className="mt-1.5 text-[15px] text-content-muted">
                 Notas: {notes.map(pretty).join(' · ')}{bass && !notes.some((note) => NOTE_PC[note] === NOTE_PC[bass]) ? ` · bajo ${pretty(bass)}` : ''}
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2" aria-label={`Acordes del tono de ${pretty(root)}`}>
-            <span className="text-xs font-black uppercase tracking-[0.2em] text-content-muted">Tono de {pretty(root)}</span>
+          <div className="flex flex-wrap items-center gap-1.5" aria-label={`Acordes del tono de ${pretty(root)}`}>
+            <span className="mr-1 w-full text-[13px] uppercase tracking-[0.02em] text-content-muted md:w-auto">Tono de {pretty(root)}</span>
             {keyChords.map(({ degree, chord: keyChord }) => (
               <button key={degree} type="button" onClick={() => { setChord(keyChord); setTyped(''); }} className={pill(chord === keyChord)}>
-                <span className="mr-1 text-[0.7rem] opacity-70">{degree}</span>{pretty(keyChord)}
+                <span className="mr-1 text-[12px] !font-normal opacity-70">{degree}</span>{pretty(keyChord)}
               </button>
             ))}
           </div>
@@ -234,17 +235,17 @@ export default function ChordLibraryTool() {
         {shapes.length ? (
           <div className={`grid gap-3 ${instrument === 'piano' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3'}`}>
             {shapes.map((shape, index) => (
-              <article key={`${instrument}-${index}`} className="flex flex-col rounded-[1.15rem] border border-zinc-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-zinc-900/90">
-                <p className="mb-2 text-sm font-black text-zinc-700 dark:text-zinc-200">
+              <article key={`${instrument}-${index}`} className="flex flex-col rounded-2xl bg-white p-3 dark:bg-[#1C1C1E]">
+                <p className="mb-1 text-[13px] font-semibold text-content">
                   {index === 0 ? 'Recomendado · ' : ''}{shape.label}
                 </p>
-                <div className="flex min-h-[8rem] flex-1 items-center justify-center rounded-[0.9rem] bg-zinc-50 px-2 py-2 text-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-200">
+                <div className="flex min-h-[8rem] flex-1 items-center justify-center px-1 py-1 text-[#1C1C1E] dark:text-zinc-200">
                   {instrument === 'guitar'
                     ? <GuitarChordDiagram chord={chord} variation={shape} />
                     : <PianoChordDiagram chord={chord} variation={shape} flats={preferFlats} />}
                 </div>
                 {instrument === 'guitar' && (
-                  <p className="mt-2 text-center font-mono text-xs font-bold tracking-widest text-zinc-500 dark:text-zinc-400">
+                  <p className="mt-1 text-center font-mono text-[12px] tracking-widest text-content-muted">
                     {shape.frets.map((fret) => (fret === 'x' ? 'x' : fret)).join(' ')}
                   </p>
                 )}
@@ -252,7 +253,7 @@ export default function ChordLibraryTool() {
             ))}
           </div>
         ) : (
-          <p className="rounded-2xl border border-dashed border-border p-6 text-center font-bold text-content-muted">
+          <p className="rounded-2xl bg-white p-6 text-center text-[15px] text-content-muted dark:bg-[#1C1C1E]">
             No hay una digitación cómoda para este acorde.
           </p>
         )}
