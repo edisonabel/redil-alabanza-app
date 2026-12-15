@@ -3424,9 +3424,16 @@ function filterCards() {
    display: none !important;
  }
  body.repertorio-selection-mode .compact-song-list .card-header {
+   grid-template-columns: 3rem minmax(0, 1fr) 2.5rem 2.5rem;
    grid-template-areas:
-     "artwork title add add"
-     "artwork artist add add";
+     "artwork title play add"
+     "artwork artist play add";
+   column-gap: 0.75rem;
+ }
+ body.repertorio-selection-mode .compact-song-list .list-play-btn {
+   position: static;
+   align-self: center;
+   justify-self: center;
  }
 
  .mobile-filters-dialog {
