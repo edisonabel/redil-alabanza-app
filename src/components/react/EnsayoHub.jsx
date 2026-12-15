@@ -194,6 +194,7 @@ const formatServiceDuration = (startValue, endValue) => {
 };
 
 const dispatchProPlayerEvent = ({
+  songId,
   url,
   title,
   artist,
@@ -215,6 +216,7 @@ const dispatchProPlayerEvent = ({
   if (window.__REDIL_PRO_PLAYER__?.open) {
     window.__REDIL_PRO_PLAYER__.open({
       url: cleanUrl,
+      songId,
       title,
       artist,
       subtitle,
@@ -234,6 +236,7 @@ const dispatchProPlayerEvent = ({
   window.dispatchEvent(new CustomEvent('play-pro-audio', {
     detail: {
       url: cleanUrl,
+      songId,
       title,
       artist,
       subtitle,
@@ -986,6 +989,7 @@ export default function EnsayoHub({
     const safeUrl = song.mp3.replace(/ /g, '%20');
     dispatchProPlayerEvent({
       url: safeUrl,
+      songId: song.id,
       title: song.title,
       artist: song.artist,
       autoPlay,
