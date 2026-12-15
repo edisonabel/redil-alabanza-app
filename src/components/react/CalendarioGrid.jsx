@@ -759,7 +759,7 @@ export default function CalendarioGrid({
         const voces = vocesAsignadas;
 
         return (
-            <div className="bg-border/45 rounded-2xl p-4 border border-border/80 flex flex-col gap-4">
+            <div className="pt-1 flex flex-col gap-4">
                 <div className="grid grid-cols-2 gap-4">
                     <div className="flex flex-col">
                         <div className="flex items-center justify-between mb-2 w-full">
@@ -1149,8 +1149,8 @@ export default function CalendarioGrid({
                             <span className="text-xs font-bold text-content-muted ml-1 pb-1">{anioStr}</span>
                         </div>
                         <div className="flex flex-col items-end gap-1.5">
-                            {isAdmin && (
-                                <span className="px-3 py-1 bg-background text-content-muted text-[10px] font-bold rounded-lg border border-border uppercase tracking-widest">{estado}</span>
+                            {isAdmin && String(estado).trim().toLowerCase() === 'borrador' && (
+                                <span className="px-3 py-1 bg-amber-50 text-amber-800 text-[10px] font-bold rounded-lg border border-amber-200 uppercase tracking-widest dark:bg-amber-400/15 dark:text-amber-200 dark:border-amber-300/30">{estado}</span>
                             )}
                         </div>
                     </div>
@@ -1238,9 +1238,9 @@ export default function CalendarioGrid({
                                 alert("Guarda / GESTIONA este evento virtual primero.");
                             }
                         }}
-                        className="btn-expandir-detalle flex items-center justify-center gap-2 py-2.5 bg-surface border border-border text-content hover:bg-background rounded-xl transition-colors font-bold text-xs tracking-wide shadow-sm dark:bg-transparent dark:border-white/80 dark:text-white dark:hover:bg-white/10"
+                        className="btn-expandir-detalle flex items-center justify-center gap-2 py-2.5 bg-action border border-transparent text-white hover:brightness-105 rounded-xl transition-all font-bold text-xs tracking-wide shadow-sm"
                     >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-60"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-90"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
                         VER MÁS
                     </button>
                 </div>
