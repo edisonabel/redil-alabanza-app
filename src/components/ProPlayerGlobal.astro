@@ -171,7 +171,7 @@
 </div>
 
 <script>
-  import { matchSync, applyTimings, activeCueAt, type Cue as LyricCue, type Match, type Sync } from '../utils/mp3Lyrics';
+  import { matchSync, buildSyncedCues, activeCueAt, type Cue as LyricCue, type Match, type Sync } from '../utils/mp3Lyrics';
   import { audioSessionService } from '../services/AudioSessionService';
   import {
     buildPlaybackSourceCandidates,
@@ -541,7 +541,26 @@
       return /(?:^|\s)(intro|entrada|interludio|interlude|instrumental|musica|music|musical|solo|break|outro|salida|final)(?:\s|$)/.test(label);
     };
 
-    const attachLyricsToSections = (sections: PlayerSection[], lyrics: LyricSection[]): PlayerSection[] => {
+    // Without a sync a mark may reuse a block by position (a chorus written once, sung
+    // three times). `unique`: with a validated sync each block belongs to one mark at
+    // most, and names are matched across all marks before any falls back to position.
+    const attachLyricsToSections = (sections: PlayerSection[], lyrics: LyricSection[], unique = false): PlayerSection[] => {
+      if (unique) {
+        const used = new Set<number>();
+        const linked = sections.map(() => -1);
+        const claim = (matches: (lyric: LyricSection, index: number) => boolean, sectionIndex: number) => {
+          const found = lyrics.findIndex((lyric, index) => !used.has(index) && matches(lyric, index));
+          if (found !== -1) { used.add(found); linked[sectionIndex] = found; }
+        };
+        sections.forEach((section, index) => claim((lyric) => normalizeLabel(lyric.name) === normalizeLabel(section.label), index));
+        sections.forEach((section, index) => {
+          if (linked[index] === -1) claim((lyric) => baseSectionLabel(lyric.name) === baseSectionLabel(section.label), index);
+        });
+        sections.forEach((section, index) => {
+          if (linked[index] === -1 && !isInstrumentalSectionLabel(section.label)) claim((_lyric, candidate) => candidate === index, index);
+        });
+        return sections.map((section, index) => ({ ...section, lyricIndex: linked[index] }));
+      }
       const usedLyrics = new Set<number>();
       return sections.map((section, index) => {
         const sectionKey = normalizeLabel(section.label);
@@ -625,8 +644,11 @@
     };
 
     const rebuildCues = () => {
-      const fallback = buildLyricCues(currentSections, lyricSections, totalDuration);
-      lyricCues = applyTimings(fallback, syncMatch, currentSections, totalDuration);
+      lyricCues = syncMatch
+        ? buildSyncedCues(syncMatch, currentSections.map((section) => ({
+          ...section, instrumental: isInstrumentalSectionLabel(section.label),
+        })), totalDuration)
+        : buildLyricCues(currentSections, lyricSections, totalDuration);
       activeCueIndex = -1;
       litWord = null;
     };
@@ -1130,6 +1152,30 @@
       syncPlaybackWaveform();
     };
 
+    const createCueNode = (cue: LyricCue, index: number) => {
+      const line = document.createElement(cue.instrumental ? 'div' : 'p');
+      line.className = cue.instrumental ? 'mp3-lyric-line mp3-instrumental-cue' : 'mp3-lyric-line';
+      line.dataset.cueIndex = String(index);
+      line.dataset.sectionIndex = String(cue.sectionIndex ?? -1);
+      if (Number.isInteger(cue.blockIndex)) line.dataset.blockIndex = String(cue.blockIndex);
+      line.tabIndex = 0;
+      line.setAttribute('role', 'button');
+      line.setAttribute('aria-label', `Ir a ${cue.instrumental ? cue.label || 'interludio' : cue.text || 'esta linea'}`);
+      if (cue.instrumental) {
+        line.style.setProperty('--mp3-instrumental-progress', '0%');
+        line.innerHTML = `
+          <span class="mp3-instrumental-meter" aria-hidden="true">
+            <span class="mp3-instrumental-dots"><i></i><i></i><i></i></span>
+            <span class="mp3-instrumental-bar"><span></span></span>
+          </span>
+          <span class="mp3-instrumental-label">${escapeHtml(cue.label || 'Interludio')}</span>
+        `;
+      } else {
+        renderLine(line, cue);
+      }
+      return line;
+    };
+
     const renderSections = () => {
       sectionStrip.innerHTML = '';
       karaokeLyrics.innerHTML = '';
@@ -1151,16 +1197,7 @@
           const fallbackLines: LyricCue[] = lyricCues.length
             ? lyricCues
             : lyricSections.flatMap((section) => (section.lines || []).map((line) => ({ text: line, sectionIndex: -1, startSec: 0, endSec: 0 })));
-          fallbackLines.forEach((cue, index) => {
-            const line = document.createElement('p');
-            line.className = 'mp3-lyric-line';
-            line.dataset.cueIndex = String(index);
-            line.tabIndex = 0;
-            line.setAttribute('role', 'button');
-            line.setAttribute('aria-label', `Ir a ${cue.text || 'esta linea'}`);
-            renderLine(line, cue);
-            karaokeLyrics.appendChild(line);
-          });
+          fallbackLines.forEach((cue, index) => karaokeLyrics.appendChild(createCueNode(cue, index)));
         }
         syncActiveCue(true);
         return;
@@ -1190,28 +1227,7 @@
         karaokeMap.appendChild(mapButton);
       });
 
-      lyricCues.forEach((cue, index) => {
-        const line = document.createElement(cue.instrumental ? 'div' : 'p');
-        line.className = cue.instrumental ? 'mp3-lyric-line mp3-instrumental-cue' : 'mp3-lyric-line';
-        line.dataset.cueIndex = String(index);
-        line.dataset.sectionIndex = String(cue.sectionIndex ?? -1);
-        line.tabIndex = 0;
-        line.setAttribute('role', 'button');
-        line.setAttribute('aria-label', `Ir a ${cue.instrumental ? cue.label || 'interludio' : cue.text || 'esta linea'}`);
-        if (cue.instrumental) {
-          line.style.setProperty('--mp3-instrumental-progress', '0%');
-          line.innerHTML = `
-            <span class="mp3-instrumental-meter" aria-hidden="true">
-              <span class="mp3-instrumental-dots"><i></i><i></i><i></i></span>
-              <span class="mp3-instrumental-bar"><span></span></span>
-            </span>
-            <span class="mp3-instrumental-label">${escapeHtml(cue.label || 'Interludio')}</span>
-          `;
-        } else {
-          renderLine(line, cue);
-        }
-        karaokeLyrics.appendChild(line);
-      });
+      lyricCues.forEach((cue, index) => karaokeLyrics.appendChild(createCueNode(cue, index)));
 
       syncActiveSection(true);
       syncActiveCue(true);
@@ -1539,7 +1555,7 @@
           if (!match || generation !== openGeneration) return;
           syncMatch = match;
           lyricSections = match.blocks.map(b => ({ name: b.name, lines: b.lines.map(l => l.text) }));
-          currentSections = attachLyricsToSections(currentSections, lyricSections);
+          currentSections = attachLyricsToSections(currentSections, lyricSections, true);
           rebuildCues();
           renderSections();
         })().catch(() => { /* Keep estimated cues when offline or invalid. */ });
@@ -1640,7 +1656,8 @@
       miniSeek.max = String(totalDuration || 1);
       currentSections = attachLyricsToSections(
         trimVoiceSectionsToDuration(normalizeSectionMarkers(currentSections, totalDuration), totalDuration),
-        lyricSections
+        lyricSections,
+        Boolean(syncMatch)
       );
       rebuildCues();
       renderSections();
