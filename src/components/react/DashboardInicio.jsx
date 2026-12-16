@@ -558,8 +558,8 @@ const DashboardInicio = ({
                         {isAdmin ? (
                             <ListRow
                                 href="/panel"
-                                label="Panel de administración"
-                                icon={<Icon><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></Icon>}
+                                label="Estadísticas"
+                                icon={<Icon><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Icon>}
                             />
                         ) : null}
                         <div className="hidden lg:block">

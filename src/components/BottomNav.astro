@@ -51,7 +51,8 @@ const tabGridStyle = `grid-template-columns: repeat(${tabs.length}, minmax(0, 1f
 ---
 
 <nav data-bottom-nav="true" aria-label="Navegación principal" transition:persist transition:animate="none" class="bottom-nav-shell fixed inset-x-3 z-50 mx-auto max-w-[560px] lg:hidden">
- <div class="grid h-16 rounded-[32px] p-1.5" style={tabGridStyle}>
+ <div class="relative grid h-16 rounded-[32px] p-1.5" style={tabGridStyle} data-nav-track>
+ <span class="nav-blob" data-nav-blob aria-hidden="true"></span>
  {tabs.map((item) => {
  const active = isActive(item.href);
  return (
@@ -161,6 +162,39 @@ const tabGridStyle = `grid-template-columns: repeat(${tabs.length}, minmax(0, 1f
  :global(.dark) .nav-link.is-active {
   background: rgba(58, 136, 254, 0.18);
   color: #8DB8FF;
+ }
+
+ .nav-link {
+  position: relative;
+  z-index: 1;
+ }
+
+ /* La pastilla azul es una sola pieza que se estira hacia la pestaña nueva y luego la alcanza,
+    como una gota: el borde que va delante se mueve rápido y el de atrás lo sigue. */
+ .nav-blob {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: var(--blob-left, 6px);
+  right: var(--blob-right, 100%);
+  z-index: 0;
+  border-radius: 26px;
+  background: #EAF1FF;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: center;
+ }
+
+ :global(.dark) .nav-blob {
+  background: rgba(58, 136, 254, 0.18);
+ }
+
+ [data-nav-track].has-blob .nav-blob {
+  opacity: 1;
+ }
+
+ [data-nav-track].has-blob .nav-link.is-active {
+  background: transparent;
  }
 
  .nav-link.nav-link-pressed {
@@ -294,17 +328,213 @@ const tabGridStyle = `grid-template-columns: repeat(${tabs.length}, minmax(0, 1f
  }
  })();
 
- const syncActiveState = () => {
- const currentPath = window.location.pathname;
+ const navTrack = bottomNav.querySelector<HTMLElement>('[data-nav-track]');
+ let blobIndex = -1;
+
+ const moveBlob = (target: HTMLAnchorElement | null, animate: boolean) => {
+ if (!navTrack) return;
+ const links = Array.from(navTrack.querySelectorAll<HTMLAnchorElement>('a[data-nav-link="true"]'));
+ const index = target ? links.indexOf(target) : -1;
+ if (index < 0) {
+ navTrack.classList.remove('has-blob');
+ blobIndex = -1;
+ return;
+ }
+ // Ya está en esa pestaña (por ejemplo, al terminar de cargar tras el toque): no cortar la animación.
+ if (animate && index === blobIndex && navTrack.classList.contains('has-blob')) return;
+ const trackWidth = navTrack.clientWidth;
+ const left = target!.offsetLeft;
+ const right = trackWidth - left - target!.offsetWidth;
+ const shouldAnimate = animate && blobIndex >= 0 && blobIndex !== index && navTrack.classList.contains('has-blob');
+ const blob = navTrack.querySelector<HTMLElement>('[data-nav-blob]');
+ const fromLeft = parseFloat(navTrack.style.getPropertyValue('--blob-left')) || left;
+ const fromRight = parseFloat(navTrack.style.getPropertyValue('--blob-right')) || right;
+ navTrack.style.setProperty('--blob-left', `${left}px`);
+ navTrack.style.setProperty('--blob-right', `${right}px`);
+ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ // Animación por código (no transición CSS): sigue corriendo aunque Astro mueva el menú
+ // al documento nuevo durante el cambio de página.
+ if (shouldAnimate && blob && typeof blob.animate === 'function' && !reduceMotion) {
+ const goingRight = index > blobIndex;
+ const distance = Math.abs(index - blobIndex);
+ const lead = 260 + distance * 40;
+ const tail = 420 + distance * 60;
+ const easing = 'cubic-bezier(0.34, 1.32, 0.5, 1)';
+ blob.getAnimations().forEach((animation) => animation.cancel());
+ blob.animate([{ left: `${fromLeft}px` }, { left: `${left}px` }], {
+ duration: goingRight ? tail : lead,
+ delay: goingRight ? 70 : 0,
+ easing,
+ fill: 'backwards',
+ });
+ blob.animate([{ right: `${fromRight}px` }, { right: `${right}px` }], {
+ duration: goingRight ? lead : tail,
+ delay: goingRight ? 0 : 70,
+ easing,
+ fill: 'backwards',
+ });
+ blob.animate(
+ [{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.82)', offset: 0.35 }, { transform: 'scaleY(1)' }],
+ { duration: tail, easing: 'ease-out' },
+ );
+ }
+ navTrack.classList.add('has-blob');
+ blobIndex = index;
+ };
+
+ const setActiveLink = (activeLink: HTMLAnchorElement | null, animate: boolean) => {
  document.querySelectorAll<HTMLAnchorElement>('a[data-nav-link="true"]').forEach((link) => {
- const href = link.dataset.navHref || link.getAttribute('href') || '';
- if (!href) return;
- const active = href === '/' ? currentPath === '/' : currentPath.startsWith(href.split('#')[0]) && !href.includes('#');
+ const active = link === activeLink || (activeLink !== null && link.dataset.navHref === activeLink.dataset.navHref);
  link.classList.toggle('is-active', active);
  if (active) link.setAttribute('aria-current', 'page');
  else link.removeAttribute('aria-current');
  });
+ const trackLink = activeLink && navTrack
+ ? navTrack.querySelector<HTMLAnchorElement>(`a[data-nav-href="${activeLink.dataset.navHref}"]`)
+ : null;
+ moveBlob(trackLink, animate);
  };
+
+ const syncActiveState = () => {
+ const currentPath = window.location.pathname;
+ let activeLink: HTMLAnchorElement | null = null;
+ document.querySelectorAll<HTMLAnchorElement>('a[data-nav-link="true"]').forEach((link) => {
+ const href = link.dataset.navHref || link.getAttribute('href') || '';
+ if (!href || activeLink) return;
+ const active = href === '/' ? currentPath === '/' : currentPath.startsWith(href.split('#')[0]) && !href.includes('#');
+ if (active) activeLink = link;
+ });
+ setActiveLink(activeLink, true);
+ };
+
+ window.addEventListener('resize', () => {
+ const current = navTrack?.querySelector<HTMLAnchorElement>('a.is-active') || null;
+ moveBlob(current, false);
+ }, { passive: true });
+
+ // Las pestañas del menú se preparan en segundo plano: al tocar una, la página sale de memoria
+ // al instante. La memoria dura poco y se borra si se guarda algo, para no mostrar datos viejos.
+ const PAGE_CACHE_TTL_MS = 60_000;
+ const pageCache: Map<string, { html: string; url: string; at: number }> =
+ window.__REDIL_PAGE_CACHE__ || new Map();
+ const pageInflight: Map<string, Promise<void>> = window.__REDIL_PAGE_INFLIGHT__ || new Map();
+ window.__REDIL_PAGE_CACHE__ = pageCache;
+ window.__REDIL_PAGE_INFLIGHT__ = pageInflight;
+
+ const cacheKeyFor = (href: string) => {
+ try {
+ const url = new URL(href, window.location.origin);
+ if (url.origin !== window.location.origin) return '';
+ return url.pathname + url.search;
+ } catch {
+ return '';
+ }
+ };
+
+ const freshEntry = (key: string) => {
+ const entry = pageCache.get(key);
+ if (!entry) return null;
+ if (Date.now() - entry.at > PAGE_CACHE_TTL_MS) {
+ pageCache.delete(key);
+ return null;
+ }
+ return entry;
+ };
+
+ const warmPage = (href: string) => {
+ const key = cacheKeyFor(href);
+ if (!key || key === window.location.pathname + window.location.search) return Promise.resolve();
+ if (freshEntry(key)) return Promise.resolve();
+ const pending = pageInflight.get(key);
+ if (pending) return pending;
+ const job = fetch(key, { credentials: 'same-origin', headers: { Accept: 'text/html' } })
+ .then(async (response) => {
+ const type = response.headers.get('content-type') || '';
+ const finalUrl = new URL(response.url || key, window.location.origin);
+ // Si el servidor redirige (por ejemplo a /login), no se guarda nada.
+ if (!response.ok || !type.includes('text/html') || finalUrl.pathname + finalUrl.search !== key) return;
+ const html = await response.text();
+ pageCache.set(key, { html, url: finalUrl.href, at: Date.now() });
+ })
+ .catch(() => {})
+ .finally(() => pageInflight.delete(key));
+ pageInflight.set(key, job);
+ return job;
+ };
+
+ const warmTabs = () => {
+ if (!navTrack) return;
+ const hrefs = Array.from(navTrack.querySelectorAll<HTMLAnchorElement>('a[data-nav-link="true"]'))
+ .map((link) => link.dataset.navHref || '')
+ .filter(Boolean);
+ let delay = 0;
+ hrefs.forEach((href) => {
+ window.setTimeout(() => { warmPage(href); }, delay);
+ delay += 350;
+ });
+ };
+
+ const scheduleWarmTabs = () => {
+ const run = () => warmTabs();
+ const idle = (window as any).requestIdleCallback;
+ if (typeof idle === 'function') idle(run, { timeout: 2500 });
+ else globalThis.setTimeout(run, 1200);
+ };
+
+ if (!window.__REDIL_PAGE_CACHE_BOUND__) {
+ window.__REDIL_PAGE_CACHE_BOUND__ = true;
+
+ // Un cambio real (guardar, borrar, subir) invalida lo preparado. Las tareas de fondo que también
+ // usan POST (refrescar la sesión, sincronizar el calendario, consultas RPC) no lo borran.
+ const BACKGROUND_POSTS = [
+ '/auth/v1/',
+ '/rest/v1/rpc/',
+ '/api/calendar/google/sync',
+ '/api/calendar/google/status',
+ '/api/auth/session',
+ '/api/push-subscription',
+ '/api/mp3-proxy',
+ '/api/audio',
+ '/api/song-artwork',
+ '/api/mp3-cover-art',
+ '/functions/v1/',
+ ];
+ const isRealWrite = (method: string, url: string) => {
+ if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false;
+ if (method !== 'POST') return true;
+ return !BACKGROUND_POSTS.some((fragment) => url.includes(fragment));
+ };
+ const originalFetch = window.fetch.bind(window);
+ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+ const method = String(init?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+ const url = input instanceof Request ? input.url : String(input);
+ if (isRealWrite(method, url)) pageCache.clear();
+ return originalFetch(input, init);
+ };
+ document.addEventListener('submit', () => pageCache.clear(), true);
+
+ document.addEventListener('astro:before-preparation', (event: any) => {
+ if (event.formData) return;
+ const key = cacheKeyFor(event.to?.href || '');
+ if (!key) return;
+ const originalLoader = event.loader;
+ event.loader = async () => {
+ let entry = freshEntry(key);
+ if (!entry && pageInflight.has(key)) {
+ await pageInflight.get(key);
+ entry = freshEntry(key);
+ }
+ if (!entry) return originalLoader();
+ pageCache.delete(key);
+ const doc = new DOMParser().parseFromString(entry.html, 'text/html');
+ doc.querySelectorAll('noscript').forEach((node) => node.remove());
+ event.newDocument = doc;
+ };
+ });
+
+ document.addEventListener('astro:page-load', scheduleWarmTabs);
+ }
+ scheduleWarmTabs();
 
  const themeToggle = document.querySelector<HTMLButtonElement>('[data-side-theme-toggle]');
  if (themeToggle && themeToggle.dataset.bound !== 'true') {
@@ -540,7 +770,7 @@ const tabGridStyle = `grid-template-columns: repeat(${tabs.length}, minmax(0, 1f
  const href = link.getAttribute('href') || '';
  if (!href) return;
  link.addEventListener('pointerenter', () => prefetchRoute(href), { passive: true });
- link.addEventListener('touchstart', () => prefetchRoute(href), { passive: true });
+ link.addEventListener('touchstart', () => { warmPage(href); }, { passive: true });
  link.addEventListener('pointerdown', () => {
  showBottomNav();
  triggerHaptic();
@@ -565,6 +795,8 @@ const tabGridStyle = `grid-template-columns: repeat(${tabs.length}, minmax(0, 1f
  targetUrl.search === window.location.search &&
  targetUrl.hash === window.location.hash;
  if (isSameRoute) return;
+ setActiveLink(link, true);
+ if (freshEntry(cacheKeyFor(targetHref))) return;
  setLoadingState(link);
  }, { passive: true });
  link.dataset.prefetchBound = 'true';
