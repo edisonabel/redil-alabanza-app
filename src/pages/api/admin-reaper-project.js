@@ -246,6 +246,8 @@ export const PUT = async ({ request, cookies }) => {
       projectName: safeReaperProjectName(key.split('/').at(-1) || 'Proyecto.RPP'),
       tempo: project.tempo,
       meter: project.meter,
+      // Every tempo/meter change from REAPER (medleys); sections are already in seconds.
+      tempoMap: project.tempoMap,
       unoSeconds: review.unoSeconds,
       finAudioSeconds: review.endSeconds,
       appliedAt,

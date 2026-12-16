@@ -34,7 +34,7 @@ export type LiveDirectorPersistedSession = {
   sectionMarkers?: Array<{ id: string; sectionName: string; startSec: number }>;
   /** Spoken guide instructions (Sube intensidad, Hits…) from the RPP; never sections. */
   instructionMarkers?: LiveDirectorInstructionMarker[];
-  reaperTiming?: { source: 'reaper-rpp'; projectName?: string; tempo: number; meter: string; unoSeconds: number | null; finAudioSeconds: number | null; appliedAt: string };
+  reaperTiming?: { source: 'reaper-rpp'; projectName?: string; tempo: number; meter: string; tempoMap?: Array<{ timeSeconds: number; tempo: number; linear: boolean; meter: string | null }>; unoSeconds: number | null; finAudioSeconds: number | null; appliedAt: string };
   /** «dynamic»: la guía grabada se silencia y la voz automática anuncia cada sección. */
   guideMode?: 'dynamic';
   /** Kit de pads propio de la canción (src/utils/padKits.ts); sin él suena el kit del equipo. */
