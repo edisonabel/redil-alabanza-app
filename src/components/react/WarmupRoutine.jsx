@@ -32,6 +32,8 @@ const totalLabel = (sec) => {
 let audioCtx = null;
 const playTone = (midi) => {
   try {
+    // En iPhone el audio de la página se calla con el modo silencio; así suena como música.
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
     const now = audioCtx.currentTime;
@@ -285,10 +287,11 @@ export default function WarmupRoutine({ exercises = [], classes = [], inactiveCo
     litTimer.current = setTimeout(() => setLit(null), 260);
   }, []);
 
-  const playList = useCallback(async (list, startId = '') => {
+  const playList = useCallback((list, startId = '') => {
     const items = list.filter((item) => item?.link);
     if (!items.length) return;
-    try { await window.__REDIL_AUTH_MANAGER__?.ensureServerSession?.(); } catch { /* sigue */ }
+    // Sin await: en iPhone, esperar antes de play() hace que Safari ya no lo cuente como un toque y no suene.
+    Promise.resolve(window.__REDIL_AUTH_MANAGER__?.ensureServerSession?.()).catch(() => {});
     setFocusId(startId || items[0].id);
     startRepertorioQueue(items.map((item) => ({
       id: item.id,
@@ -340,7 +343,7 @@ export default function WarmupRoutine({ exercises = [], classes = [], inactiveCo
           {current && playing ? <EqBars /> : <span className={`text-[15px] !font-semibold tabular-nums ${current ? 'text-action' : 'text-content-muted'}`}>{number}</span>}
         </span>
         <span className="min-w-0 flex-1">
-          <span className={`block truncate text-[17px] !font-semibold ${current ? 'text-action' : 'text-content'}`}>{item.titulo}</span>
+          <span className={`block text-[17px] !font-semibold leading-[22px] ${current ? 'text-action' : 'text-content'}`}>{item.titulo}</span>
           {item.objetivo ? <span className="line-clamp-2 text-[13px] !font-normal leading-[18px] text-content-muted">{item.objetivo}</span> : null}
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
@@ -370,32 +373,31 @@ export default function WarmupRoutine({ exercises = [], classes = [], inactiveCo
               {focus ? (focus.categoria || 'Clase completa') : `Piano · ${voice.label}`}
             </span>
             <span className="truncate text-[12px] text-white/50">
-              {focusNote != null ? 'En dorado, tu nota inicial' : 'Toca una tecla para oír la nota'}
+              {focusNote != null ? 'En dorado, la nota para empezar' : 'Toca una tecla para oír la nota'}
             </span>
           </div>
           <div className="px-3 pt-3">
             <Keyboard voice={voice} onKey={pressKey} lit={lit} mark={focusNote} />
           </div>
           <div className="px-5 pb-5 pt-4">
-            <p className="truncate text-[22px] font-extrabold tracking-[-0.02em]">{focus ? focus.titulo : 'Elige una rutina o un ejercicio'}</p>
+            <p className="line-clamp-2 text-[22px] font-extrabold leading-[27px] tracking-[-0.02em]">{focus ? focus.titulo : `Rutina de ${routine?.minutes || 10} minutos`}</p>
             <p className="mt-0.5 line-clamp-2 min-h-[40px] text-[15px] leading-5 text-white/60">
-              {focus?.objetivo || (focus ? 'Clase completa del profesor.' : `Rango cómodo de ${voice.label.toLowerCase()}: ${noteName(voice.low)} – ${noteName(voice.high)}.`)}
+              {focus?.objetivo || (focus ? 'Clase completa del profesor.' : `Toca ▶ para empezar. Rango de ${voice.label.toLowerCase()}: ${noteName(voice.low)} – ${noteName(voice.high)}.`)}
             </p>
-            <div className="mt-4 flex items-center gap-3">
+            <div className="mt-4 flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => focusNote != null && pressKey(focusNote)}
-                disabled={focusNote == null}
-                className="ui-no-press flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-white/10 px-4 text-[15px] !font-semibold text-white transition-colors hover:bg-white/15 disabled:opacity-40"
+                onClick={() => pressKey(focusNote ?? voice.low)}
+                className="ui-no-press mr-auto flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-3.5 text-[15px] !font-semibold text-white transition-colors hover:bg-white/15 disabled:opacity-40"
               >
                 {Icon.note}
-                <span className="truncate">{focusNote != null ? `Oír ${noteName(focusNote)}` : 'Nota inicial'}</span>
+                <span>Oír {noteName(focusNote ?? voice.low)}</span>
               </button>
-              <button type="button" onClick={() => step('previous')} disabled={!currentId} aria-label="Ejercicio anterior" className="ui-no-press flex h-11 w-11 items-center justify-center rounded-full text-white disabled:opacity-30">{Icon.prev}</button>
+              <button type="button" onClick={() => step('previous')} disabled={!currentId} aria-label="Ejercicio anterior" className="ui-no-press flex h-11 w-10 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-30">{Icon.prev}</button>
               <button type="button" onClick={togglePlayback} aria-label={currentId && playing ? 'Pausar' : 'Reproducir'} className="ui-no-press flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-white text-[#111318]">
                 {currentId && playing ? Icon.pause(24) : Icon.play(24)}
               </button>
-              <button type="button" onClick={() => step('next')} disabled={!currentId} aria-label="Ejercicio siguiente" className="ui-no-press flex h-11 w-11 items-center justify-center rounded-full text-white disabled:opacity-30">{Icon.next}</button>
+              <button type="button" onClick={() => step('next')} disabled={!currentId} aria-label="Ejercicio siguiente" className="ui-no-press flex h-11 w-10 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-30">{Icon.next}</button>
             </div>
           </div>
         </section>
