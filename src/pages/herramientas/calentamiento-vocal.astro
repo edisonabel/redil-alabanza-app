@@ -4,6 +4,8 @@ import ToolHeader from '../../components/ToolHeader.astro';
 import WarmupRoutine from '../../components/react/WarmupRoutine.jsx';
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseServerEnv } from '../../lib/server/supabase-env.js';
+import { createSupabaseUserClient } from '../../lib/server/supabase-user-client.js';
+import catalogo from '../../data/calentamiento-vocal-catalogo.json';
 
 const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/1qYfvvneKV2DEyG_BXPDA22H-k0y1JhHX9KpDYWmHUOQ/export?format=csv';
 
@@ -63,21 +65,28 @@ type WarmupItem = {
   link: string;
 };
 
-const loadManagedWarmups = async (): Promise<WarmupItem[] | null> => {
+type ManagedRow = { id: string; titulo: string; link: string; orden: number; activo: boolean };
+
+// Los administradores ven también los inactivos, para revisar ejercicios antes de activarlos.
+const isAdminViewer = Boolean(Astro.locals.perfil?.is_admin);
+const viewerToken = Astro.locals.accessToken || Astro.cookies.get('sb-access-token')?.value || '';
+
+const loadManagedWarmups = async (): Promise<ManagedRow[] | null> => {
   const { supabaseUrl, supabaseAnonKey } = getSupabaseServerEnv();
   if (!supabaseUrl || !supabaseAnonKey) return null;
 
   try {
-    const client = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data, error } = await client
+    const client = isAdminViewer && viewerToken
+      ? createSupabaseUserClient(viewerToken)
+      : createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    let query = client
       .from('calentamientos_vocales')
-      .select('id, titulo, mp3_url')
-      .eq('activo', true)
+      .select('id, titulo, mp3_url, orden, activo')
       .not('mp3_url', 'is', null)
       .order('orden', { ascending: true })
       .order('titulo', { ascending: true });
+    if (!isAdminViewer) query = query.eq('activo', true);
+    const { data, error } = await query;
 
     if (error) return null;
     return (data || [])
@@ -85,6 +94,8 @@ const loadManagedWarmups = async (): Promise<WarmupItem[] | null> => {
         id: String(item.id || ''),
         titulo: String(item.titulo || '').trim(),
         link: String(item.mp3_url || '').trim(),
+        orden: Number(item.orden || 0),
+        activo: item.activo !== false,
       }))
       .filter((item) => item.id && item.titulo && item.link);
   } catch (error) {
@@ -151,19 +162,45 @@ const loadSheetWarmups = async (): Promise<WarmupItem[]> => {
   return results;
 };
 
+// Si el título es solo un número ("01"), es una clase completa: "Clase 1".
+const classLabel = (titulo: string) => (/^\d+$/.test(String(titulo || '').trim()) ? `Clase ${Number(titulo)}` : titulo);
+
+// Los ejercicios cortos se reconocen por su UUID en el catálogo (categoría, objetivo, nota y duración).
+// Todo lo demás son clases completas.
+const catalogById = new Map((catalogo as Array<{ id: string; categoria: string; objetivo: string; nota: string; segundos: number }>).map((item) => [item.id, item]));
 const managedWarmups = await loadManagedWarmups();
-const warmups = managedWarmups ?? await loadSheetWarmups();
-// Si el título es solo un número ("01"), se muestra como "Ejercicio 1".
-const warmupLabel = (titulo: string) => (/^\d+$/.test(String(titulo || '').trim()) ? `Ejercicio ${Number(titulo)}` : titulo);
+
+const exercises = (managedWarmups || [])
+  .filter((row) => catalogById.has(row.id))
+  .map((row) => {
+    const meta = catalogById.get(row.id)!;
+    return {
+      id: row.id,
+      titulo: row.titulo,
+      link: row.link,
+      orden: row.orden,
+      activo: row.activo,
+      categoria: meta.categoria,
+      objetivo: meta.objetivo,
+      nota: meta.nota,
+      segundos: meta.segundos,
+    };
+  });
+
+const classes = managedWarmups
+  ? managedWarmups.filter((row) => !catalogById.has(row.id) && row.activo).map((row) => ({ id: row.id, titulo: classLabel(row.titulo), link: row.link }))
+  : (await loadSheetWarmups()).map((row) => ({ id: row.id, titulo: classLabel(row.titulo), link: row.link }));
+
+const inactiveCount = exercises.filter((item) => !item.activo).length;
 ---
 
 <Layout title="Calentamiento | Redil Alabanza">
   <main class="min-h-screen">
-  <ToolHeader title="Calentamiento" subtitle="Elige tu voz, toma la nota en el piano y sigue la rutina." class="!max-w-6xl" />
+  <ToolHeader title="Calentamiento" subtitle="Elige tu voz, escoge una rutina o un ejercicio y canta." class="!max-w-6xl" />
 
   <section class="mx-auto max-w-6xl px-4 pb-32 md:px-8 md:pb-16">
-    {warmups.length > 0 ? (
-      <WarmupRoutine client:load items={warmups.map((item) => ({ id: item.id, titulo: warmupLabel(item.titulo), link: item.link }))} />
+    {exercises.length > 0 || classes.length > 0 ? (
+      <WarmupRoutine client:load exercises={exercises} classes={classes} inactiveCount={inactiveCount} />
     ) : (
       <div class="rounded-2xl bg-white px-4 py-8 text-center dark:bg-[#1C1C1E] md:max-w-2xl">
         <p class="text-[17px] font-semibold text-content">Sin ejercicios cargados</p>

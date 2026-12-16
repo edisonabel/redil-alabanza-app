@@ -1,0 +1,534 @@
+[
+{
+"id": "148ac8e6-6ccb-58f2-acd4-9c266fca204d",
+"categoria": "Calentamiento vocal",
+"objetivo": "Une cinco notas con los labios cerrados y un sonido parejo.",
+"nota": "Do3",
+"segundos": 102.15
+},
+{
+"id": "f7e15d02-3ae4-5a77-8536-27753cf85808",
+"categoria": "Calentamiento vocal",
+"objetivo": "Mantén la vibración de los labios al subir y bajar por grados conjuntos.",
+"nota": "Do3",
+"segundos": 121.02
+},
+{
+"id": "407790d1-8404-5c15-9c50-3bc23072c005",
+"categoria": "Calentamiento vocal",
+"objetivo": "Sostén una erre continua durante toda la escala.",
+"nota": "Do3",
+"segundos": 120.84
+},
+{
+"id": "a63a236a-dd2a-53f0-baaa-5be15263b3c5",
+"categoria": "Calentamiento vocal",
+"objetivo": "Conserva el sonido ligado al acelerar el patrón de cinco notas.",
+"nota": "Do3",
+"segundos": 76.52
+},
+{
+"id": "651e5cef-4303-524c-b74a-70bffdb14a8f",
+"categoria": "Calentamiento vocal",
+"objetivo": "Recorre el arpegio de octava sin interrumpir el trino.",
+"nota": "Do3",
+"segundos": 81.36
+},
+{
+"id": "076014b9-22ab-576f-b239-4414d9fd8864",
+"categoria": "Calentamiento vocal",
+"objetivo": "Coordina la erre con los saltos de tercera y la vuelta a la tónica.",
+"nota": "Do3",
+"segundos": 75.26
+},
+{
+"id": "c99f740e-12fd-5610-be35-ebfc6e95d2fd",
+"categoria": "Calentamiento vocal",
+"objetivo": "Sostén la quinta con «ye» y vuelve por las notas de la escala.",
+"nota": "Do3",
+"segundos": 144.7
+},
+{
+"id": "3d41c763-6bf7-5a7d-b113-c2b61c861565",
+"categoria": "Calentamiento vocal",
+"objetivo": "Articula «mum» con el mismo color en cada repetición de la nota alta.",
+"nota": "Do3",
+"segundos": 201.89
+},
+{
+"id": "3b780a45-456a-5ff5-81e2-89fe9ae76787",
+"categoria": "Calentamiento vocal",
+"objetivo": "Redondea la vocal al repetir la nota superior del arpegio.",
+"nota": "Do3",
+"segundos": 199.74
+},
+{
+"id": "340e0c49-fafe-5710-afaa-32445066a573",
+"categoria": "Calentamiento vocal",
+"objetivo": "Mantén el brillo de «nei» en las notas repetidas y en la bajada.",
+"nota": "Do3",
+"segundos": 220.1
+},
+{
+"id": "20f2f132-694d-5543-a3f5-5c6aa45dcc3a",
+"categoria": "Calentamiento vocal",
+"objetivo": "Prolonga el trino en la nota superior antes de volver al inicio.",
+"nota": "Do3",
+"segundos": 256.57
+},
+{
+"id": "c8d88864-f2c7-5987-b323-f78a0294f738",
+"categoria": "Calentamiento vocal",
+"objetivo": "Deja que aparezca el vibrato en la nota larga del arpegio.",
+"nota": "Do3",
+"segundos": 249.4
+},
+{
+"id": "50a5744c-90b0-5568-92dd-15a9cec113a6",
+"categoria": "Calentamiento vocal",
+"objetivo": "Cambia gradualmente de «u» a «o» sin cortar la nota sostenida.",
+"nota": "Re3",
+"segundos": 205.75
+},
+{
+"id": "06417116-6ac8-5ee9-84f3-8b7034f2cf50",
+"categoria": "Calentamiento vocal",
+"objetivo": "Abre la «i» hacia la «e» conservando el pulso del vibrato.",
+"nota": "Re3",
+"segundos": 203.65
+},
+{
+"id": "543730ea-53e4-51e6-8690-7fc369fa8b05",
+"categoria": "Calentamiento vocal",
+"objetivo": "Enlaza «u», «o» y «a» en la parte alta de cada arpegio.",
+"nota": "Re3",
+"segundos": 104.32
+},
+{
+"id": "1f456989-137d-5420-8ddd-46217a78ae0e",
+"categoria": "Técnica y extensión",
+"objetivo": "Sube por el arpegio de octava y media y baja con un patrón distinto.",
+"nota": "La2",
+"segundos": 101.94
+},
+{
+"id": "2c600eb4-cb5d-51af-8927-ccfc616ed849",
+"categoria": "Técnica y extensión",
+"objetivo": "Mantén la vibración de la lengua al enlazar los registros.",
+"nota": "Si♭2",
+"segundos": 97.39
+},
+{
+"id": "db2f247d-ccc3-551b-b2f0-b4f4bf299e31",
+"categoria": "Técnica y extensión",
+"objetivo": "Lleva la sílaba «nei» de grave a agudo en una sola frase.",
+"nota": "La2",
+"segundos": 228.19
+},
+{
+"id": "aa8a5750-cebb-583b-8a3b-86cecf9e2038",
+"categoria": "Técnica y extensión",
+"objetivo": "Conserva la misma vocal al cruzar los cambios de registro.",
+"nota": "La2",
+"segundos": 228.12
+},
+{
+"id": "a09c3bbc-01b3-5c31-9cb3-8ba7c832afe1",
+"categoria": "Técnica y extensión",
+"objetivo": "Abre poco a poco la «u» hacia la «a» en cada nota.",
+"nota": "Do3",
+"segundos": 171.24
+},
+{
+"id": "73843f9e-8e2e-5883-aced-d2089b7d2257",
+"categoria": "Técnica y extensión",
+"objetivo": "Alterna terceras y quintas con el trino de labios sin perder el pulso.",
+"nota": "Mi3",
+"segundos": 94.52
+},
+{
+"id": "0c99fdea-0280-5c7e-8bdb-bfe43159cfb3",
+"categoria": "Técnica y extensión",
+"objetivo": "Practica saltos de ida y vuelta con la erre vibrante.",
+"nota": "Mi3",
+"segundos": 103.24
+},
+{
+"id": "856ce5eb-7b93-5f39-8401-f0ccedc00eb6",
+"categoria": "Técnica y extensión",
+"objetivo": "Enlaza la voz de pecho y la de cabeza con una «i» redondeada.",
+"nota": "Si♭2",
+"segundos": 251.59
+},
+{
+"id": "e5ac45bc-ee3c-5c79-bc7d-03236b0deb37",
+"categoria": "Técnica y extensión",
+"objetivo": "Repite el mismo recorrido con y sin la consonante inicial.",
+"nota": "Si♭2",
+"segundos": 253.74
+},
+{
+"id": "2d214fe7-289f-5344-990d-dc95db595674",
+"categoria": "Técnica y extensión",
+"objetivo": "Alterna ataques breves y notas ligadas con la boca cerrada.",
+"nota": "Si♭2",
+"segundos": 224.38
+},
+{
+"id": "59210212-076f-5646-aaef-7c587a11cb6d",
+"categoria": "Técnica y extensión",
+"objetivo": "Conecta todas las notas del patrón con una «m» brillante.",
+"nota": "Si♭2",
+"segundos": 188.26
+},
+{
+"id": "3ad053de-d0b5-58bf-8529-21679b33cd6d",
+"categoria": "Técnica y extensión",
+"objetivo": "Abre la resonancia del tarareo hacia una «a» en la segunda vuelta.",
+"nota": "La2",
+"segundos": 251.68
+},
+{
+"id": "d0998c60-f5ca-56a0-acad-5063bb5cc7c7",
+"categoria": "Técnica y extensión",
+"objetivo": "Sostén la «a» en la cima del arpegio y desciende con el mismo volumen.",
+"nota": "Mi3",
+"segundos": 85.96
+},
+{
+"id": "78ba3775-b3cc-5bf0-8cba-f15cc83ed7aa",
+"categoria": "Técnica y extensión",
+"objetivo": "Empieza en el agudo y baja por el arpegio sin saltos de volumen.",
+"nota": "Do6",
+"segundos": 94.6
+},
+{
+"id": "37fb3341-24cc-5047-b117-8419d56bdf06",
+"categoria": "Técnica y extensión",
+"objetivo": "Repite la escala larga a mayor velocidad con los labios vibrando.",
+"nota": "La2",
+"segundos": 268.67
+},
+{
+"id": "69ce7688-79e9-5366-a3ef-8c16a79092be",
+"categoria": "Técnica y extensión",
+"objetivo": "Mantén la regularidad de los saltos rápidos en el trino de labios.",
+"nota": "Do3",
+"segundos": 297.03
+},
+{
+"id": "3c14bd2d-be40-5364-a1e7-b5c51169224d",
+"categoria": "Técnica y extensión",
+"objetivo": "Coordina la lengua con los cambios rápidos de la escala larga.",
+"nota": "La2",
+"segundos": 269.04
+},
+{
+"id": "a7b792f1-7cd3-5264-9ba8-ca7d7296f4e5",
+"categoria": "Técnica y extensión",
+"objetivo": "Alterna notas cercanas y saltos amplios con la erre.",
+"nota": "Do3",
+"segundos": 299.64
+},
+{
+"id": "2f86e4c5-2e52-578a-9871-657ce8b318ff",
+"categoria": "Técnica y extensión",
+"objetivo": "Une dos octavas con saltos alternados usando labios o lengua.",
+"nota": "La2",
+"segundos": 176.68
+},
+{
+"id": "8c2c552f-fae8-574a-a39a-247f172d234d",
+"categoria": "Técnica y extensión",
+"objetivo": "Sigue con un trino únicamente el tramo de la escala que te resulte cómodo.",
+"nota": "Do2",
+"segundos": 246.73
+},
+{
+"id": "476ebb1f-16ce-531f-a918-1c98b71d5197",
+"categoria": "Piano para practicar",
+"objetivo": "Sigue el piano con un tarareo continuo en cinco notas.",
+"nota": "Do3",
+"segundos": 163.15
+},
+{
+"id": "024dd8c9-b52e-5dff-b77b-ede9a34bd716",
+"categoria": "Piano para practicar",
+"objetivo": "Elige labios o lengua y reproduce el arpegio de octava.",
+"nota": "Do3",
+"segundos": 132.65
+},
+{
+"id": "4c10d047-1679-5db1-841d-6a18f7cb96a1",
+"categoria": "Piano para practicar",
+"objetivo": "Repite cuatro veces la nota alta con «mum» o «go».",
+"nota": "Do3",
+"segundos": 160.74
+},
+{
+"id": "923f9091-1950-528f-9ee8-c1c6b02f5cff",
+"categoria": "Piano para practicar",
+"objetivo": "Cambia de vocal en la nota sostenida antes de descender.",
+"nota": "Re3",
+"segundos": 245.27
+},
+{
+"id": "48917860-be54-52a6-8dd1-b7cec72ce399",
+"categoria": "Piano para practicar",
+"objetivo": "Mantén la misma sílaba en toda la escala de octava y media.",
+"nota": "Si♭2",
+"segundos": 126.15
+},
+{
+"id": "1c5ef35d-5844-5606-b4fa-c28fcb22b8de",
+"categoria": "Piano para practicar",
+"objetivo": "Recorre el arpegio largo con trino de lengua o labios.",
+"nota": "La2",
+"segundos": 237.23
+},
+{
+"id": "11691812-7f9a-5fa6-8930-9d4f6e0f2cd2",
+"categoria": "Piano para practicar",
+"objetivo": "Canta una vocal a elección al ritmo rápido del piano.",
+"nota": "Si♭2",
+"segundos": 101.33
+},
+{
+"id": "6b8a06ce-e832-5411-ad89-62aa2b632c1c",
+"categoria": "Piano para practicar",
+"objetivo": "Alterna los saltos entre dos octavas con una sola vocal.",
+"nota": "La2",
+"segundos": 157.44
+},
+{
+"id": "7be70eee-e364-58b6-8a27-6d275fb0846f",
+"categoria": "Piano para practicar",
+"objetivo": "Usa el piano como referencia para recorrer solo tu tesitura.",
+"nota": "Do2",
+"segundos": 238.83
+},
+{
+"id": "55500c08-07bb-563b-b657-9770e5084d4c",
+"categoria": "Agilidad y estilo",
+"objetivo": "Sube brevemente desde una nota y vuelve a ella con precisión.",
+"nota": "Mi3",
+"segundos": 292.72
+},
+{
+"id": "8714fa67-30af-56a7-9a80-50d01e6a4153",
+"categoria": "Agilidad y estilo",
+"objetivo": "Marca la nota vecina inferior y regresa al punto de partida.",
+"nota": "Mi3",
+"segundos": 183.97
+},
+{
+"id": "0e7293cb-30da-5866-b7c7-85486677911e",
+"categoria": "Agilidad y estilo",
+"objetivo": "Resuelve la figura con una última nota descendente.",
+"nota": "Re3",
+"segundos": 162.58
+},
+{
+"id": "ecec5c21-958d-5f03-8a7b-b4f317300ec1",
+"categoria": "Agilidad y estilo",
+"objetivo": "Invierte la dirección de la figura y afina la vuelta al agudo.",
+"nota": "Re3",
+"segundos": 172.15
+},
+{
+"id": "0536e5b2-9fd3-5ca3-b2dc-b49ffdc040c2",
+"categoria": "Agilidad y estilo",
+"objetivo": "Distingue tres notas al bajar sin deslizarte entre ellas.",
+"nota": "Mi3",
+"segundos": 189.59
+},
+{
+"id": "b615d395-50ab-5e42-9c45-6115bbe2e316",
+"categoria": "Agilidad y estilo",
+"objetivo": "Coordina tres notas ascendentes en el mismo pulso.",
+"nota": "Do3",
+"segundos": 189.08
+},
+{
+"id": "1f27f474-8c91-588f-9514-8fe0234f9c39",
+"categoria": "Agilidad y estilo",
+"objetivo": "Ajusta la subida y la bajada de la escala al ritmo de la batería.",
+"nota": "Do3",
+"segundos": 198.15
+},
+{
+"id": "1d9264a6-7250-5013-8abb-f703331e9422",
+"categoria": "Agilidad y estilo",
+"objetivo": "Acorta la nota de paso manteniendo claro el regreso.",
+"nota": "Mi3",
+"segundos": 131.45
+},
+{
+"id": "5bc7fbae-b3d2-5c79-9203-dd4483f1a855",
+"categoria": "Agilidad y estilo",
+"objetivo": "Repite la figura inferior a mayor velocidad con ataques precisos.",
+"nota": "Mi3",
+"segundos": 134.11
+},
+{
+"id": "7b06915e-b86c-55fe-9dc1-117a8c10809d",
+"categoria": "Agilidad y estilo",
+"objetivo": "Combina el giro rápido con una caída corta y definida.",
+"nota": "Re3",
+"segundos": 78.19
+},
+{
+"id": "ab4cb222-a182-54f1-a3a1-3c2197b768db",
+"categoria": "Agilidad y estilo",
+"objetivo": "Encadena dos descensos para cerrar una frase.",
+"nota": "Fa3",
+"segundos": 227.93
+},
+{
+"id": "b0c6851c-b435-5693-832b-c7085cf06290",
+"categoria": "Agilidad y estilo",
+"objetivo": "Cambia de dirección dentro de un patrón rítmico de cinco notas.",
+"nota": "Do3",
+"segundos": 173.19
+},
+{
+"id": "4e6c8a4e-ab39-5b84-af68-c36f33747657",
+"categoria": "Agilidad y estilo",
+"objetivo": "Invierte los saltos manteniendo el pulso de la base.",
+"nota": "Mi3",
+"segundos": 173.61
+},
+{
+"id": "6a52ba76-7e38-589f-8fd6-f635f4ef471e",
+"categoria": "Agilidad y estilo",
+"objetivo": "Desplaza el tresillo hacia abajo por los grados de la escala.",
+"nota": "Sol4",
+"segundos": 165.11
+},
+{
+"id": "14f44b68-4eb2-5dae-9605-8e0f00d9ab94",
+"categoria": "Agilidad y estilo",
+"objetivo": "Sube por la escala enlazando grupos de tres notas.",
+"nota": "Re3",
+"segundos": 111.62
+},
+{
+"id": "b097a588-f80d-5063-83df-ea3e7bb779a1",
+"categoria": "Agilidad y estilo",
+"objetivo": "Alterna el color mayor y menor al cantar la figura.",
+"nota": "Mi3",
+"segundos": 248.63
+},
+{
+"id": "e7ec6102-4523-540b-aabd-b418a08bb1f9",
+"categoria": "Agilidad y estilo",
+"objetivo": "Agrupa los motivos breves en una sola frase rítmica.",
+"nota": "",
+"segundos": 260.1
+},
+{
+"id": "0e9aac36-738c-544c-ab03-a19cdc5b9cc3",
+"categoria": "Agilidad y estilo",
+"objetivo": "Combina dos motivos y repítelos con el piano a mayor velocidad.",
+"nota": "",
+"segundos": 66.29
+},
+{
+"id": "316a9dcb-76b5-5152-ab13-4fa1b4330c64",
+"categoria": "Agilidad y estilo",
+"objetivo": "Añade una doble caída al final de una frase larga.",
+"nota": "",
+"segundos": 118.54
+},
+{
+"id": "661e6a12-06bd-5d80-abe1-108fa70ffc02",
+"categoria": "Agilidad y estilo",
+"objetivo": "Aprende a reconocer y cantar la séptima al cerrar el dibujo melódico.",
+"nota": "Mi4",
+"segundos": 134.65
+},
+{
+"id": "62ebbaa3-7b5e-5ee0-9876-6515b34e56d4",
+"categoria": "Agilidad y estilo",
+"objetivo": "Sube sobre el acorde mayor y baja con el color del menor.",
+"nota": "",
+"segundos": 232.34
+},
+{
+"id": "bf28c749-61bc-5f69-88c1-3010bad6c9dc",
+"categoria": "Agilidad y estilo",
+"objetivo": "Afina la escala de blues menor sobre una base mayor.",
+"nota": "Sol4",
+"segundos": 233.4
+},
+{
+"id": "416ad056-8afd-53d1-8e63-f17f2bff2cd4",
+"categoria": "Agilidad y estilo",
+"objetivo": "Enlaza tres motivos de blues y repítelos a dos velocidades.",
+"nota": "",
+"segundos": 275.42
+},
+{
+"id": "9bf8bdf4-6d79-5744-a7f4-8257d191e285",
+"categoria": "Aplicación e improvisación",
+"objetivo": "Canta la misma melodía con «mum» y luego con la vocal abierta.",
+"nota": "",
+"segundos": 165.51
+},
+{
+"id": "88653f15-098e-5738-aca7-20e5ee03477a",
+"categoria": "Aplicación e improvisación",
+"objetivo": "Escucha la frase del cantante y responde con tu propia melodía.",
+"nota": "Libre",
+"segundos": 102.43
+},
+{
+"id": "b143b94c-66bb-54f3-9877-b513e557972f",
+"categoria": "Aplicación e improvisación",
+"objetivo": "Imita los acentos del ejemplo y luego improvisa sobre los acordes.",
+"nota": "Libre",
+"segundos": 195.98
+},
+{
+"id": "0d08395f-131d-576b-be3c-0505e1c369c3",
+"categoria": "Aplicación e improvisación",
+"objetivo": "Crea una melodía sencilla sobre la progresión de la balada.",
+"nota": "Libre",
+"segundos": 108.39
+},
+{
+"id": "9733fa5c-3f89-5a47-839a-e9b7167c20ca",
+"categoria": "Aplicación e improvisación",
+"objetivo": "Responde al ejemplo usando pequeñas inflexiones de blues.",
+"nota": "Libre",
+"segundos": 213.1
+},
+{
+"id": "59f86ac4-c3c5-517c-aa28-9be9eeb87b4c",
+"categoria": "Aplicación e improvisación",
+"objetivo": "Alterna notas largas y adornos sobre la base de R&B.",
+"nota": "Libre",
+"segundos": 142.91
+},
+{
+"id": "029ef676-986f-562a-b5b2-c4b23730a8d5",
+"categoria": "Aplicación e improvisación",
+"objetivo": "Ensaya una respuesta propia sobre el primer acompañamiento de piano.",
+"nota": "Libre",
+"segundos": 100.89
+},
+{
+"id": "90d55053-1dfd-568c-a417-e95cadfb7548",
+"categoria": "Aplicación e improvisación",
+"objetivo": "Desarrolla un motivo corto en la última progresión con ejemplo vocal.",
+"nota": "Libre",
+"segundos": 188.87
+},
+{
+"id": "7e646b22-d924-5f75-b47b-fdb8b4b7f617",
+"categoria": "Cierre y relajación",
+"objetivo": "Desciende con vibración de labios, tarareo y un sonido de bostezo.",
+"nota": "Libre",
+"segundos": 67.9
+}
+]

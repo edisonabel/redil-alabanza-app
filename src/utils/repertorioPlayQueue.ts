@@ -24,6 +24,7 @@ type QueueState = {
   active: boolean;
   shuffle: boolean;
   repeatMode: 'off' | 'all' | 'one';
+  trackPlays?: boolean;
 };
 
 export const REPERTORIO_QUEUE_OWNER = 'repertorio';
@@ -119,7 +120,7 @@ const playIndex = (index: number) => {
   else window.dispatchEvent(new CustomEvent('play-pro-audio', { detail: payload }));
 
   try {
-    onItemStarted?.(item);
+    if (state.trackPlays !== false) onItemStarted?.(item);
   } catch (error) {
     console.warn('[repertorio-queue] no se pudo registrar la reproducción', error);
   }
@@ -199,7 +200,7 @@ const install = () => {
 
 export const startRepertorioQueue = (
   items: RepertorioQueueItem[],
-  { startId = '', shuffle = false }: { startId?: string; shuffle?: boolean } = {},
+  { startId = '', shuffle = false, trackPlays = true }: { startId?: string; shuffle?: boolean; trackPlays?: boolean } = {},
 ) => {
   install();
   const playable = items.filter((item) => item && item.url);
@@ -220,5 +221,7 @@ export const startRepertorioQueue = (
   state.items = list;
   state.shuffle = shuffle;
   state.active = true;
+  // Calentamientos y otras listas usan esta cola sin contar reproducciones de canciones.
+  state.trackPlays = trackPlays;
   playIndex(index);
 };
