@@ -1080,7 +1080,9 @@ type SectionJumpPreparation = {
   startedAt: number;
 };
 
-const AUDIO_WORKER_ASSET_VERSION = '20261027-song-blend-1';
+const AUDIO_WORKER_ASSET_VERSION = '20261216-scheduled-start-1';
+/** Con cuánta anticipación sale la orden de un arranque agendado (el worklet espera el bloque exacto). */
+const SCHEDULED_START_MESSAGE_LEAD_SECONDS = .08;
 const GENERATED_CLICK_SAMPLE_GAIN = 1.41; // +3 dB
 declare const __LIVE_AUDIO_PRODUCER_URL__: string;
 const DEFAULT_WORKLET_MODULE_URL = `/workers/MultitrackWorkletProcessor.js?v=${AUDIO_WORKER_ASSET_VERSION}`;
@@ -2678,10 +2680,26 @@ export class StreamingMultitrackEngine {
   }
 
   async play(): Promise<void> {
+    await this.startTransport(null);
+  }
+
+  /**
+   * Arranca para que el primer sonido caiga en `contextTime` (reloj de `this.context`): las comprobaciones
+   * de arranque corren antes y el worklet empieza en ese bloque de audio, no cuando llega el mensaje. Así
+   * una cuenta de entrada agendada en el mismo reloj entra a tempo. Si ya es tarde, arranca enseguida.
+   */
+  async playAt(contextTime: number): Promise<void> {
+    await this.startTransport(Number.isFinite(contextTime) ? contextTime : null);
+  }
+
+  private scheduledStartToken = 0;
+
+  private async startTransport(startAt: number | null): Promise<void> {
     if (this.renderFaulted) throw new Error('Recarga la sesión para recuperar el audio.');
     if (this.transportPlaying) {
       return;
     }
+    const startToken = ++this.scheduledStartToken;
 
     if (this.restartFromHead && this.tracks.length > 0) {
       await this.initialize(this.tracks.map((track) => this.buildStreamingTrackDefinition(track)));
@@ -2706,7 +2724,15 @@ export class StreamingMultitrackEngine {
       return;
     }
 
-    this.startTime = this.context.currentTime - this.pauseTime;
+    let startAtFrame: number | undefined;
+    if (startAt !== null) {
+      // El mensaje sale un poco antes del bloque elegido; antes de eso el transporte sigue en pausa.
+      const wait = startAt - SCHEDULED_START_MESSAGE_LEAD_SECONDS - this.context.currentTime;
+      if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait * 1000));
+      if (startToken !== this.scheduledStartToken || this.transportPlaying || this.renderFaulted) return;
+      if (startAt > this.context.currentTime + .002) startAtFrame = Math.round(startAt * this.context.sampleRate);
+    }
+    this.startTime = (startAtFrame !== undefined ? startAtFrame / this.context.sampleRate : this.context.currentTime) - this.pauseTime;
     this.transportPlaying = true;
     this.logFlatLiveDiagnostic('streaming:transport-play', {
       currentTime: this.context.currentTime,
@@ -2723,10 +2749,12 @@ export class StreamingMultitrackEngine {
       positionSeconds: this.pauseTime,
       reason: 'startup',
       seekSerial: this.activeSeekSerial,
+      ...(startAtFrame !== undefined ? { startAtFrame } : {}),
     });
   }
 
   pause(): void {
+    this.scheduledStartToken += 1;
     this.cancelSectionJump();
     this.releaseStandbySectionPool();
     if (!this.transportPlaying) {
@@ -2754,6 +2782,7 @@ export class StreamingMultitrackEngine {
   }
 
   stop(): void {
+    this.scheduledStartToken += 1;
     this.cancelSectionJump();
     this.releaseStandbySectionPool();
     this.startBarrierSerial += 1;

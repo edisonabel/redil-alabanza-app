@@ -22,12 +22,23 @@ type Options = {
    * tiempo en `at` (reloj de `context`). Devuelve cómo callarlo, o null si no hay metrónomo digital.
    */
   countClick?:(beats:{at:number;downbeat:boolean}[],context:BaseAudioContext)=>(()=>void)|null;
+  /**
+   * Arranca la canción en `at` del reloj `clock` (el de la cuenta), así su «1» cae exacto en el «entra»;
+   * null si el motor no puede agendarlo y hay que llamar `play()` en el momento.
+   */
+  playAt?:(at:number,clock:BaseAudioContext)=>Promise<void>|null;
 };
+/** Entrar en una sección desde la pausa: dónde arranca y su nombre («Coro») para la pantalla. */
+export type SectionEntry = {from:number;title?:string};
+/** Con cuánta anticipación se prepara el arranque agendado (comprobaciones del motor antes del «1»). */
+const SCHEDULED_PLAY_PREPARE_SECONDS = .4;
 type Pending = {reject:(error:Error)=>void; timer:ReturnType<typeof setInterval>; sources:AudioBufferSourceNode[]; gains:AudioNode[]; stopClick?:(()=>void)|null};
 const abort = () => new DOMException('Conteo cancelado','AbortError');
 export function useLiveDirectorEntryCount(options:Options) {
   const latest=useRef(options);latest.current=options;
   const [beat,setBeat]=useState<number|'ENTRA'|null>(null),[pending,setPending]=useState(false),[notice,setNotice]=useState('');
+  /** La sección a la que entra la cuenta en curso (null: la entrada de la canción). */
+  const [target,setTarget]=useState<string|null>(null);
   const job=useRef<Pending|null>(null),generation=useRef(0);
   const assets=useRef<{context:AudioContext;promise:Promise<Map<number,AudioBuffer>>}|null>(null);
   const preparing=useRef(false),pendingIdentity=useRef('');
@@ -37,7 +48,7 @@ export function useLiveDirectorEntryCount(options:Options) {
     const old=job.current;job.current=null;
     if(old){clearInterval(old.timer);old.stopClick?.();old.sources.forEach(source=>{try{source.stop()}catch{}source.disconnect()});old.gains.forEach(node=>node.disconnect());old.reject(abort());}
     if(wasPending&&pendingIdentity.current===latest.current.identity)latest.current.pause();
-    setPending(false);setBeat(null);return wasPending;
+    setPending(false);setBeat(null);setTarget(null);return wasPending;
   },[]);
   const load=useCallback((graph:GuideAudioGraph)=>{
     if(assets.current?.context===graph.context)return assets.current.promise;
@@ -110,13 +121,17 @@ export function useLiveDirectorEntryCount(options:Options) {
       setBeat(previous=>previous===next?previous:next);
     },25);return()=>clearInterval(timer);
   },[]);
-  const start=useCallback(async()=>{
-    cancel();const token=generation.current,o=latest.current,override=o.getCountOverride?.()??null;
+  /**
+   * Cuenta y arranca. Sin `section`, la entrada de la canción; con `section`, entra en esa sección desde la
+   * pausa: cuenta al tempo y compás de la canción (sin nada sonando antes) y la canción arranca en su inicio.
+   */
+  const start=useCallback(async(section?:SectionEntry)=>{
+    cancel();const token=generation.current,o=latest.current,override=section?null:o.getCountOverride?.()??null;
     const bars=o.bars===2?2:1;
     const plan=override==='play'?{beats:0,beatSeconds:0,entrySeconds:null,recorded:true,barBeats:1,steps:[]}
       :override?{beats:override.beats*bars,beatSeconds:override.beatSeconds,entrySeconds:null,recorded:false,barBeats:override.beats,steps:countSteps(override.beats,override.beats,bars)}
-      :entryCountPlan(o.bpm,o.meter,o.unoSeconds,bars);
-    setNotice(''); pendingIdentity.current=o.identity;
+      :entryCountPlan(o.bpm,o.meter,section?null:o.unoSeconds,bars);
+    setNotice(''); setTarget(section?section.title||'Sección':null); pendingIdentity.current=o.identity;
     if(!plan)throw new Error('Configura el tempo para dar la entrada.');
     if(plan.recorded){
       preparing.current=true;setPending(true);
@@ -125,14 +140,15 @@ export function useLiveDirectorEntryCount(options:Options) {
       return;
     }
     preparing.current=true;setPending(true);setBeat(null);
-    if(override&&override!=='play'&&o.seekTo){
-      try{await o.seekTo(override.startFrom);}catch{/* entra desde donde está */}
+    const seekTarget=section?section.from:override&&override!=='play'?override.startFrom:null;
+    if(seekTarget!==null&&o.seekTo&&Math.abs(o.getTime()-seekTarget)>.03){
+      try{await o.seekTo(seekTarget);}catch{/* entra desde donde está */}
       if(generation.current!==token)throw abort();
     }
     // El «1» de la canción cae sobre el «entra»: si la canción tiene algo antes del 1 (un compás corto, una
     // anacrusa, el compás de cuenta de la guía), empieza a sonar durante la cuenta, justo a tiempo, sin
     // recortar nada; si eso dura más que la cuenta, la cuenta espera (tiempo agregado) en vez de adelantar el 1.
-    const playLead=override?0:Math.max(0,o.unoSeconds??0);
+    const playLead=override||section?0:Math.max(0,o.unoSeconds??0);
     const graph=o.getGraph();let buffers:Map<number,AudioBuffer>|null=null;
     if(graph){
       try{await graph.context.resume();buffers=await load(graph);}catch{setNotice('Conteo visual; guía no disponible.');}
@@ -164,16 +180,18 @@ export function useLiveDirectorEntryCount(options:Options) {
       const tick=()=>{
         if(generation.current!==token)return;
         if(graph&&gain&&left&&right){const state=level=readLevel([graph],level);if(state){gain.gain.setTargetAtTime(Math.max(0,Math.min(2,state.gain)),graph.context.currentTime,.005);left.gain.value=state.route==='right'?0:1;right.gain.value=state.route==='right'?1:0;}}
+        // Con el motor en el mismo reloj, el arranque se agenda antes: suena exacto en su momento.
+        if(!playing&&context&&clock()>=endAt-playLead-SCHEDULED_PLAY_PREPARE_SECONDS)playing=latest.current.playAt?.(Math.max(endAt-playLead,clock()),context)??null;
         if(!playing&&clock()>=endAt-playLead)playing=latest.current.play();
         const elapsed=clock()-startAt;if(elapsed<0)return;
         if(clock()>=endAt){
           const current=job.current;job.current=null;if(current)clearInterval(current.timer);sources.forEach(source=>source.disconnect());gains.forEach(node=>node.disconnect());setBeat('ENTRA');
-          void (playing??latest.current.play()).then(()=>{if(generation.current!==token){if(latest.current.identity===o.identity)o.pause();reject(abort());return;}preparing.current=false;setPending(false);setBeat(null);resolve();}).catch(error=>{if(generation.current===token){preparing.current=false;setPending(false);setBeat(null);}reject(error);});return;
+          void (playing??latest.current.play()).then(()=>{if(generation.current!==token){if(latest.current.identity===o.identity)o.pause();reject(abort());return;}preparing.current=false;setPending(false);setBeat(null);setTarget(null);resolve();}).catch(error=>{if(generation.current===token){preparing.current=false;setPending(false);setBeat(null);setTarget(null);}reject(error);});return;
         }
         const next=countLabelAt(plan,elapsed);setBeat(previous=>previous===next?previous:next);
       };
       job.current={reject,timer:setInterval(tick,10),sources,gains,stopClick};tick();
     });
   },[cancel,load]);
-  return {beat,pending,notice,cancel,start,schedule,needsCount:()=>{const o=latest.current;return o.enabled&&(!!o.getCountOverride?.()||!!entryCountPlan(o.bpm,o.meter,o.unoSeconds,o.bars))&&o.getTime()<.1;}};
+  return {beat,pending,notice,target,cancel,start,schedule,needsCount:()=>{const o=latest.current;return o.enabled&&(!!o.getCountOverride?.()||!!entryCountPlan(o.bpm,o.meter,o.unoSeconds,o.bars))&&o.getTime()<.1;}};
 }
