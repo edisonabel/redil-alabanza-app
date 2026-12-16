@@ -2267,6 +2267,15 @@
     box-shadow: none;
   }
 
+  /* Celular y tablet: el reproductor mini va sobre la barra inferior; la página deja espacio
+     para los dos y así se puede llegar hasta lo último. En PC la regla de abajo lo ajusta. */
+  body:has(#mp3MiniPlayer:not(.hidden)) .app-safe-main {
+    padding-bottom: calc(6rem + 5.25rem + env(safe-area-inset-bottom));
+  }
+  body:has(#mp3MiniPlayer:not(.hidden)) #dashboard-scroll-root {
+    padding-bottom: calc(8rem + 5.25rem + env(safe-area-inset-bottom));
+  }
+
   /* Tablet: cápsula flotante a la derecha, sobre la barra inferior */
   @media (min-width: 768px) {
     #mp3MiniPlayer {
