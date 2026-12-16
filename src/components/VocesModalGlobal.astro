@@ -434,7 +434,7 @@
       return null;
     };
 
-    const handleDocumentClick = (event: MouseEvent) => {
+    const handleDocumentClick = async (event: MouseEvent) => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
 
@@ -461,6 +461,9 @@
       if (!parsed) return;
 
       const songId = vocesButton.getAttribute('data-id') || vocesButton.closest('.card-cancion')?.getAttribute('data-id') || '';
+      if (!window.__REDIL_SONG_REGISTRY__?.[songId]?.c) {
+        await ((window as any).__REDIL_SONG_REGISTRY_DETAILS__ || Promise.resolve());
+      }
       const registry = window.__REDIL_SONG_REGISTRY__?.[songId];
       let sectionMarkers = registry?.m || [];
       if (!sectionMarkers.length) {

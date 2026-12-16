@@ -6,6 +6,8 @@
 ---
 
 <script>
+ import { passageUrl } from '../utils/songScripture.js';
+
  type SheetState = { host: HTMLElement | null; card: HTMLElement | null; setModalFlag: boolean };
 
  const ICONS: Record<string, string> = {
@@ -118,6 +120,12 @@
    if (bpm > 0) chips.push(`<span class="song-sheet-chip">${bpm} BPM</span>`);
    if (voz) chips.push(`<span class="song-sheet-chip">${escapeHtml(voz)}</span>`);
 
+   const refs = (card.dataset.referencias || '').split(';').map((r) => r.trim()).filter(Boolean);
+   const passagesHtml = refs.length
+    ? `<p class="song-sheet-passages"><span>Pasajes relacionados</span>${refs.map((ref) =>
+      `<a href="${escapeHtml(passageUrl(ref))}" target="_blank" rel="noopener noreferrer" aria-label="Leer ${escapeHtml(ref)} en Reina-Valera 1960 (nueva pestaña)">${escapeHtml(ref)}</a>`).join('')}</p>`
+    : '';
+
    const host = document.createElement('div');
    host.className = 'song-sheet-root';
    host.innerHTML = `
@@ -135,6 +143,7 @@
      </div>
      ${tiles.length ? `<div class="song-sheet-tiles" style="grid-template-columns:repeat(${tiles.length},minmax(0,1fr))">${tiles.join('')}</div>` : ''}
      ${rows.length ? `<div class="song-sheet-group">${rows.join('')}</div>` : ''}
+     ${passagesHtml}
     </div>`;
 
    const proxies: Record<string, HTMLElement | null> = { mp3, ensayo, voces, setlist: addBtn };
@@ -151,7 +160,7 @@
      original?.click();
      return;
     }
-    if (target.closest('a.song-sheet-tile, a.song-sheet-row')) closeSheet();
+    if (target.closest('a.song-sheet-tile, a.song-sheet-row, .song-sheet-passages a')) closeSheet();
    });
 
    document.body.appendChild(host);
@@ -333,6 +342,26 @@
   border-top: 1px solid #E6E9EF;
  }
  .song-sheet-row:active { background: rgba(0, 0, 0, 0.04); }
+ .song-sheet-passages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 12px;
+  margin: 12px 16px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #8A8A8E;
+ }
+ .song-sheet-passages a {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  font-weight: 500;
+  color: rgb(var(--color-action));
+ }
+ .dark .song-sheet-passages { color: rgba(255, 255, 255, 0.5); }
+ .dark .song-sheet-passages a { color: #8DB8FF; }
  body.song-sheet-open { overflow: hidden; }
 
  .dark .song-sheet { background: #161618; color: #F5F5F7; }

@@ -15,8 +15,14 @@ let canciones: any[] = [];
 const userId = Astro.locals.user?.id ?? null;
 const accessToken = Astro.locals.accessToken || '';
 const supabaseSSR = createSupabaseUserClient(accessToken);
+// La lista solo necesita saber si hay ChordPro o multitrack; el contenido pesado (acordes,
+// marcas de sección) lo descarga el navegador después, sin frenar la página.
+let songsWithChordpro = new Set<string>();
+let songsWithMultitrack = new Set<string>();
+let canAccessSinFiltros: unknown = null;
 try {
-  const { data, error } = await supabaseSSR
+  const [songsResult, chordproResult, multitrackResult, sinFiltrosResult] = await Promise.all([
+    supabaseSSR
     .from('canciones')
     .select(`
       id,
@@ -30,19 +36,24 @@ try {
       tema,
       referencias_biblicas,
       voz,
-      chordpro,
       link_acordes,
       link_letras,
       link_secuencias,
       link_voces,
       link_youtube,
       mp3,
-      multitrack_session,
-      section_markers,
       voice_track_anchors,
       voces
     `)
-    .order('titulo');
+    .order('titulo'),
+    supabaseSSR.from('canciones').select('id').not('chordpro', 'is', null).neq('chordpro', ''),
+    supabaseSSR.from('canciones').select('id').not('multitrack_session', 'is', null),
+    supabaseSSR.rpc('can_access_sin_filtros_repertoire'),
+  ]);
+  const { data, error } = songsResult;
+  songsWithChordpro = new Set((chordproResult.data || []).map((row: any) => String(row.id)));
+  songsWithMultitrack = new Set((multitrackResult.data || []).map((row: any) => String(row.id)));
+  canAccessSinFiltros = sinFiltrosResult.data;
 
   if (error) {
     console.error("Error fetching from Supabase:", error);
@@ -54,7 +65,6 @@ try {
 }
 
 const selectionEventId = String(Astro.url.searchParams.get('seleccionar_para') || '').trim();
-const { data: canAccessSinFiltros } = await supabaseSSR.rpc('can_access_sin_filtros_repertoire');
 let showSinFiltrosLibrary = canAccessSinFiltros === true;
 if (selectionEventId) {
   const { data: selectedEvent } = await supabaseSSR.from('eventos').select('ministerios(codigo)').eq('id', selectionEventId).maybeSingle();
@@ -101,8 +111,6 @@ const songRegistry = canciones.reduce((acc: Record<string, any>, cancion: any) =
     || cancion.artwork || cancion.album_art || cancion.albumArt || cancion.caratula || cancion.foto || '';
   const resolvedArtwork = artwork || buildStoredSongArtworkUrl(cancion);
   const entry: Record<string, any> = {};
-  if (cancion.chordpro) entry.c = cancion.chordpro;
-  if (Array.isArray(cancion.section_markers) && cancion.section_markers.length) entry.m = cancion.section_markers;
   if (resolvedArtwork) entry.a = resolvedArtwork;
   const voiceTrackAnchors = {
     ...extractVoiceTrackAnchorsFromPayload(pickPreferredVoicePayload(cancion.link_voces, cancion.voces)),
@@ -319,8 +327,8 @@ const firstTourResourcesId =
   linkSecuencias={cancion.link_secuencias || ''}
  linkMp3={cancion.mp3 || ''}
   chordpro=""
-  hasChordproOverride={!!(cancion.chordpro && String(cancion.chordpro).trim())}
-  hasMultitrackSession={!!cancion.multitrack_session}
+  hasChordproOverride={songsWithChordpro.has(String(cancion.id))}
+  hasMultitrackSession={songsWithMultitrack.has(String(cancion.id))}
   categoria={cancion.categoria || ''}
  voz={cancion.voz || cancion.voz_principal || ''}
  tema={splitThemes(cancion.tema).join(' / ')}
@@ -406,6 +414,7 @@ const firstTourResourcesId =
 <script>
 import { parsePassage, overlaps } from '../utils/songScripture.js';
 import { supabase } from '../lib/supabase';
+import { applySongRegistryDetails, loadSongRegistryDetails } from '../utils/songRegistryDetails.js';
 import { metronomeService } from '../services/MetronomeEngine';
 import { safeHtml } from '../lib/client/html-safety.js';
 import { buildCustomSetlistPath } from '../utils/customSetlistShare';
@@ -456,6 +465,10 @@ import {
  cleanupRepertorioRuntime();
  if (!window.location.pathname.startsWith('/repertorio')) return;
  loadSongRegistry();
+ applySongRegistryDetails();
+ const startDetailsLoad = () => { void loadSongRegistryDetails(supabase); };
+ if ('requestIdleCallback' in window) (window as any).requestIdleCallback(startDetailsLoad, { timeout: 1200 });
+ else setTimeout(startDetailsLoad, 300);
  const initRunId = nextRepertorioInitRun();
  const isStaleInit = () => repertorioWindow.__REPERTORIO_INIT_RUN_ID__ !== initRunId;
 

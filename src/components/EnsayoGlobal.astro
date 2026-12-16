@@ -16,7 +16,11 @@
         const el = btn as HTMLElement;
         const songId = el.dataset.id || '';
 
-        // Prefer global registry (lightweight) over data attributes (heavy)
+        // Prefer global registry (lightweight) over data attributes (heavy).
+        // In Repertorio the chord charts arrive just after the list: wait if still loading.
+        if (!(window as any).__REDIL_SONG_REGISTRY__?.[songId]?.c) {
+          await ((window as any).__REDIL_SONG_REGISTRY_DETAILS__ || Promise.resolve());
+        }
         const reg = (window as any).__REDIL_SONG_REGISTRY__?.[songId];
         const chordpro = reg?.c || el.dataset.chordpro || '';
         let sectionMarkers: any[] = reg?.m || [];

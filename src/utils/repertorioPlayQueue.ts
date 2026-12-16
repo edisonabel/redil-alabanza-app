@@ -103,14 +103,18 @@ const playIndex = (index: number) => {
   state.index = index;
   publish();
 
+  // Repertorio fills in chord charts just after the list loads; read them when each song plays.
+  const registryEntry = (getWindow() as any).__REDIL_SONG_REGISTRY__?.[item.id];
   const payload = {
     url: item.url,
     title: item.title,
     artist: item.artist,
     autoPlay: true,
     songId: item.id,
-    chordpro: item.chordpro || '',
-    sectionMarkers: Array.isArray(item.sectionMarkers) ? item.sectionMarkers : [],
+    chordpro: item.chordpro || registryEntry?.c || '',
+    sectionMarkers: Array.isArray(item.sectionMarkers) && item.sectionMarkers.length
+      ? item.sectionMarkers
+      : (Array.isArray(registryEntry?.m) ? registryEntry.m : []),
     artworkUrl: item.artworkUrl || '',
     preserveExpanded: true,
     queueOwner: REPERTORIO_QUEUE_OWNER,
