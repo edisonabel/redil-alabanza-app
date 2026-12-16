@@ -277,7 +277,7 @@ export default function WarmupRoutine({ items = [] }) {
       <audio ref={audioRef} preload="none" className="hidden" />
 
       <div className="md:sticky md:top-6">
-        <section className="overflow-hidden rounded-3xl bg-[#111318] text-white">
+        <section className="overflow-hidden rounded-3xl bg-[#111318] text-white dark:bg-[#1C1C1E]">
           <div className="flex items-center justify-between gap-3 px-[18px] pt-4">
             <span className="flex h-[26px] shrink-0 items-center rounded-full border border-white/25 bg-white/15 px-2.5 text-[12px] font-bold">
               Ejercicio {index + 1} de {items.length}
