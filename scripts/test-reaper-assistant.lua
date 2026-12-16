@@ -20,7 +20,7 @@ reaper={
   SetEditCurPos2=function(_,pos) cursor=pos end,
   GetCursorPositionEx=function() return cursor end,
   Undo_BeginBlock2=function() end,Undo_EndBlock2=function() end,UpdateArrange=function() end,
-  SetProjectMarker3=function(_,id,_,pos,_,name) for _,m in ipairs(markers) do if m.id==id then m.pos=pos;m.name=name;return true end end;return false end,
+  SetProjectMarker3=function(_,id,_,pos,_,name,color) for _,m in ipairs(markers) do if m.id==id then m.pos=pos;m.name=name;m.color=color;return true end end;return false end,
   AddProjectMarker2=function(_,_,pos,_,name,_,color) markers[#markers+1]={id=10002+#markers,pos=pos,name=name,color=color};return markers[#markers].id end,
   DeleteProjectMarker=function(_,id) for i,m in ipairs(markers) do if m.id==id then table.remove(markers,i);return true end end;return false end,
   GetUserInputs=function() return true,answer end,
@@ -28,6 +28,7 @@ reaper={
   CountTempoTimeSigMarkers=function() return #tempos end,
   GetTempoTimeSigMarker=function(_,i) local t=tempos[i+1];return true,t.pos,0,0,t.bpm,t.num,t.den,t.linear or false end,
   SetTempoTimeSigMarker=function(_,i,pos,_,_,bpm,num,den) tempos[i<0 and #tempos+1 or i+1]={pos=pos,bpm=bpm,num=num,den=den};return true end,
+  DeleteTempoTimeSigMarker=function(_,i) if not tempos[i+1] then return false end;table.remove(tempos,i+1);return true end,UpdateTimeline=function() end,
   CountMediaItems=function() return #items end,GetMediaItem=function(_,i) return items[i+1] end,
   GetMediaItemInfo_Value=function(item,key) return ({D_POSITION=item.pos,D_LENGTH=item.length})[key] end,
   TimeMap_GetTimeSigAtTime=function() local t=tempos[1];if t then return t.num,t.den,t.bpm end;return 4,4,120 end,
@@ -54,6 +55,19 @@ assistant.calibrate();assert(tempos[1].bpm==120 and tempos[1].pos==0 and tempos[
 assert(items[1].beat==0 and items[1].stretch==0 and items[1].pos==0 and items[1].length==64 and items[1].rate==1,'Audio timing conserved')
 selection={4,28};answer='8,6,8';assistant.calibrate();assert(tempos[1].bpm==60 and tempos[1].den==8,'Compound meter converted to quarter notes')
 local count=#tempos;tempos[#tempos+1]={pos=32,bpm=80,num=6,den=8};assistant.calibrate();assert(#tempos==count+1 and tempos[1].bpm==60,'Variable map preserved')
+-- Tempo changes (medley): one stretch per tempo/meter; the UNO anchor is not a change.
+assert(#assistant.tempos()==2 and assistant.tempo_mode()=='dynamic' and assistant.tempos()[2].bpm==80,'A second tempo makes the song dynamic')
+cursor=50;answer='146,4,4';assistant.add_tempo();local stretch=assistant.tempos()
+assert(#stretch==3 and stretch[3].pos==50 and stretch[3].bpm==146 and stretch[3].num==4 and stretch[3].den==4,'Tempo change at the cursor with its own meter')
+assert(items[1].pos==0 and items[1].length==64 and items[1].beat==0,'A tempo change never moves audio')
+selection={50,50+8*4*60/150};answer='8,4,4';assistant.calibrate();assert(math.abs(assistant.tempos()[3].bpm-150)<0.0001 and #assistant.tempos()==3,'Measuring a later stretch retunes that change only')
+assert(assistant.tempos()[1].bpm==60,'Measuring a later stretch leaves the start alone')
+count=#tempos;cursor=20;assistant.add_tempo();assert(#tempos==count,'No tempo change before UNO')
+assistant.tempo_mode('fixed');assert(assistant.tempo_mode()=='dynamic','Fixed tempo needs the changes removed first')
+assistant.select_tempo(3);assert(cursor==50,'Selecting a stretch moves the cursor to its change');assistant.remove_tempo()
+assistant.select_tempo(2);assistant.remove_tempo();assert(#assistant.tempos()==1 and tempos[1].bpm==60,'Changes removed; start tempo stays')
+assistant.select_tempo(1);count=#tempos;assistant.remove_tempo();assert(#tempos==count,'The start tempo cannot be removed')
+assistant.tempo_mode('fixed');assert(assistant.tempo_mode()=='fixed','Back to fixed tempo')
 -- Visible type dropdown: no preset type; a suggestion only from the song's own pattern.
 local custom=#assistant.types+1
 cursor=5;assert(assistant.preview()==nil,'Song start with an Intro already there: no suggestion, never Intro 2')
@@ -83,7 +97,11 @@ pick=4;assistant.choose();assert(assistant.preview()=='Coro 5','Instructions do 
 pick=custom;answer='[INSTRUCCIÓN] Pausa';assistant.choose();old=#markers;assistant.add();assert(#markers==old,'Sections cannot take the instruction prefix')
 pick=4;assistant.choose()
 markers[#markers+1]={id=500,pos=39,name='[instrucción] Pausa'};markers[#markers+1]={id=501,pos=58,name='Sostener'}
-assert(#assistant.instructions()==3 and #assistant.sections()==section_count+1,'Unaccented prefix is an instruction; old unprefixed names stay sections')
+assert(#assistant.instructions()==4 and #assistant.sections()==section_count,'Unaccented prefix and old unprefixed instruction names are instructions, not sections')
+markers[#markers+1]={id=502,pos=59,name='Baja intensidad 2'};markers[#markers+1]={id=503,pos=60,name='Bajo eléctrico'}
+assert(#assistant.instructions()==5 and #assistant.sections()==section_count+1,'A count keeps an instruction; other names stay sections')
+table.remove(markers);table.remove(markers)
+pick=custom;answer='Baja intensidad';assistant.choose();old=#markers;assistant.add();assert(#markers==old,'An instruction name cannot be added as a section')
 table.remove(markers);table.remove(markers);table.remove(markers)
 assistant.select_cue(hits.id);assert(cursor==36,'Selecting an instruction moves the cursor');assistant.remove_cue()
 assert(#assistant.instructions()==0,'Remove the selected instruction')
@@ -134,10 +152,13 @@ assert(markers[3].name=='Intro' and markers[4].name=='Verso 1' and markers[5].na
 cursor=1;assert(assistant.preview()==nil,'Never a second Intro on its own')
 cursor=61;assert(assistant.preview()=='Coro 2','After Verso 2 the song repeats Verso → Coro')
 markers[#markers+1]={id=777,pos=50,name='final'}
+markers[#markers+1]={id=778,pos=55,name='Baja intensidad'}
 assistant.audio_end();assistant.special('FIN AUDIO')
 info=assistant.summary();assert(info.blocking==0 and #info.issues==1 and info.issues[1].text=='Tempo sin medir: se usará 120 BPM.','Only the tempo warning remains')
 done,step=assistant.progress();assert(done[3] and not done[4] and step==4,'Unsaved changes keep step 4 open')
 assistant.save(true);done,step=assistant.progress();assert(done[4] and step==4 and #commands==1,'Saved and ready for Alabanza')
+assert(markers[8].name=='[INSTRUCCIÓN] Baja intensidad' and markers[8].color%0x1000000==150 and markers[8].pos==55,'Saving fixes an old instruction marker in place')
+assert(assistant.status():find('1 instrucción corregida',1,true),'Says what was fixed')
 -- UI smoke test: run the real gfx loop with a recording stub, visit every step and use the shortcuts.
 ALABANZA_TEST=nil
 local fonts, font, deferred, drawn, queue, closed = {}, 15, nil, {}, {}, false
@@ -159,6 +180,9 @@ for step,title in ipairs({'Paso 1 · Tempo y UNO','Paso 2 · Secciones e instruc
   frame(nil,16+(step-1)*(pill+10)+pill/2,98);frame();assert(seen(title),'Step '..step..' is drawn');assert(not truncated(),'Label cut at the default size: '..(truncated() or ''))
 end
 assert(seen('Guardar RPP y abrir Alabanza') and seen('Enter') and seen('Listo para subir a Alabanza.'),'Summary and main action visible')
+tempos={{pos=0,bpm=78,num=6,den=8},{pos=40,bpm=146,num=4,den=4}}
+frame(nil,16+pill/2,98);frame();assert(seen('Cambia de tempo') and seen('CAMBIO 1') and seen('Cambio aquí') and seen('Quitar cambio'),'Dynamic tempo list drawn');assert(not truncated(),'Tempo row cut: '..(truncated() or ''))
+frame(nil,16+3*(pill+10)+pill/2,98);frame();assert(seen('78 → 146 BPM · 6/8 → 4/4'),'Summary shows every tempo');tempos={}
 local before=#commands;frame(13);assert(#commands==before+1,'Enter runs the main action of the step')
 frame(nil,16+(pill+10)+pill/2,98);frame();assert(seen('SECCIÓN') and seen('INSTRUCCIÓN') and seen('Añadir sección') and seen('Quitar') and seen('Coro · sugerida'),'Both dropdown groups visible in step 2')
 local count=#markers;cursor=70;frame(97);assert(#markers==count+1 and markers[#markers].name=='Coro 2','A adds the previewed section')

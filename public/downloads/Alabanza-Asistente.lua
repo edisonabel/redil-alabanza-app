@@ -61,11 +61,43 @@ local CUSTOM = 'Otro nombre…'
 local chosen, chosen_cue, custom_name, saved_path = nil, 1, nil, nil
 local function plain(name) return (name:gsub('^%[BORRADOR%]%s*', '')) end
 local display -- normalized name for the screen; defined with the section helpers below
--- Instruction markers carry a prefix; older RPPs have none, so every marker there is a section.
--- Same rule as the app's parser: any case, with or without the accent.
+-- Same list as src/utils/reaperMarkerKind.ts: a marker named like an instruction is one,
+-- even without the prefix (older RPPs, «Baja intensidad 2»). It never starts a section.
+local INSTRUCTION_NAMES = {}
+for _, key in ipairs({'sube intensidad', 'subir intensidad', 'baja intensidad', 'bajar intensidad',
+  'pausa', 'corte', 'break', 'hits', 'hit', 'entra bateria', 'toda la bateria', 'toda la banda', 'entra la banda',
+  'sube tono', 'subir tono', 'baja tono', 'bajar tono', 'cambio de tono', 'suave', 'a capella', 'acapella', 'a cappella',
+  'swell', 'swells', 'final grande', 'sostener', 'ultima vez', 'teclado', 'teclados', 'bajo', 'bateria', 'guitarra', 'guitarras',
+  'build', 'drums in', 'all in', 'softly', 'hold', 'last time', 'big ending', 'keys', 'bass', 'drums', 'guitar'}) do
+  INSTRUCTION_NAMES[key] = true
+end
+local ACCENTS = {['á']='a', ['é']='e', ['í']='i', ['ó']='o', ['ú']='u', ['ü']='u', ['ñ']='n',
+  ['Á']='a', ['É']='e', ['Í']='i', ['Ó']='o', ['Ú']='u', ['Ü']='u', ['Ñ']='n'}
+-- Lowercase, no accents, words separated by single spaces.
+local function fold(value)
+  value = value:gsub('\195[\128-\191]', function(c) return ACCENTS[c] or c end):lower()
+  return (value:gsub('[^%w]+', ' '):match('^%s*(.-)%s*$'))
+end
+local function instruction_key(name)
+  local key = fold(name)
+  -- «Baja intensidad 2», «Hits x2», «Swell b»: the count does not change what it is.
+  for _, tail in ipairs({'%s+%d+%a?$', '%s+x%d+$', '%s+%a$'}) do
+    local trimmed, count = key:gsub(tail, '')
+    if count > 0 then return trimmed end
+  end
+  return key
+end
+-- Prefixed markers ([INSTRUCCIÓN] Hits) and instruction names are instructions; the rest are sections.
 local function cue_name(name)
   local head, rest = name:match('^(%[[^%]]*%])%s*(.*)$')
-  if head and head:lower():gsub('ó', 'o'):gsub('Ó', 'o') == '[instruccion]' then return rest end
+  if head and fold(head) == 'instruccion' then return rest end
+  local bare = plain(name)
+  if INSTRUCTION_NAMES[instruction_key(bare)] then return bare end
+end
+-- An instruction saved without its prefix (old project): renamed on save so REAPER shows it violet.
+local function legacy_cue(name)
+  local head = name:match('^(%[[^%]]*%])')
+  return cue_name(name) ~= nil and not (head and fold(head) == 'instruccion')
 end
 local function notify(text) status = text; reaper.ShowMessageBox(text, 'Alabanza', 0) end
 local function clock(seconds)
@@ -84,9 +116,9 @@ end
 local function all_markers()
   local rows, i = {}, 0
   while true do
-    local ok, region, pos, ending, name, id = reaper.EnumProjectMarkers3(project, i)
+    local ok, region, pos, ending, name, id, rgb = reaper.EnumProjectMarkers3(project, i)
     if ok == 0 then break end
-    if not region then rows[#rows+1] = {id=id, pos=pos, name=name} end
+    if not region then rows[#rows+1] = {id=id, pos=pos, name=name, color=rgb or 0} end
     i = i + 1
   end
   return rows
@@ -232,7 +264,7 @@ local function suggestion()
 end
 local function section_type() return chosen or suggestion() end
 local function known_cue(name)
-  for _, kind in ipairs(INSTRUCTION_TYPES) do if kind.label:lower() == name:lower() then return true end end
+  for _, kind in ipairs(INSTRUCTION_TYPES) do if fold(kind.label) == instruction_key(name) then return true end end
   return false
 end
 local function preview()
@@ -270,7 +302,7 @@ local function choose_cue()
 end
 local function rejected(name, except_id)
   if name == 'UNO' or name == 'FIN AUDIO' then return 'Usa el botón específico para UNO o FIN AUDIO.' end
-  if cue_name(name) then return 'Para una instrucción usa el grupo Instrucción.' end
+  if cue_name(name) then return cue_name(name)..' es una instrucción, no una sección: añádela en el grupo Instrucción.' end
   for _, row in ipairs(sections()) do
     if row.id ~= except_id and plain(row.name):lower() == name:lower() then return 'Ese nombre ya existe. Usa otro número para esta aparición.' end
   end
@@ -331,53 +363,178 @@ local function rename()
     assert(reaper.SetProjectMarker3(project,row.id,false,row.pos,0,(pending and draft or '')..name,pending and 0 or green))
   end) then selected_id = row.id; status = plain(row.name)..' ahora es '..name..'.'..unlisted(name) end
 end
+-- Tempo map -----------------------------------------------------------------
+-- A song may change tempo or meter (medley: 78 · 6/8 → 146 · 4/4). REAPER keeps the map;
+-- the helper only adds, measures or removes changes, and never moves audio or markers.
+local EPS = 0.000001
+local VALID_DEN = {[1]=true,[2]=true,[4]=true,[8]=true,[16]=true,[32]=true}
+local tempo_mode, selected_tempo = nil, nil
+local function tempo_points()
+  local rows = {}
+  for i = 0, reaper.CountTempoTimeSigMarkers(project) - 1 do
+    local ok, time, _, _, bpm, num, den, linear = reaper.GetTempoTimeSigMarker(project, i)
+    if ok then rows[#rows+1] = {index=i, pos=time, bpm=bpm, num=num, den=den, linear=linear} end
+  end
+  table.sort(rows, function(a, b) return a.pos < b.pos end)
+  return rows
+end
+-- Points with the same tempo and meter form one stretch: an anchor at UNO is not a change.
+local function tempo_segments()
+  local segments, last = {}, nil
+  local num0, den0, bpm0 = reaper.TimeMap_GetTimeSigAtTime(project, 0)
+  for _, point in ipairs(tempo_points()) do
+    local num = point.num > 0 and point.num or (last and last.num or num0)
+    local den = point.den > 0 and point.den or (last and last.den or den0)
+    if not last or math.abs(point.bpm - last.bpm) > EPS or num ~= last.num or den ~= last.den or last.linear then
+      last = {pos=point.pos, bpm=point.bpm, num=num, den=den, linear=point.linear, points={point.index}}
+      segments[#segments+1] = last
+    else
+      last.points[#last.points+1] = point.index
+      last.linear = point.linear
+    end
+  end
+  if #segments == 0 then segments[1] = {pos=0, bpm=bpm0, num=num0, den=den0, points={}} end
+  segments[1].pos = 0
+  return segments
+end
+local function bpm_text(bpm) return (string.format('%.3f', bpm):gsub('%.?0+$', '')) end
+local function segment_text(segment) return bpm_text(segment.bpm)..' BPM · '..segment.num..'/'..segment.den end
+local function tempo_text(segments)
+  if #segments == 1 then return segment_text(segments[1]) end
+  local bpms, meters = {}, {}
+  for _, segment in ipairs(segments) do
+    bpms[#bpms+1] = bpm_text(segment.bpm)
+    local meter = segment.num..'/'..segment.den
+    if meters[#meters] ~= meter then meters[#meters+1] = meter end
+  end
+  return table.concat(bpms, ' → ')..' BPM · '..table.concat(meters, ' → ')
+end
+local function current_tempo_mode()
+  if #tempo_segments() > 1 then return 'dynamic' end
+  return tempo_mode or 'fixed'
+end
+-- Older RPPs may follow beats: snapshot every item and marker and put back anything a tempo edit moved.
+local function keep_positions(fn)
+  local items, marks = {}, all_markers()
+  for i = 0, reaper.CountMediaItems(project) - 1 do
+    local item = reaper.GetMediaItem(project, i)
+    reaper.SetMediaItemInfo_Value(item, 'C_BEATATTACHMODE', 0)
+    reaper.SetMediaItemInfo_Value(item, 'C_AUTOSTRETCH', 0)
+    items[#items+1] = {item=item, pos=reaper.GetMediaItemInfo_Value(item, 'D_POSITION'), length=reaper.GetMediaItemInfo_Value(item, 'D_LENGTH')}
+  end
+  fn()
+  for _, row in ipairs(items) do
+    if math.abs(reaper.GetMediaItemInfo_Value(row.item, 'D_POSITION') - row.pos) > EPS then reaper.SetMediaItemInfo_Value(row.item, 'D_POSITION', row.pos) end
+    if math.abs(reaper.GetMediaItemInfo_Value(row.item, 'D_LENGTH') - row.length) > EPS then reaper.SetMediaItemInfo_Value(row.item, 'D_LENGTH', row.length) end
+  end
+  for _, before in ipairs(marks) do
+    for _, now in ipairs(all_markers()) do
+      if now.id == before.id and math.abs(now.pos - before.pos) > EPS then
+        reaper.SetProjectMarker3(project, before.id, false, before.pos, 0, before.name, before.color)
+      end
+    end
+  end
+end
+local function set_tempo_point(pos, bpm, num, den)
+  local target = -1
+  for _, point in ipairs(tempo_points()) do if math.abs(point.pos - pos) < EPS then target = point.index end end
+  assert(reaper.SetTempoTimeSigMarker(project, target, pos, -1, -1, bpm, num, den, false))
+end
+local function ask_meter_bpm(title, fields, defaults)
+  local ok, answer = reaper.GetUserInputs(title, 3, fields, defaults)
+  if not ok then return end
+  local a, num, den = answer:match('^%s*([%d%.]+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$')
+  a, num, den = tonumber(a), tonumber(num), tonumber(den)
+  if not a or not num or num < 1 or num > 32 or not VALID_DEN[den] then
+    notify('Escribe tres números separados por comas, por ejemplo '..defaults..'.'); return
+  end
+  return a, num, den
+end
+-- Measure from a selection of whole bars. The tempo applies from the selection start; inside the
+-- first stretch the start becomes the bar-1 anchor (moves the bar count onto the click).
 local function calibrate()
   if not current() then return end
   local start, ending = reaper.GetSet_LoopTimeRange2(project,false,false,0,0,false)
-  if ending <= start then notify('Selecciona desde un primer tiempo hasta otro primer tiempo, contando compases completos entre ambos.'); return end
-  local ok, answer = reaper.GetUserInputs('Medir tempo con compases completos',3,'Compases contados,Numerador,Denominador','8,4,4')
-  if not ok then return end
-  local bars,num,den = answer:match('^%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$')
-  bars,num,den = tonumber(bars),tonumber(num),tonumber(den)
-  if not bars or bars < 1 or bars > 256 or num < 1 or num > 32 or not ({[1]=true,[2]=true,[4]=true,[8]=true,[16]=true,[32]=true})[den] then notify('Introduce compases completos y un compás válido, por ejemplo 8,4,4.'); return end
+  if ending <= start then notify('Selecciona en la regla compases completos: desde un primer tiempo hasta otro primer tiempo.'); return end
+  local bars, num, den = ask_meter_bpm('Medir tempo con compases completos', 'Compases contados,Numerador,Denominador', '8,4,4')
+  if not bars then return end
+  if bars < 1 or bars > 256 or bars % 1 ~= 0 then notify('Cuenta compases completos, entre 1 y 256.'); return end
   local bpm = 60 * bars * num * 4 / den / (ending - start)
   if bpm < 20 or bpm > 400 then notify('El resultado está fuera de 20–400 BPM. Revisa la selección y los compases contados.'); return end
-  -- Do not overwrite a variable tempo map. Equal points at the anchor may be updated.
-  local target, initial_bpm, initial_meter = -1, nil, nil
-  for i=0,reaper.CountTempoTimeSigMarkers(project)-1 do
-    local retval,time,measure,beat,old_bpm,old_num,old_den,linear = reaper.GetTempoTimeSigMarker(project,i)
-    if retval then
-      local sig = old_num..'/'..old_den
-      if initial_bpm and (math.abs(old_bpm-initial_bpm)>0.000001 or (old_num>0 and initial_meter~=sig) or linear) then notify('Hay un mapa variable de tempo/compás. Revísalo con las herramientas nativas de REAPER; el asistente no lo reemplazará.'); return end
-      initial_bpm,initial_meter = initial_bpm or old_bpm, initial_meter or sig
-      if math.abs(time-start)<0.000001 then target=i
-      elseif time>0.000001 then notify('Ya hay un anclaje de tempo en otra posición. Para recalibrar, usa la misma selección inicial o edítalo en REAPER.'); return end
-    end
-  end
-  if reaper.ShowMessageBox(string.format('Tempo medido: %.6f BPM\nCompás: %d/%d\n\nSe creará el anclaje en el inicio de la selección, sin mover el audio.\nConfirma que seleccionaste %d compases completos.',bpm,num,den,bars),'Aplicar tempo medido',1) ~= 1 then return end
-  if edit('Alabanza: calibrar tempo sin estirar audio',function()
-    for i=0,reaper.CountMediaItems(project)-1 do
-      local item=reaper.GetMediaItem(project,i)
-      reaper.SetMediaItemInfo_Value(item,'C_BEATATTACHMODE',0)
-      reaper.SetMediaItemInfo_Value(item,'C_AUTOSTRETCH',0)
-    end
-    -- Set the same base tempo at zero, then anchor a new measure at the chosen UNO.
-    -- This prevents a fictitious tempo change during the initial count-in.
-    local base_index = -1
-    for i=0,reaper.CountTempoTimeSigMarkers(project)-1 do
-      local ok,time = reaper.GetTempoTimeSigMarker(project,i)
-      if ok and math.abs(time)<0.000001 then base_index=i end
-    end
-    assert(reaper.SetTempoTimeSigMarker(project,base_index,0,-1,-1,bpm,num,den,false))
-    if start>0.000001 then
-      target=-1
-      for i=0,reaper.CountTempoTimeSigMarkers(project)-1 do
-        local ok,time = reaper.GetTempoTimeSigMarker(project,i)
-        if ok and math.abs(time-start)<0.000001 then target=i end
+  local segments = tempo_segments()
+  local index = 1
+  for i, segment in ipairs(segments) do if segment.pos <= start + EPS then index = i end end
+  local segment, following = segments[index], segments[index + 1]
+  local where = index == 1 and 'el inicio de la canción (compás 1 en el inicio de la selección)' or 'el cambio en '..clock(segment.pos)
+  if reaper.ShowMessageBox(string.format('Tempo medido: %s BPM · %d/%d\n\nSe aplica desde %s.\nLos audios y marcadores no se mueven.',
+    bpm_text(bpm), num, den, where), 'Aplicar tempo medido', 1) ~= 1 then return end
+  if edit('Alabanza: medir tempo', function() keep_positions(function()
+    if index == 1 then
+      -- Same tempo at zero and a bar-1 anchor at the selection: no fake change during the count-in.
+      local stop = following and following.pos or math.huge
+      local old = tempo_points()
+      for i = #old, 1, -1 do
+        local p = old[i]
+        if p.pos > EPS and p.pos < stop - EPS and math.abs(p.pos - start) > EPS then reaper.DeleteTempoTimeSigMarker(project, p.index) end
       end
-      assert(reaper.SetTempoTimeSigMarker(project,target,start,-1,-1,bpm,num,den,false))
+      set_tempo_point(0, bpm, num, den)
+      if start > EPS then set_tempo_point(start, bpm, num, den) end
+    else
+      set_tempo_point(segment.pos, bpm, num, den)
+      if math.abs(start - segment.pos) > EPS then set_tempo_point(start, bpm, num, den) end
     end
-  end) then status = string.format('Anclaje %.6f BPM. Verifica el click al principio, mitad y final.',bpm) end
+  end) end) then
+    reaper.UpdateTimeline()
+    status = 'Tempo '..bpm_text(bpm)..' BPM · '..num..'/'..den..' aplicado. Verifica que el click caiga en las líneas de compás.'
+  end
+end
+local function add_tempo_change()
+  if not current() then return end
+  local pos, uno = reaper.GetCursorPositionEx(project), anchor('UNO')
+  if pos <= EPS or (uno and pos <= uno.pos + EPS) then
+    notify('El tempo del inicio se ajusta con Medir tempo. Para un cambio, pon el cursor en el primer tiempo de la parte nueva.'); return
+  end
+  local num, den, bpm = reaper.TimeMap_GetTimeSigAtTime(project, pos)
+  local new_bpm, new_num, new_den = ask_meter_bpm('Cambio de tempo en '..clock(pos), 'BPM nuevo,Compás (arriba),Compás (abajo)', bpm_text(bpm)..','..num..','..den)
+  if not new_bpm then return end
+  if new_bpm < 20 or new_bpm > 400 then notify('El tempo debe estar entre 20 y 400 BPM.'); return end
+  if edit('Alabanza: cambio de tempo', function() keep_positions(function() set_tempo_point(pos, new_bpm, new_num, new_den) end) end) then
+    reaper.UpdateTimeline()
+    tempo_mode, selected_tempo = 'dynamic', nil
+    status = 'Desde '..clock(pos)..': '..bpm_text(new_bpm)..' BPM · '..new_num..'/'..new_den..'. Si no es exacto, selecciona compases de esa parte y pulsa Medir tramo.'
+  end
+end
+local function select_tempo(i)
+  if not current() then return end
+  local segment = tempo_segments()[i]
+  if not segment then return end
+  selected_tempo = i
+  reaper.SetEditCurPos2(project, segment.pos, true, false)
+  status = 'Tramo '..i..': desde '..clock(segment.pos)..' · '..segment_text(segment)..'.'
+end
+local function remove_tempo_change()
+  if not current() then return end
+  local segments = tempo_segments()
+  local segment = selected_tempo and selected_tempo > 1 and segments[selected_tempo]
+  if not segment then notify('Elige en la lista el cambio de tempo que quieres quitar (el primero no se quita).'); return end
+  local order = {}
+  for _, index in ipairs(segment.points) do order[#order+1] = index end
+  table.sort(order, function(a, b) return a > b end)
+  if edit('Alabanza: quitar cambio de tempo', function() keep_positions(function()
+    for _, index in ipairs(order) do assert(reaper.DeleteTempoTimeSigMarker(project, index)) end
+  end) end) then
+    reaper.UpdateTimeline()
+    selected_tempo = nil
+    status = 'Cambio de '..clock(segment.pos)..' quitado: sigue el tempo anterior.'
+  end
+end
+local function set_tempo_mode(mode)
+  if mode == 'fixed' and #tempo_segments() > 1 then
+    notify('La canción tiene cambios de tempo. Quita los cambios de la lista para volver a tempo fijo.'); return
+  end
+  tempo_mode = mode
+  status = mode == 'fixed' and 'Tempo fijo: un solo tempo y compás para toda la canción.'
+    or 'Cambia de tempo: pon el cursor en el primer tiempo de cada parte nueva y pulsa Cambio aquí.'
 end
 local function special(name)
   if edit('Alabanza: marcar '..name,function()
@@ -397,14 +554,14 @@ local function go_audio_end()
   reaper.SetEditCurPos2(project, audio_end(), true, false)
   status = 'Cursor al final del audio. Escucha la cola y marca FIN AUDIO.'
 end
-local function bpm_text(bpm) return (string.format('%.3f', bpm):gsub('%.?0+$', '')) end
 -- What the upload review in Alabanza will ask for, checked before leaving REAPER.
 local function summary()
   local rows, cues, issues = sections(), instructions(), {}
   local uno, fin = anchor('UNO'), anchor('FIN AUDIO')
   local num, den, bpm = reaper.TimeMap_GetTimeSigAtTime(project, uno and uno.pos or 0)
   local info = {sections=#rows, instructions=#cues, drafts=0, uno=uno and uno.pos, fin=fin and fin.pos, bpm=bpm, num=num, den=den,
-    measured=reaper.CountTempoTimeSigMarkers(project) > 0, issues=issues, blocking=0}
+    measured=reaper.CountTempoTimeSigMarkers(project) > 0, issues=issues, blocking=0, tempos=tempo_segments(), legacy=0}
+  info.tempo = tempo_text(info.tempos)
   local function issue(blocks, text)
     issues[#issues+1] = {blocks=blocks, text=text}
     if blocks then info.blocking = info.blocking + 1 end
@@ -431,6 +588,8 @@ local function summary()
     if (uno and row.pos < uno.pos) or (fin and row.pos >= fin.pos) then issue(false, 'La instrucción '..row.name..' está fuera de UNO–FIN AUDIO; no se dirá.') end
   end
   if not info.measured then issue(false, 'Tempo sin medir: se usará '..bpm_text(bpm)..' BPM.') end
+  if #info.tempos > 1 then issue(false, 'Cambia de tempo ('..#info.tempos..' tramos): al aplicar, Alabanza pedirá confirmarlo.') end
+  for _, row in ipairs(all_markers()) do if legacy_cue(row.name) then info.legacy = info.legacy + 1 end end
   return info
 end
 -- Step 1 needs UNO (tempo is advisory), 2 every entry confirmed, 3 FIN AUDIO, 4 a clean saved RPP.
@@ -453,13 +612,26 @@ local function open_url(url)
   if system:find('OSX') or system:find('macOS') then return reaper.ExecProcess('/usr/bin/open "'..url..'"', -2) ~= nil end
   return reaper.ExecProcess('xdg-open "'..url..'"', -2) ~= nil
 end
+-- Old projects: «Baja intensidad» saved as a section becomes «[INSTRUCCIÓN] Baja intensidad», violet.
+local function fix_legacy_cues()
+  local fixed = 0
+  for _, row in ipairs(all_markers()) do
+    if legacy_cue(row.name) then
+      assert(reaper.SetProjectMarker3(project, row.id, false, row.pos, 0, INSTRUCTION_PREFIX..cue_name(row.name), violet))
+      fixed = fixed + 1
+    end
+  end
+  return fixed
+end
 local function save(open)
   if not current() then return end
+  local fixed = 0
+  if summary().legacy > 0 then edit('Alabanza: corregir instrucciones', function() fixed = fix_legacy_cues() end) end
   reaper.Main_SaveProject(project, false)
   local _, path = reaper.EnumProjects(-1)
   saved_path = path ~= '' and path or nil
   local info = summary()
-  local where = saved_path and ' en '..saved_path or ''
+  local where = (saved_path and ' en '..saved_path or '')..(fixed > 0 and ' ('..fixed..(fixed == 1 and ' instrucción corregida' or ' instrucciones corregidas')..')' or '')
   local pending = info.blocking > 0 and ' Antes de aplicar en Alabanza: '..info.issues[1].text or ''
   if not open then status = 'RPP guardado'..where..'.'..pending; return end
   local url = alabanza_url()
@@ -502,7 +674,8 @@ end
 if ALABANZA_TEST then
   return {sections=sections,instructions=instructions,go=go,select=select_index,select_cue=select_cue,confirm=confirm,
     add=add_section,choose=choose_type,preview=preview,add_cue=add_cue,choose_cue=choose_cue,remove_cue=remove_cue,
-    rename=rename,calibrate=calibrate,special=special,summary=summary,progress=progress,save=save,url=alabanza_url,
+    rename=rename,calibrate=calibrate,special=special,add_tempo=add_tempo_change,remove_tempo=remove_tempo_change,
+    select_tempo=select_tempo,tempo_mode=function(m) if m then set_tempo_mode(m) end; return current_tempo_mode() end,tempos=tempo_segments,summary=summary,progress=progress,save=save,url=alabanza_url,
     known=known,transport=transport,audio_end=go_audio_end,types=SECTION_TYPES,cues=INSTRUCTION_TYPES,status=function() return status end,
     step=function(n) if n then view = n end; return view end,
     primary=function() local rows = sections(); return primary_action(summary(), rows[locate(rows)]) end}
@@ -673,6 +846,19 @@ local function fact(x, y, w, label, value, c)
   text(x + 120, y, fit(value, w - 120, BODY), BODY, c or C.text)
   return y + 26
 end
+-- Two-option switch (Tempo fijo / Cambia de tempo); the chosen side is raised.
+local function segmented(x, y, w, options, value, pick)
+  local h, each = 36, w / #options
+  box(x, y, w, h, C.surface, 1, 9)
+  for i, option in ipairs(options) do
+    local ox, on = x + (i - 1) * each, option[1] == value
+    if on then box(ox + 3, y + 3, each - 6, h - 6, C.raised, 1, 7) end
+    local font = on and BOLD or BODY
+    text(ox + (each - width(option[2], font)) / 2, y + (h - 17) / 2, option[2], font, on and C.text or C.muted)
+    if clicked(ox, y, each, h) then pick(option[1]) end
+  end
+  return y + h
+end
 -- One full-width card per kind, so a section and an instruction are never confused.
 local function group(x, y, w, title, note, accent, card, choice, choose, actions, footer)
   box(x, y, w, 96, card)
@@ -694,15 +880,41 @@ local function panel(x, y, w, info, rows, row, done)
   local half, third = (w - 12) / 2, (w - 24) / 3
   local label, action = primary_action(info, row)
   if view == 1 then
-    y = heading(x, y, w, 'Paso 1 · Tempo y UNO', 'Escucha el click. Coloca el cursor en el primer pulso real de la música y marca UNO.')
-    box(x, y, w, 70, C.surface)
+    local mode, list = current_tempo_mode(), info.tempos
+    y = heading(x, y, w, 'Paso 1 · Tempo y UNO', 'Marca UNO en el primer pulso real. Si la canción cambia de tempo o de compás, elige «Cambia de tempo».')
+    y = segmented(x, y, w, {{'fixed', 'Tempo fijo'}, {'dynamic', 'Cambia de tempo'}}, mode, set_tempo_mode) + 10
+    local shown = mode == 'dynamic' and math.min(#list, 4) or 1
+    local card = 46 + shown * 26
+    box(x, y, w, card, C.surface)
     fact(x + 14, y + 12, w - 28, 'UNO', info.uno and clock(info.uno) or 'sin marcar', info.uno and C.ok or C.warn)
-    fact(x + 14, y + 38, w - 28, 'TEMPO', bpm_text(info.bpm)..' BPM · '..info.num..'/'..info.den..(info.measured and ' · medido' or ' · sin medir'), info.measured and C.text or C.warn)
-    y = y + 84
+    if mode == 'fixed' then
+      fact(x + 14, y + 38, w - 28, 'TEMPO', segment_text(list[1])..(info.measured and ' · medido' or ' · sin medir'), info.measured and C.text or C.warn)
+    else
+      for i = 1, shown do
+        local ry, segment = y + 38 + (i - 1) * 26, list[i]
+        if selected_tempo == i then box(x + 6, ry - 4, w - 12, 25, C.raised, 1, 5)
+        elseif over(x + 6, ry - 4, w - 12, 25) then box(x + 6, ry - 4, w - 12, 25, C.bg, 0.6, 5) end
+        text(x + 14, ry + 2, i == 1 and 'INICIO' or 'CAMBIO '..(i - 1), LABEL, i == 1 and C.muted or C.cue)
+        text(x + 120, ry, fit(segment_text(segment)..(i == 1 and '' or ' · desde '..clock(segment.pos)), w - 134, BODY), BODY)
+        if clicked(x + 6, ry - 4, w - 12, 25) then select_tempo(i) end
+      end
+    end
+    y = y + card + 14
     button(x, y, w, 48, label, action, 'primary', true, 'Enter'); y = y + 60
-    button(x, y, half, 38, 'Medir tempo', calibrate)
-    button(x + half + 12, y, half, 38, info.uno and 'Marcar UNO de nuevo' or 'Ir al inicio', info.uno and function() special('UNO') end or function() if current() then reaper.SetEditCurPos2(project, 0, true, false) end end)
-    paragraph(x, y + 52, w, 'Medir tempo: selecciona en la regla de un UNO a otro UNO y cuenta los compases completos entre ambos.', SMALL, C.muted)
+    local uno_label = info.uno and 'Marcar UNO de nuevo' or 'Ir al inicio'
+    local uno_action = info.uno and function() special('UNO') end or function() if current() then reaper.SetEditCurPos2(project, 0, true, false) end end
+    if mode == 'fixed' then
+      button(x, y, half, 38, 'Medir tempo', calibrate)
+      button(x + half + 12, y, half, 38, uno_label, uno_action)
+      paragraph(x, y + 52, w, 'Medir tempo: selecciona en la regla compases completos, de un primer tiempo a otro.', SMALL, C.muted)
+    else
+      button(x, y, third, 38, 'Cambio aquí', add_tempo_change, 'cue')
+      button(x + third + 12, y, third, 38, 'Medir tramo', calibrate)
+      button(x + 2 * (third + 12), y, third, 38, 'Quitar cambio', remove_tempo_change, nil, (selected_tempo or 0) > 1)
+      y = y + 48
+      button(x, y, half, 34, uno_label, uno_action)
+      paragraph(x, y + 46, w, 'Cambio aquí: cursor en el primer tiempo de la parte nueva. Medir tramo: selecciona compases completos de esa parte.', SMALL, C.muted)
+    end
   elseif view == 2 then
     y = heading(x, y, w, 'Paso 2 · Secciones e instrucciones', 'Espacio reproduce y detiene; Enter hace la acción verde.')
     box(x, y, w, 60, C.surface)
@@ -753,7 +965,7 @@ local function panel(x, y, w, info, rows, row, done)
     local fy = y + 12
     fy = fact(x + 14, fy, w - 28, 'SECCIONES', info.sections..' ('..(info.sections - info.drafts)..' confirmadas)')
     fy = fact(x + 14, fy, w - 28, 'INSTRUCCIONES', tostring(info.instructions), info.instructions > 0 and C.cue or C.muted)
-    fy = fact(x + 14, fy, w - 28, 'TEMPO', bpm_text(info.bpm)..' BPM · '..info.num..'/'..info.den..(info.measured and '' or ' · sin medir'), not info.measured and C.warn or nil)
+    fy = fact(x + 14, fy, w - 28, 'TEMPO', info.tempo..(info.measured and '' or ' · sin medir'), not info.measured and C.warn or nil)
     fy = fact(x + 14, fy, w - 28, 'UNO', info.uno and clock(info.uno) or 'sin marcar', not info.uno and C.warn or nil)
     fact(x + 14, fy, w - 28, 'FIN AUDIO', info.fin and clock(info.fin) or 'sin marcar', not info.fin and C.warn or nil)
     y = y + 160
@@ -802,7 +1014,7 @@ local function loop()
   entry_list(16, top, list_w, footer - top - 14, rows, index, info)
   panel(16 + list_w + 20, top, gfx.w - list_w - 52, info, rows, row, done)
   color(C.line); gfx.line(16, footer, gfx.w - 16, footer)
-  local tips = {'Marca UNO en el primer pulso real; mide el tempo si el click no coincide.',
+  local tips = {'Marca UNO en el primer pulso real. Si el click no cae en las líneas de compás, mide el tempo.',
     'Espacio reproduce y detiene dejando el cursor donde paraste. Enter confirma o añade ahí.',
     'FIN AUDIO va al final de la última cola, aunque el click termine antes.',
     'Guarda y sube el RPP en Alabanza → Administración → REAPER → Subir y aplicar.'}

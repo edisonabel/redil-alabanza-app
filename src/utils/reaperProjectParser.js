@@ -145,7 +145,7 @@ export function reviewReaperProject(project, song) {
   if (missingUntimed.length) add('untimed-source', `Faltan secciones que no tenían tiempo válido: ${missingUntimed.join(', ')}.`);
   const firstTempo = project.tempoMap[0];
   const variableTempo = firstTempo && project.tempoMap.some((point) => Math.abs(point.tempo - firstTempo.tempo) > 0.000001 || (point.meter && point.meter !== (firstTempo.meter || project.meter)) || point.linear);
-  if (variableTempo) add('tempo-map', 'Hay cambios internos de tempo o compás. Se conservan en el RPP, pero Live Director todavía no importa ese mapa variable.');
+  if (variableTempo) add('tempo-map', 'La canción cambia de tempo o compás (por ejemplo, un medley). Las secciones se aplican en su tiempo exacto y el mapa de tempo se guarda; si la canción no tiene stem de click, el click digital seguirá solo el primer tempo.');
   const session = readReaperSession(song.multitrack_session);
   if (project.items.length && session?.tracks?.length && project.items.length !== session.tracks.length) add('media-count', 'La cantidad de audios del RPP difiere de los stems de la canción.');
   return { status: issues.length ? 'needs-review' : 'checks-passed', issues, comparisons,

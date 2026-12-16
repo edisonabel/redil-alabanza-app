@@ -43,9 +43,19 @@ recorren las secciones, **A** añade la sección elegida, **I** añade la instru
 elegida y **Esc** cierra.
 
 1. **Tempo y UNO.** Escucha el click con la música, coloca el cursor en el primer
-   pulso real y pulsa **Marcar UNO aquí**. Para medir tempo, selecciona en la regla
-   de un UNO a otro UNO posterior y cuenta los compases completos (inicio del compás 1
-   al del 9 = 8 compases). Pulsa **Medir tempo** e introduce `8, 4, 4` en 4/4.
+   pulso real y pulsa **Marcar UNO aquí**. Arriba eliges **Tempo fijo** o **Cambia de
+   tempo**.
+   - **Tempo fijo:** selecciona en la regla compases completos desde un primer tiempo
+     (inicio del compás 1 al del 9 = 8 compases), pulsa **Medir tempo** e introduce
+     `8, 4, 4` en 4/4 o `8, 6, 8` en 6/8. El inicio de la selección pasa a ser el
+     compás 1, así el conteo de compases queda sobre el click.
+   - **Cambia de tempo** (medley, cambio de compás): pon el cursor en el primer
+     tiempo de la parte nueva y pulsa **Cambio aquí** con el BPM y el compás nuevos
+     (por ejemplo `146, 4, 4`). Para afinarlo, selecciona compases completos de esa
+     parte y pulsa **Medir tramo**. La lista muestra cada tramo; elige uno y pulsa
+     **Quitar cambio** para borrarlo.
+
+   Ningún ajuste de tempo mueve los audios ni los marcadores.
    REAPER no detecta automáticamente el compás ni el nombre de las secciones.
 2. **Secciones e instrucciones.** Reproduce con Espacio y detén al empezar cada parte.
    La acción verde cambia según lo que falte:
@@ -77,11 +87,11 @@ la canción, conserva ese mapa de tempo en REAPER y no fuerces un solo BPM.
 ### Secciones e instrucciones: dos cosas distintas
 
 - **Sección** define la estructura y sus límites: Intro, Verso, Pre-coro, Coro,
-  Post-coro, Puente, Interludio, Instrumental, Solo, Rap, Vamp, Baja intensidad,
+  Post-coro, Puente, Interludio, Instrumental, Solo, Rap, Vamp,
   Estribillo, Exhortación, Repetir, Outro y Final. Cada una crea una tarjeta en
   Live Director.
 - **Instrucción** es un aviso hablado en un punto, que no crea ni mueve secciones:
-  Sube intensidad, Pausa, Hits, Entra batería, Toda la banda, Sube tono, Baja tono,
+  Sube intensidad, Baja intensidad, Pausa, Hits, Entra batería, Toda la banda, Sube tono, Baja tono,
   Suave, A capella, Swell, Final grande, Sostener, Última vez, Teclado, Bajo, Batería
   y Guitarra. Puede repetirse (Hits, Hits…). En REAPER se ve como un marcador violeta
   `[INSTRUCCIÓN] Hits`. Para quitarla, elígela en la lista y pulsa **Quitar**.
@@ -95,7 +105,9 @@ así que no hay que escribir nombres:
   secciones en el orden de la canción.
 - **Otro nombre…** permite escribir una sección libre. Si no está en la lista, el
   asistente la marca en ámbar: se guarda, pero puede quedar sin voz guía.
-- Los RPP anteriores siguen funcionando: sus marcadores sin prefijo son secciones.
+- Los RPP anteriores siguen funcionando. Un marcador sin prefijo con nombre de
+  instrucción («Baja intensidad», «Hits 2») cuenta como instrucción, y al guardar el
+  asistente le pone el prefijo `[INSTRUCCIÓN]`.
 
 ### Canción nueva, sin secciones
 
