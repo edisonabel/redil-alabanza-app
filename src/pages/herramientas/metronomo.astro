@@ -1,6 +1,62 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import ToolHeader from '../../components/ToolHeader.astro';
+import { createSupabaseUserClient } from '../../lib/server/supabase-user-client.js';
+import { buildStoredSongArtworkUrl } from '../../utils/songArtwork.js';
+
+// Canciones del próximo servicio con setlist, para tomar su tempo con un toque.
+type SetlistSong = { id: string; titulo: string; cantante: string; tonalidad: string; bpm: number | null; art: string };
+let setlistSongs: SetlistSong[] = [];
+let setlistLabel = '';
+
+const accessToken = Astro.locals.accessToken || Astro.cookies.get('sb-access-token')?.value || '';
+if (accessToken) {
+  try {
+    const db = createSupabaseUserClient(accessToken);
+    const sinceISO = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
+    let eventsQuery = db
+      .from('eventos')
+      .select('id, fecha_hora, estado')
+      .gte('fecha_hora', sinceISO)
+      .order('fecha_hora', { ascending: true })
+      .limit(8);
+    if (!Astro.locals.perfil?.is_admin) eventsQuery = eventsQuery.eq('estado', 'Publicado');
+    const { data: events } = await eventsQuery;
+    const eventIds = (events || []).map((event) => event.id);
+
+    if (eventIds.length) {
+      const { data: playlists } = await db
+        .from('playlists')
+        .select('evento_id, playlist_canciones(orden, canciones(id, titulo, cantante, tonalidad, bpm, mp3))')
+        .in('evento_id', eventIds);
+
+      const byEvent = new Map((playlists || []).map((playlist: any) => [playlist.evento_id, playlist.playlist_canciones || []]));
+      const nextEvent = (events || []).find((event) => (byEvent.get(event.id) || []).length > 0);
+
+      if (nextEvent) {
+        const weekday = new Intl.DateTimeFormat('es-CO', { weekday: 'long', timeZone: 'America/Bogota' }).format(new Date(nextEvent.fecha_hora));
+        setlistLabel = `Del setlist del ${weekday}`;
+        setlistSongs = [...(byEvent.get(nextEvent.id) || [])]
+          .sort((a: any, b: any) => Number(a.orden || 0) - Number(b.orden || 0))
+          .map((item: any) => item.canciones)
+          .filter(Boolean)
+          .map((song: any) => {
+            const bpm = Math.round(Number.parseFloat(String(song.bpm ?? '')));
+            return {
+              id: String(song.id),
+              titulo: song.titulo || 'Canción',
+              cantante: song.cantante || '',
+              tonalidad: song.tonalidad || '',
+              bpm: Number.isFinite(bpm) && bpm >= 30 && bpm <= 300 ? bpm : null,
+              art: buildStoredSongArtworkUrl(song),
+            };
+          });
+      }
+    }
+  } catch (error) {
+    console.warn('[metronomo] No se pudo cargar el setlist:', error);
+  }
+}
 ---
 
 <Layout title="Metrónomo | Redil Alabanza">
@@ -32,6 +88,8 @@ import ToolHeader from '../../components/ToolHeader.astro';
             </div>
           </div>
         </div>
+
+        <p id="metronome-song" class="-mb-4 hidden max-w-full truncate text-[13px] font-bold uppercase tracking-[0.08em] text-action" aria-live="polite"></p>
 
         <div class="metronome-knob relative w-64 h-64 rounded-full flex items-center justify-center cursor-pointer select-none ring-4" id="bpm-knob" style="touch-action: none;">
           <svg class="absolute inset-0 w-full h-full transform -rotate-90 pointer-events-none drop-shadow-[0_0_12px_rgba(52,211,153,0.3)]" viewBox="0 0 256 256">
@@ -79,6 +137,42 @@ import ToolHeader from '../../components/ToolHeader.astro';
           </button>
         </div>
       </div>
+
+      {setlistSongs.length > 0 && (
+        <section class="mx-auto w-full max-w-sm">
+          <p class="mb-2 mt-6 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted">{setlistLabel}</p>
+          <div class="divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E]">
+            {setlistSongs.map((song) => (
+              <button
+                type="button"
+                class="metronome-song-row ui-no-press flex min-h-[64px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[#F5F7FB] disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-white/[0.04]"
+                data-bpm={song.bpm ?? ''}
+                data-title={song.titulo}
+                disabled={!song.bpm}
+                aria-pressed="false"
+              >
+                <span class="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#EEF1F6] text-[#8A94A6] dark:bg-white/[0.08]">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                  {song.art && <img src={song.art} alt="" loading="lazy" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />}
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-[17px] !font-semibold text-content">{song.titulo}</span>
+                  <span class="block truncate text-[13px] !font-normal text-content-muted">
+                    {song.bpm ? `${song.bpm} BPM` : 'Sin BPM'}{song.tonalidad ? ` · Tono ${song.tonalidad}` : ''}{song.cantante ? ` · ${song.cantante}` : ''}
+                  </span>
+                </span>
+                {song.bpm && (
+                  <>
+                    <span class="song-use shrink-0 text-[15px] !font-semibold text-action">Usar</span>
+                    <svg class="song-check hidden shrink-0 text-action" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
+          <p class="mt-2 px-4 text-[13px] leading-5 text-content-muted">Toca una canción para usar su tempo.</p>
+        </section>
+      )}
     </div>
   </div>
 </Layout>
@@ -215,9 +309,28 @@ const bootMetronomePage = async () => {
     const offset = circunferencia - (porcentaje * circunferencia);
     ring.style.strokeDashoffset = offset.toString();
     bpmDisplay.textContent = currentBPM.toString();
+    if (selectedSong && selectedSong.bpm !== currentBPM) selectSong(null);
 
     if (isPlaying) {
       metronomeService.setTempo(currentBPM);
+    }
+  }
+
+  const songRows = Array.from(document.querySelectorAll<HTMLButtonElement>('.metronome-song-row'));
+  const songLabel = document.getElementById('metronome-song');
+  let selectedSong: { row: HTMLButtonElement; bpm: number } | null = null;
+
+  function selectSong(row: HTMLButtonElement | null) {
+    selectedSong = row ? { row, bpm: Number(row.dataset.bpm) } : null;
+    songRows.forEach((item) => {
+      const active = item === row;
+      item.setAttribute('aria-pressed', String(active));
+      item.querySelector('.song-use')?.classList.toggle('hidden', active);
+      item.querySelector('.song-check')?.classList.toggle('hidden', !active);
+    });
+    if (songLabel) {
+      songLabel.textContent = row?.dataset.title || '';
+      songLabel.classList.toggle('hidden', !row);
     }
   }
 
@@ -380,6 +493,17 @@ const bootMetronomePage = async () => {
 
   on(window, 'pagehide', cleanup, { once: true });
   on(document, 'astro:after-swap', cleanup, { once: true });
+
+  songRows.forEach((row) => {
+    on(row, 'click', () => {
+      const bpm = Number(row.dataset.bpm);
+      if (!Number.isFinite(bpm) || bpm < 30 || bpm > 300) return;
+      currentBPM = bpm;
+      selectSong(row);
+      actualizarAnilloLED();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
 
   updateSubdivisionUI();
   updatePlayButtonUI();
