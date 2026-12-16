@@ -2,7 +2,6 @@
 import HelpButton from '../components/HelpButton.astro';
 import Layout from '../layouts/Layout.astro';
 import { createSupabaseUserClient } from '../lib/server/supabase-user-client.js';
-import PanelBranding from '../components/react/PanelBranding.jsx';
 import PanelAdminPush from '../components/react/PanelAdminPush.jsx';
 import PanelGestionRepertorio from '../components/react/PanelGestionRepertorio.jsx';
 
@@ -24,7 +23,7 @@ if (!isAdmin && canManageOperations) {
   }
 }
 
-const settingsStepCount = isAdmin ? 3 : 1;
+const settingsStepCount = isAdmin ? 2 : 1;
 const settingsGridStyle = `grid-template-columns: repeat(${settingsStepCount}, minmax(0, 1fr));`;
 ---
 
@@ -42,8 +41,7 @@ const settingsGridStyle = `grid-template-columns: repeat(${settingsStepCount}, m
       {settingsStepCount > 1 && (
         <nav class="settings-seg mt-4" style={settingsGridStyle} aria-label="Secciones de configuraci&oacute;n" role="tablist">
           <button type="button" class="settings-seg-item" data-settings-step="0" data-settings-key="repertorio" role="tab" aria-selected="true" aria-controls="settings-step-repertorio">Repertorio</button>
-          <button type="button" class="settings-seg-item" data-settings-step="1" data-settings-key="branding" role="tab" aria-selected="false" aria-controls="settings-step-branding" tabindex="-1">Branding</button>
-          <button type="button" class="settings-seg-item" data-settings-step="2" data-settings-key="alertas" role="tab" aria-selected="false" aria-controls="settings-step-alertas" tabindex="-1">Alertas</button>
+          <button type="button" class="settings-seg-item" data-settings-step="1" data-settings-key="alertas" role="tab" aria-selected="false" aria-controls="settings-step-alertas" tabindex="-1">Alertas</button>
         </nav>
       )}
       {settingsStepCount === 1 && (
@@ -61,12 +59,7 @@ const settingsGridStyle = `grid-template-columns: repeat(${settingsStepCount}, m
           <p class="settings-footnote">Agrega canciones, cambia tonos y sube MP3, acordes y secuencias.</p>
         </section>
         {isAdmin && (
-          <section id="settings-step-branding" class="settings-step" data-settings-panel="1" data-settings-key="branding" data-state="after" role="tabpanel" aria-hidden="true" inert>
-            <PanelBranding client:idle />
-          </section>
-        )}
-        {isAdmin && (
-          <section id="settings-step-alertas" class="settings-step" data-settings-panel="2" data-settings-key="alertas" data-state="after" role="tabpanel" aria-hidden="true" inert>
+          <section id="settings-step-alertas" class="settings-step" data-settings-panel="1" data-settings-key="alertas" data-state="after" role="tabpanel" aria-hidden="true" inert>
             <PanelAdminPush client:idle isAdmin={isAdmin} />
           </section>
         )}
