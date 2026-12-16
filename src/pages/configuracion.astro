@@ -31,8 +31,6 @@ const settingsGridStyle = `grid-template-columns: repeat(${settingsStepCount}, m
   <div class="settings-wizard-shell">
     <article class="settings-wizard-panel" aria-labelledby="settings-page-title">
       <header class="settings-wizard-hero">
-        <div class="settings-wizard-hero-orb settings-wizard-hero-orb--one" aria-hidden="true"></div>
-        <div class="settings-wizard-hero-orb settings-wizard-hero-orb--two" aria-hidden="true"></div>
         <div class="settings-wizard-hero-inner">
           <span class="settings-wizard-hero-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3a3 3 0 0 0-3 3v1.1a8 8 0 0 0-1.64.95l-.78-.45a3 3 0 1 0-3 5.2l.78.45a8.6 8.6 0 0 0 0 1.9l-.78.45a3 3 0 1 0 3 5.2l.78-.45A8 8 0 0 0 9 20.9V18a3 3 0 1 0 6 0v-1.1a8 8 0 0 0 1.64-.95l.78.45a3 3 0 1 0 3-5.2l-.78-.45a8.6 8.6 0 0 0 0-1.9l.78-.45a3 3 0 1 0-3-5.2l-.78.45A8 8 0 0 0 15 7.1V6a3 3 0 0 0-3-3Z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -119,8 +117,9 @@ const settingsGridStyle = `grid-template-columns: repeat(${settingsStepCount}, m
     isolation: isolate;
     color: white;
     background:
-      radial-gradient(circle at 76% 4%, rgb(255 255 255 / 0.2), transparent 26%),
-      linear-gradient(128deg, rgb(15 23 42), rgb(30 64 175) 58%, rgb(88 28 135));
+      linear-gradient(180deg, rgb(2 6 23 / 0.1), rgb(2 6 23 / 0.45)),
+      url('/inicio/fondo-configuracion.webp') center / cover no-repeat,
+      rgb(8 12 30);
   }
 
   .settings-wizard-hero::after {
