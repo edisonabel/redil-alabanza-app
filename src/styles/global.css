@@ -72,8 +72,9 @@ html[data-native-app='true'] .app-safe-main {
 html[data-standalone-app='true'] #dashboard-scroll-root,
 html[data-native-app='true'] #dashboard-scroll-root {
   height: calc(100dvh - 80px - var(--app-safe-top-offset));
-  /* La zona segura de arriba ya la pone .app-safe-main: aquí no se suma otra vez. */
-  padding-top: 0.25rem;
+  /* La zona segura de arriba ya la pone .app-safe-main: aquí no se suma otra vez.
+     Solo un respiro para que la cabecera no quede bajo el difuminado de la barra de estado. */
+  padding-top: calc(0.25rem + 10px);
 }
 
 html[data-live-director-active='true'] nav[data-bottom-nav='true'],

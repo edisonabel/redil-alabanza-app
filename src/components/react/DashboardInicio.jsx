@@ -327,7 +327,7 @@ const DashboardInicio = ({
         <div className={`mx-auto flex w-full max-w-[1180px] flex-col gap-7 pb-8 selection:bg-brand/20 lg:gap-8 ${isStandaloneApp ? 'pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-8' : ''}`}>
             <header className="px-5 pt-0 lg:px-0">
                 <div className="mb-3.5 flex items-center gap-2.5 lg:hidden">
-                    <a href="/" aria-label="Inicio Redil" className="block h-[46px] w-[46px] overflow-hidden rounded-[11px] bg-white dark:bg-transparent">
+                    <a href="/" aria-label="Inicio Redil" className="block h-14 w-14 overflow-hidden rounded-[13px] bg-white dark:bg-transparent">
                         <img src="/LOGO%20REDIL%20LIGHT.png" alt="Redil" decoding="async" className="h-full w-full object-contain dark:hidden" />
                         <img src="/LOGO%20REDIL.png" alt="Redil" decoding="async" className="hidden h-full w-full object-contain dark:block" />
                     </a>
@@ -336,7 +336,7 @@ const DashboardInicio = ({
                         type="button"
                         onClick={toggleDarkMode}
                         aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-                        className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-content dark:bg-white/10"
+                        className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-content dark:bg-white/10"
                     >
                         {isDark ? (
                             <Icon><circle cx="12" cy="12" r="4.5" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></Icon>
@@ -344,7 +344,7 @@ const DashboardInicio = ({
                             <Icon d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
                         )}
                     </button>
-                    <a href="/perfil" aria-label="Tu perfil" className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-[#E8EDF8] text-[17px] font-bold text-content dark:bg-white/10">
+                    <a href="/perfil" aria-label="Tu perfil" className="flex h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full bg-[#E8EDF8] text-[19px] font-bold text-content dark:bg-white/10">
                         {avatarUrl ? <img src={avatarUrl} alt="" crossOrigin="anonymous" decoding="async" className="h-full w-full object-cover" /> : getInitials(usuario?.nombre || nombre).slice(0, 1)}
                     </a>
                 </div>
