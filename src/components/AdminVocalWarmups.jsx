@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   FileAudio,
   Loader2,
-  Mic2,
   PencilLine,
   Play,
   Plus,
@@ -366,37 +365,34 @@ export default function AdminVocalWarmups({ createSignal = 0, onCountChange }) {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] md:px-4">
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] border border-border bg-surface/95 shadow-[0_18px_38px_-24px_rgba(15,23,42,0.32)]">
-        <div className="shrink-0 border-b border-border bg-surface/95 p-3 backdrop-blur-xl md:p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <h2 className="text-lg font-black text-content">Biblioteca vocal</h2>
-              <p className="mt-0.5 text-sm text-content-muted">Ejercicios disponibles en Herramientas.</p>
-            </div>
-            <div className="relative w-full sm:max-w-xs">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" aria-hidden="true" />
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="shrink-0 px-4 pb-2 pt-2 lg:px-8">
+          <div className="flex flex-col gap-1">
+            <div className="relative w-full lg:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-content-muted" aria-hidden="true" />
               <input
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Buscar calentamiento"
                 aria-label="Buscar calentamiento"
-                className="h-11 w-full rounded-xl border border-border bg-background pl-10 pr-4 text-sm text-content outline-none placeholder:text-content-muted focus:border-brand focus:ring-2 focus:ring-brand/20"
+                className="h-10 w-full rounded-xl border-0 bg-[#E6E9EF] pl-9 pr-3 text-[16px] text-content outline-none placeholder:text-content-muted focus:ring-2 focus:ring-action/30 dark:bg-white/10"
               />
             </div>
+            <p className="px-1 pt-1 text-[13px] text-content-muted">Los activos se ven en Herramientas › Calentamiento.</p>
           </div>
         </div>
 
         {successMessage && (
-          <div role="status" className="mx-3 mt-3 flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-sm font-semibold text-emerald-500 md:mx-4">
+          <div role="status" className="mx-4 mt-1 flex items-center gap-2 rounded-2xl bg-emerald-500/10 px-4 py-3 text-[14px] font-semibold text-emerald-600 dark:text-emerald-400 lg:mx-8">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             {successMessage}
           </div>
         )}
 
         {error && (
-          <div role="alert" className="mx-3 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2.5 text-sm font-semibold text-red-500 md:mx-4">
+          <div role="alert" className="mx-4 mt-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-red-500/10 px-4 py-3 text-[14px] font-semibold text-red-600 dark:text-red-400 lg:mx-8">
             <span>{error}</span>
             <button type="button" onClick={loadWarmups} className="min-h-9 rounded-lg border border-red-500/25 px-3 text-xs font-bold hover:bg-red-500/10">
               Reintentar
@@ -404,76 +400,58 @@ export default function AdminVocalWarmups({ createSignal = 0, onCountChange }) {
           </div>
         )}
 
-        <div className="admin-warmup-list min-h-0 flex-1 overflow-y-auto bg-background/70 p-3 pb-[calc(env(safe-area-inset-bottom)+5rem)] md:p-4">
+        <div className="admin-warmup-list min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+7rem)] pt-1 lg:px-8">
           {loading ? (
             <div className="flex min-h-56 flex-col items-center justify-center gap-3 text-content-muted">
               <Loader2 className="h-8 w-8 animate-spin text-brand" />
               <p className="text-sm font-semibold">Cargando calentamientos...</p>
             </div>
           ) : visibleItems.length > 0 ? (
-            <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+            <div className="divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E]">
               {visibleItems.map((item) => (
-                <article key={item.id} className="flex min-w-0 flex-col rounded-2xl border border-border bg-surface p-4 shadow-sm">
-                  <div className="flex items-start gap-3">
-                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
-                      <Mic2 className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="truncate text-base font-black text-content" title={item.titulo}>{item.titulo}</h3>
-                          <p className="mt-0.5 truncate text-xs text-content-muted" title={item.archivo_nombre || 'MP3 cargado'}>
-                            {item.archivo_nombre || 'MP3 cargado'} · Orden {item.orden}
-                          </p>
-                        </div>
-                        <span className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.08em] ${item.activo ? 'bg-emerald-500/10 text-emerald-500' : 'bg-content-muted/10 text-content-muted'}`}>
-                          {item.activo ? 'Activo' : 'Oculto'}
-                        </span>
-                      </div>
-                    </div>
+                <div key={item.id} className="flex min-w-0 items-center gap-3 px-4 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => playWarmup(item)}
+                    disabled={!item.mp3_url}
+                    aria-label={`Probar ${item.titulo}`}
+                    className="ui-no-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-action/10 text-action transition-opacity disabled:opacity-40"
+                  >
+                    <Play className="ml-0.5 h-4 w-4 fill-current" aria-hidden="true" />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <p className={`truncate text-[15px] font-semibold ${item.activo ? 'text-content' : 'text-content-muted'}`} title={item.titulo}>{item.titulo}</p>
+                    <p className="mt-px truncate text-[13px] text-content-muted" title={item.archivo_nombre || 'MP3 cargado'}>
+                      {item.activo ? `Orden ${item.orden}` : `Oculto · Orden ${item.orden}`}
+                    </p>
                   </div>
-
-                  <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 border-t border-border pt-3">
-                    <button
-                      type="button"
-                      onClick={() => playWarmup(item)}
-                      disabled={!item.mp3_url}
-                      className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-brand/25 bg-brand/10 px-3 text-sm font-bold text-brand transition-colors hover:bg-brand/15 disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      <Play className="h-4 w-4 fill-current" />
-                      Probar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEdit(item)}
-                      className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-border bg-background text-content-muted transition-colors hover:border-brand/30 hover:text-brand"
-                      aria-label={`Editar ${item.titulo}`}
-                    >
-                      <PencilLine className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(item)}
-                      className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-red-500/20 bg-red-500/5 text-red-500 transition-colors hover:bg-red-500/10"
-                      aria-label={`Eliminar ${item.titulo}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </article>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(item)}
+                    className="ui-no-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-content-muted transition-colors hover:text-action"
+                    aria-label={`Editar ${item.titulo}`}
+                  >
+                    <PencilLine className="h-[18px] w-[18px]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(item)}
+                    className="ui-no-press -mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-red-500/80 transition-colors hover:text-red-500"
+                    aria-label={`Eliminar ${item.titulo}`}
+                  >
+                    <Trash2 className="h-[18px] w-[18px]" />
+                  </button>
+                </div>
               ))}
             </div>
           ) : (
-            <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-surface px-6 text-center">
-              <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-brand/10 text-brand">
-                <FileAudio className="h-7 w-7" />
-              </span>
-              <p className="mt-4 font-black text-content">{search ? 'No encontramos ejercicios' : 'Aún no hay calentamientos'}</p>
+            <div className="flex flex-col items-center px-6 py-16 text-center">
+              <p className="text-[17px] font-bold text-content">{search ? 'No encontramos ejercicios' : 'Aún no hay calentamientos'}</p>
               <p className="mt-1 max-w-sm text-sm text-content-muted">
                 {search ? 'Prueba con otro nombre.' : 'Sube el primer MP3 para iniciar la biblioteca.'}
               </p>
               {!search && !error && (
-                <button type="button" onClick={openNew} className="mt-4 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white">
+                <button type="button" onClick={openNew} className="ui-no-press mt-4 inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-action px-4 text-[15px] !font-semibold text-white">
                   <Plus className="h-4 w-4" />
                   Nuevo ejercicio
                 </button>
