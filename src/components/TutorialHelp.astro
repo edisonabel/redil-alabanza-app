@@ -24,7 +24,7 @@ const isAdmin = Boolean(Astro.locals.perfil?.is_admin);
   .tut-backdrop.is-open { opacity: 1; }
   .tut-sheet {
     position: fixed; z-index: 9991; left: 0; right: 0; bottom: 0; max-height: 90dvh;
-    display: flex; flex-direction: column; background: #F2F2F7; color: rgb(var(--color-content, 28 28 30));
+    display: flex; flex-direction: column; background: #F2F2F7; color: rgb(var(--text-base));
     border-radius: 22px 22px 0 0; transform: translateY(100%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
     padding-bottom: env(safe-area-inset-bottom);
   }
