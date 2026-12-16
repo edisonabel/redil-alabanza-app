@@ -23,6 +23,7 @@ interface Props {
 	categoria: string;
 	voz: string;
 	tema: string;
+	referencias?: string[];
 	sectionMarkers?: any[];
 	estado?: string;
 	repertorio?: string;
@@ -96,6 +97,7 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
  data-tonalidad={tonalidad || ''}
  data-voz={voz || ''}
  data-tema={tema || ''}
+ data-referencias={(Astro.props.referencias || []).join(';')}
  data-repertorio={repertorio}
  data-estado={estado || ''}
  data-tour={tourCard || undefined}>

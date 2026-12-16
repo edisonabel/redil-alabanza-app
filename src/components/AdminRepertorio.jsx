@@ -1,5 +1,6 @@
 ﻿import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { parseReferences, splitThemes } from '../utils/songScripture.js';
 import { supabase } from '../lib/supabase';
 import AdminVocalWarmups from './AdminVocalWarmups';
 import AdminReaperWorkspace from './AdminReaperWorkspace';
@@ -74,6 +75,7 @@ const INITIAL_SONG_WIZARD_DRAFT = {
   categoria: '',
   voz: '',
   tema: '',
+  referencias: '',
   estado: 'Activa',
   link_youtube: '',
 };
@@ -87,6 +89,7 @@ const songToWizardDraft = (song = {}) => ({
   categoria: String(song?.categoria || ''),
   voz: String(song?.voz || song?.voz_principal || ''),
   tema: String(song?.tema || ''),
+  referencias: (Array.isArray(song?.referencias_biblicas) ? song.referencias_biblicas : []).join('; '),
   estado: String(song?.estado || 'Activa'),
   link_youtube: String(song?.link_youtube || ''),
 });
@@ -108,6 +111,7 @@ const buildSongWizardPayload = (draft = {}, includeMeter = true) => {
     [field]: String(draft?.[field] || '').trim() || null,
   }), {});
 
+  payload.tema = splitThemes(draft.tema).join(' / ') || null;
   if (includeMeter) {
     payload.metrica = String(draft?.metrica || '').trim() || null;
   }
@@ -972,7 +976,9 @@ const EditableCell = ({ cancionId, campoBd, valorInicial, onSave, isSaving, anch
 
   const handleBlur = () => {
     if (valor !== (valorInicial || '')) {
-      onSave(cancionId, campoBd, valor);
+      const next = campoBd === 'tema' ? splitThemes(valor).join(' / ') : valor;
+      setValor(next);
+      if (next !== (valorInicial || '')) onSave(cancionId, campoBd, next);
     }
   };
 
@@ -1779,6 +1785,12 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
       return false;
     }
 
+    const references = parseReferences(songWizardDraft.referencias);
+    if (!references) {
+      setSongWizardFeedback('Revisa los pasajes. Usa libro y capítulo, por ejemplo, Salmo 23; Romanos 8:35-39.');
+      setSongWizardStep(2);
+      return false;
+    }
     const rawMeter = String(songWizardDraft.metrica || '').trim();
     const meterValues = extractManualMeterValues(rawMeter);
     if (rawMeter && meterValues.length === 0) {
@@ -1792,6 +1804,9 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
 
     try {
       const payload = buildSongWizardPayload(songWizardDraft, metricaDisponible);
+      if (JSON.stringify(references) !== JSON.stringify(songWizardSong?.referencias_biblicas || [])) {
+        payload.referencias_biblicas = references.length ? references : null;
+      }
       if (metricaDisponible) {
         payload.metrica = meterValues.join(' → ') || null;
       } else {
@@ -3907,11 +3922,26 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
                       <span className="text-xs font-black uppercase tracking-[0.14em] text-content-muted">Tema</span>
                       <input
                         type="text"
+                        list="admin-song-theme-options"
                         value={songWizardDraft.tema}
                         onChange={(event) => actualizarSongWizardDraft('tema', event.target.value)}
-                        placeholder="Ej. Gratitud"
+                        placeholder="Gratitud / Gracia"
                         className="mt-2 h-12 w-full rounded-xl border border-border bg-surface px-4 text-base text-content outline-none placeholder:text-content-muted focus:border-brand focus:ring-2 focus:ring-brand/20"
                       />
+                      <datalist id="admin-song-theme-options">
+                        {[...new Set(canciones.flatMap((song) => splitThemes(song.tema)))].sort((a, b) => a.localeCompare(b, 'es')).map((tema) => <option key={tema} value={tema} />)}
+                      </datalist>
+                    </label>
+                    <label className="col-span-full block">
+                      <span className="text-xs font-black uppercase tracking-[0.14em] text-content-muted">Pasajes relacionados</span>
+                      <input
+                        type="text"
+                        value={songWizardDraft.referencias}
+                        onChange={(event) => actualizarSongWizardDraft('referencias', event.target.value)}
+                        placeholder="Salmo 23; Romanos 8:35-39"
+                        className="mt-2 h-12 w-full rounded-xl border border-border bg-surface px-4 text-base text-content outline-none placeholder:text-content-muted focus:border-brand focus:ring-2 focus:ring-brand/20"
+                      />
+                      <span className="mt-1 block text-xs text-content-muted">Separa los pasajes con punto y coma. Puedes incluir paráfrasis y alusiones.</span>
                     </label>
                     <label className="block">
                       <span className="text-xs font-black uppercase tracking-[0.14em] text-content-muted">Estado</span>

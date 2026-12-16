@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { passageUrl } from '../../utils/songScripture.js';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Disc3, MoreHorizontal, SkipBack, SkipForward, Headphones, LoaderCircle, Mic, Mic2, MicOff, Pause, Play, Radio, RadioReceiver, Repeat, Repeat1, SlidersHorizontal, TrendingUp, User, Volume2, VolumeX, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -4657,6 +4658,18 @@ export default function ModoEnsayoCompacto({
             );
           })}
         </div>
+        {currentSong?.references?.length > 0 && (
+          <aside aria-label="Pasajes relacionados" className="mx-auto mt-6 flex max-w-3xl flex-wrap items-center justify-center gap-x-3 px-2 pb-2 text-[13px] leading-5 text-content-muted">
+            <span>Pasajes relacionados</span>
+            {currentSong.references.map((ref) => (
+              <a key={ref} href={passageUrl(ref)} target="_blank" rel="noopener noreferrer"
+                aria-label={`Leer ${ref} en Reina-Valera 1960 (nueva pestaña)`}
+                className="inline-flex min-h-9 items-center font-medium text-action underline-offset-4 hover:underline">
+                {ref}
+              </a>
+            ))}
+          </aside>
+        )}
       </main>
       {setlistSidebarActive && (
         <nav

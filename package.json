@@ -22,6 +22,7 @@
     "local:url": "node scripts/print-lan-url.mjs",
     "check": "astro check --minimumFailingSeverity error",
     "test:ci": "node scripts/run-ci-tests.mjs",
+    "test:scripture": "node scripts/test-song-scripture.mjs",
     "test:lyrics-sync": "node scripts/test-lyrics-sync.mjs",
     "align:server": "$HOME/.local/share/redil-lyrics-align/.venv/bin/python tools/lyrics-align/server.py",
     "lyrics:lab": "zsh scripts/lyrics-lab.sh",

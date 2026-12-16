@@ -32,6 +32,7 @@
           bpm:       Number(el.dataset.bpm) || 0,
           mp3:       el.dataset.mp3    || '',
           chordpro,
+          references: el.closest('[data-referencias]')?.getAttribute('data-referencias')?.split(';').filter(Boolean) || [],
           linkVoces: el.dataset.voces  || '',
           linkYoutube: el.dataset.youtube || '',
           linkSecuencias: el.dataset.secuencias || '',

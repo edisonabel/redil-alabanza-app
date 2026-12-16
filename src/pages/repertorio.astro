@@ -1,4 +1,6 @@
 ---
+import ScriptureFilter from '../components/ScriptureFilter.astro';
+import { splitThemes, parsePassage } from '../utils/songScripture.js';
 import Layout from '../layouts/Layout.astro';
 import CardCancion from '../components/CardCancion.astro';
 import BuscadorPredictivo from '../components/BuscadorPredictivo.astro';
@@ -26,6 +28,7 @@ try {
       estado,
       repertorio,
       tema,
+      referencias_biblicas,
       voz,
       chordpro,
       link_acordes,
@@ -88,8 +91,10 @@ if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 // A song can carry two themes ("Gracia / Navidad"): each one is its own filter option.
 const temasUnicos = [...new Set(
-  canciones.flatMap((c: any) => String(c.tema || '').split('/').map((tema) => tema.trim())).filter(Boolean),
+  canciones.flatMap((c: any) => splitThemes(c.tema)).filter(Boolean),
 )].sort((a, b) => a.localeCompare(b, 'es')) as string[];
+const bibleBooks = [...new Set(canciones.flatMap((c: any) => (c.referencias_biblicas ?? [])
+  .map((ref: string) => parsePassage(ref)?.book).filter(Boolean)))].sort((a: any, b: any) => a.localeCompare(b, 'es')) as string[];
 const estadosUnicos = [...new Set(canciones.map((c: any) => c.estado).filter(Boolean))].sort() as string[];
 const songRegistry = canciones.reduce((acc: Record<string, any>, cancion: any) => {
   const artwork = cancion.portada || cancion.imagen || cancion.image || cancion.cover || cancion.thumbnail
@@ -202,7 +207,13 @@ const firstTourResourcesId =
  </select>
  </div>
  </div>
- <div id="futureScriptureFilters" class="hidden" aria-hidden="true" data-ready="scripture-reference book psalm verse"></div>
+ <ScriptureFilter books={bibleBooks} />
+ </div>
+ <div id="activePassage" class="hidden pt-2">
+  <button id="clearPassage" type="button" class="ui-no-press inline-flex h-9 items-center gap-2 rounded-full bg-action/10 px-3.5 text-[14px] !font-semibold text-action" aria-label="Quitar filtro bíblico">
+   <span id="passageStatus" aria-live="polite"></span>
+   <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+  </button>
  </div>
  </section>
 
@@ -265,6 +276,9 @@ const firstTourResourcesId =
       ))}
      </select>
     </div>
+
+    <ScriptureFilter mobile books={bibleBooks} />
+    <p id="mobileFilterBibleHint" class="mobile-filters-footnote" aria-live="polite">Busca por libro, capítulo o versículo. Incluye paráfrasis y alusiones.</p>
    </div>
 
    <footer class="mobile-filters-actions">
@@ -309,7 +323,8 @@ const firstTourResourcesId =
   hasMultitrackSession={!!cancion.multitrack_session}
   categoria={cancion.categoria || ''}
  voz={cancion.voz || cancion.voz_principal || ''}
- tema={cancion.tema || ''}
+ tema={splitThemes(cancion.tema).join(' / ')}
+ referencias={cancion.referencias_biblicas || []}
  sectionMarkers={[]}
  estado={cancion.estado || ''}
  repertorio={cancion.repertorio || 'general'}
@@ -389,6 +404,7 @@ const firstTourResourcesId =
  <!-- SortableJS se carga dinámicamente solo cuando se necesita (modo setlist) -->
  
 <script>
+import { parsePassage, overlaps } from '../utils/songScripture.js';
 import { supabase } from '../lib/supabase';
 import { metronomeService } from '../services/MetronomeEngine';
 import { safeHtml } from '../lib/client/html-safety.js';
@@ -586,6 +602,19 @@ if (sessionError) {
  const searchInput = document.getElementById('searchInput') as HTMLInputElement;
  const filterVoz = document.getElementById('filterVoz') as HTMLSelectElement;
  const filterCategoria = document.getElementById('filterCategoria') as HTMLSelectElement;
+ const filterBible = document.getElementById('filterBible') as HTMLInputElement;
+ const mobileFilterBible = document.getElementById('mobileFilterBible') as HTMLInputElement;
+ const activePassage = document.getElementById('activePassage');
+ const passageStatus = document.getElementById('passageStatus');
+ function updateBibleHint(field: HTMLInputElement | null) {
+  if (!field) return;
+  const hint = document.getElementById(field.id + 'Hint');
+  const invalid = Boolean(field.value.trim()) && !parsePassage(field.value);
+  field.setAttribute('aria-invalid', String(invalid));
+  if (hint) hint.textContent = invalid
+   ? 'Escribe un pasaje válido, por ejemplo, Romanos 8:35-39.'
+   : 'Busca por libro, capítulo o versículo. Incluye paráfrasis y alusiones.';
+ }
  const filterTema = document.getElementById('filterTema') as HTMLSelectElement;
  const filterEstado = document.getElementById('filterEstado') as HTMLSelectElement;
  const filterRepertorio = document.getElementById('filterRepertorio') as HTMLSelectElement | null;
@@ -1142,7 +1171,7 @@ if (sessionError) {
   const temaTerm = (filterTema?.value || 'Todas').trim().toLowerCase();
   const estadoTerm = (filterEstado?.value || 'Todas').trim().toLowerCase();
 
-  return (filterRepertorio?.value || 'general') !== 'general' || Boolean(searchTerm) || vozTerm !== 'todas' || categoriaTerm !== 'todas' || temaTerm !== 'todas' || estadoTerm !== 'todas';
+  return (filterRepertorio?.value || 'general') !== 'general' || Boolean(searchTerm) || Boolean(filterBible?.value.trim()) || vozTerm !== 'todas' || categoriaTerm !== 'todas' || temaTerm !== 'todas' || estadoTerm !== 'todas';
  }
 
  function countAdvancedSongFilters() {
@@ -1150,10 +1179,12 @@ if (sessionError) {
   const categoriaTerm = (filterCategoria?.value || 'Todas').trim().toLowerCase();
   const temaTerm = (filterTema?.value || 'Todas').trim().toLowerCase();
   const estadoTerm = (filterEstado?.value || 'Todas').trim().toLowerCase();
-  return [(filterRepertorio?.value || 'general') !== 'general', vozTerm !== 'todas', categoriaTerm !== 'todas', temaTerm !== 'todas', estadoTerm !== 'todas'].filter(Boolean).length;
+  return [Boolean(filterBible?.value.trim()), (filterRepertorio?.value || 'general') !== 'general', vozTerm !== 'todas', categoriaTerm !== 'todas', temaTerm !== 'todas', estadoTerm !== 'todas'].filter(Boolean).length;
  }
 
  function syncMobileFilterDraft() {
+  if (mobileFilterBible) mobileFilterBible.value = filterBible?.value || '';
+  updateBibleHint(mobileFilterBible);
   if (mobileFilterRepertorio) mobileFilterRepertorio.value = filterRepertorio?.value || 'general';
   if (mobileFilterVoz) mobileFilterVoz.value = filterVoz?.value || 'Todas';
   if (mobileFilterCategoria) mobileFilterCategoria.value = filterCategoria?.value || 'Todas';
@@ -1221,6 +1252,8 @@ if (sessionError) {
   if (mobileFilterRepertorio) mobileFilterRepertorio.value = 'general';
   if (mobileFilterVoz) mobileFilterVoz.value = 'Todas';
   if (mobileFilterCategoria) mobileFilterCategoria.value = 'Todas';
+  if (mobileFilterBible) mobileFilterBible.value = '';
+  updateBibleHint(mobileFilterBible);
   if (mobileFilterTema) mobileFilterTema.value = 'Todas';
   if (mobileFilterEstado) mobileFilterEstado.value = 'Todas';
  });
@@ -1229,6 +1262,7 @@ if (sessionError) {
   if (filterRepertorio && mobileFilterRepertorio) filterRepertorio.value = mobileFilterRepertorio.value;
   if (filterVoz && mobileFilterVoz) filterVoz.value = mobileFilterVoz.value;
   if (filterCategoria && mobileFilterCategoria) filterCategoria.value = mobileFilterCategoria.value;
+  if (filterBible && mobileFilterBible) filterBible.value = mobileFilterBible.value;
   if (filterTema && mobileFilterTema) filterTema.value = mobileFilterTema.value;
   if (filterEstado && mobileFilterEstado) filterEstado.value = mobileFilterEstado.value;
   setMobileFiltersOpen(false);
@@ -1895,6 +1929,9 @@ const clearPlaylistSelection = () => {
  // =============================================
  const sentinel = document.getElementById('scroll-sentinel');
  const todasLasCanciones = Array.from(cards);
+ const passages = new Map(todasLasCanciones.map(card => [
+  card, (card.getAttribute('data-referencias') || '').split(';').map(parsePassage).filter(Boolean),
+ ]));
  todasLasCanciones.forEach((card, index) => {
   card.dataset.originalIndex = String(index);
  });
@@ -2014,6 +2051,9 @@ function filterCards() {
  const vozTerm = normalizeStr(filterVoz.value);
  const categoriaTerm = normalizeStr(filterCategoria.value);
  const temaTerm = normalizeStr(filterTema.value);
+ const bibleText = filterBible?.value.trim() || '';
+ const passage = parsePassage(bibleText);
+ updateBibleHint(filterBible);
  const estadoTerm = normalizeStr(filterEstado.value);
  syncFilterMenuState();
 
@@ -2037,11 +2077,12 @@ function filterCards() {
  const matchesSearch = titulo.includes(searchTerm) || artista.includes(searchTerm);
  const matchesVoz = matchVoz(voz, vozTerm);
  const matchesCategoria = matchCategoria(categoria, categoriaTerm);
- const matchesTema = temaTerm === 'todas' || tema.includes(temaTerm);
+ const matchesTema = temaTerm === 'todas' || tema.split(' / ').includes(temaTerm);
+ const matchesBible = !bibleText || passages.get(card)?.some(ref => overlaps(passage, ref));
  const matchesEstado = estadoTerm === 'todas' || estado.includes(estadoTerm);
 
  const matchesLibrary = !!setlistParam || matchesSongLibrary(card.getAttribute('data-repertorio') || 'general', filterRepertorio?.value || 'general');
- return matchesLibrary && matchesSearch && matchesVoz && matchesCategoria && matchesTema && matchesEstado;
+ return matchesLibrary && matchesSearch && matchesVoz && matchesCategoria && matchesTema && matchesBible && matchesEstado;
  });
 
  cancionesFiltradas = sortSongsSelectedFirst(cancionesFiltradas);
@@ -2051,6 +2092,13 @@ function filterCards() {
  cargarMasCanciones();
  requestAnimationFrame(bindResourceActionHints);
 
+ activePassage?.classList.toggle('hidden', !bibleText);
+ if (passageStatus) {
+  const count = cancionesFiltradas.length;
+  passageStatus.textContent = passage
+   ? passage.label + ' · ' + count + (count === 1 ? ' canción' : ' canciones')
+   : 'Revisar pasaje';
+ }
  // Show/hide empty state
  if (emptyFilterState && gridCanciones) {
   if (cancionesFiltradas.length === 0) {
@@ -2082,6 +2130,7 @@ function filterCards() {
    if (searchInput) (searchInput as HTMLInputElement).value = '';
    if (filterVoz) (filterVoz as HTMLSelectElement).value = 'Todas';
    if (filterCategoria) (filterCategoria as HTMLSelectElement).value = 'Todas';
+   if (filterBible) filterBible.value = '';
    if (filterTema) (filterTema as HTMLSelectElement).value = 'Todas';
    if (filterEstado) (filterEstado as HTMLSelectElement).value = 'Todas';
    if (filterRepertorio) filterRepertorio.value = 'general';
@@ -2094,6 +2143,13 @@ function filterCards() {
  if(searchInput) addListener(searchInput, 'input', debouncedFilterCards);
  if(filterVoz) addListener(filterVoz, 'change', filterCards);
  if(filterCategoria) addListener(filterCategoria, 'change', filterCards);
+ if(filterBible) addListener(filterBible, 'input', debouncedFilterCards);
+ if(mobileFilterBible) addListener(mobileFilterBible, 'input', () => updateBibleHint(mobileFilterBible));
+ addListener(document.getElementById('clearPassage'), 'click', () => {
+  if (filterBible) filterBible.value = '';
+  filterCards();
+  btnToggleFilters?.focus();
+ });
  if(filterTema) addListener(filterTema, 'change', filterCards);
  if(filterEstado) addListener(filterEstado, 'change', filterCards);
  if(filterRepertorio) addListener(filterRepertorio, 'change', filterCards);
@@ -3887,6 +3943,26 @@ function filterCards() {
    margin: 0;
    font-size: 16px;
    font-weight: 400;
+ }
+ .mobile-filter-passage {
+   width: 52%;
+   height: 52px;
+   padding: 0;
+   border: 0;
+   background: transparent;
+   color: rgb(var(--text-base, 15 23 42));
+   font-size: 16px;
+   text-align: right;
+   outline: none;
+ }
+ .mobile-filter-passage::placeholder { color: #8A94A6; }
+ .mobile-filter-passage[aria-invalid='true'] { color: #DC2626; }
+ .mobile-filters-fields > .mobile-filters-footnote {
+   margin: -8px 0 0;
+   padding: 0 16px 12px;
+   font-size: 13px;
+   line-height: 1.4;
+   color: rgb(var(--text-muted, 100 116 139));
  }
  .mobile-filter-select {
    width: auto;

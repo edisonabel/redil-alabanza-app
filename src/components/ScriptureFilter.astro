@@ -1,0 +1,32 @@
+---
+// Filtro por pasaje bíblico. En PC va con los demás filtros; en el teléfono es una fila más de la
+// lista de filtros (su ayuda se pinta debajo de la lista, en repertorio.astro).
+const { mobile = false, books = [] } = Astro.props;
+const id = mobile ? 'mobileFilterBible' : 'filterBible';
+---
+{mobile ? (
+  <div>
+    <label for={id} class="mobile-filter-label">Pasaje bíblico</label>
+    <input id={id} type="search" list={id + 'Books'} autocomplete="off" spellcheck="false"
+      aria-describedby={id + 'Hint'} placeholder="Salmo 23"
+      class="mobile-filter-passage" />
+    <datalist id={id + 'Books'}>
+      {books.map((book: string) => <option value={book} />)}
+    </datalist>
+  </div>
+) : (
+  <div class="col-span-full flex min-w-0 items-end gap-4">
+    <div class="min-w-0 flex-1">
+      <label for={id} class="mb-1.5 block text-xs font-medium text-content md:text-sm">Pasaje bíblico</label>
+      <input id={id} type="search" list={id + 'Books'} autocomplete="off" spellcheck="false"
+        aria-describedby={id + 'Hint'} placeholder="Salmo 23, Juan 3:16, Ro 8:35-39"
+        class="h-11 w-full rounded-xl border border-border bg-surface px-3 text-base text-content focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
+      <datalist id={id + 'Books'}>
+        {books.map((book: string) => <option value={book} />)}
+      </datalist>
+    </div>
+    <p id={id + 'Hint'} class="flex-1 pb-2.5 text-xs leading-5 text-content-muted" aria-live="polite">
+      Busca por libro, capítulo o versículo. Incluye paráfrasis y alusiones.
+    </p>
+  </div>
+)}
