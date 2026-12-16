@@ -76,6 +76,44 @@ const microphoneErrorMessage = (error: unknown) => {
   return 'No pudimos iniciar el afinador. Revisa el permiso del micrófono e inténtalo otra vez.';
 };
 
+const GUITAR_STRINGS = [
+  { num: 6, label: 'E', midi: 40 },
+  { num: 5, label: 'A', midi: 45 },
+  { num: 4, label: 'D', midi: 50 },
+  { num: 3, label: 'G', midi: 55 },
+  { num: 2, label: 'B', midi: 59 },
+  { num: 1, label: 'E', midi: 64 },
+];
+
+let referenceCtx: AudioContext | null = null;
+// Nota de referencia corta, con algo de brillo de cuerda pulsada.
+const playReferenceTone = (midi: number) => {
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    referenceCtx = referenceCtx || new Ctx();
+    if (referenceCtx.state === 'suspended') void referenceCtx.resume();
+    const now = referenceCtx.currentTime;
+    const freq = 440 * 2 ** ((midi - 69) / 12);
+    const out = referenceCtx.createGain();
+    out.gain.setValueAtTime(0.0001, now);
+    out.gain.exponentialRampToValueAtTime(0.3, now + 0.01);
+    out.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+    out.connect(referenceCtx.destination);
+    ([[1, 'triangle', 1], [2, 'sine', 0.4], [3, 'sine', 0.15]] as const).forEach(([mult, type, level]) => {
+      const osc = referenceCtx!.createOscillator();
+      const gain = referenceCtx!.createGain();
+      osc.type = type;
+      osc.frequency.value = freq * mult;
+      gain.gain.value = level;
+      osc.connect(gain).connect(out);
+      osc.start(now);
+      osc.stop(now + 2.3);
+    });
+  } catch {
+    // Sin audio del navegador.
+  }
+};
+
 export default function SmartTuner() {
   const [status, setStatus] = useState<TunerStatus>('idle');
   const [errorMessage, setErrorMessage] = useState('');
@@ -476,7 +514,37 @@ export default function SmartTuner() {
         </div>
 
         <aside aria-label="Configuración de escala" className="lg:pt-0">
-          <p className={`${groupLabelClass} lg:mt-0`}>Escala objetivo</p>
+          {tunerMode === 'instrument' && (
+            <>
+              <p className={`${groupLabelClass} lg:mt-0`}>Afinación estándar</p>
+              <div className="grid grid-cols-6 gap-1.5">
+                {GUITAR_STRINGS.map((guitarString) => {
+                  const near = reading ? Math.round(reading.midiFloat) === guitarString.midi : false;
+                  const centered = near && reading ? Math.abs(reading.cents) <= 5 : false;
+                  return (
+                    <button
+                      key={guitarString.num}
+                      type="button"
+                      onClick={() => playReferenceTone(guitarString.midi)}
+                      aria-label={`Escuchar cuerda ${guitarString.num}: ${guitarString.label}`}
+                      className={`ui-no-press flex h-[64px] flex-col items-center justify-center rounded-2xl transition-colors ${
+                        centered
+                          ? 'bg-emerald-500 text-white'
+                          : near
+                            ? 'bg-action text-white'
+                            : 'bg-white text-content hover:bg-[#EEF1F6] dark:bg-[#1C1C1E] dark:hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <span className="text-[20px] !font-extrabold leading-none">{guitarString.label}</span>
+                      <span className={`mt-1 text-[11px] !font-semibold ${near ? 'text-white/80' : 'text-content-muted'}`}>{guitarString.num}ª</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 px-4 text-[13px] leading-5 text-content-muted">Toca una cuerda para oír su nota. Se ilumina la que estás tocando; en verde cuando está afinada.</p>
+            </>
+          )}
+          <p className={`${groupLabelClass} ${tunerMode === 'instrument' ? '' : 'lg:mt-0'}`}>Escala objetivo</p>
           <div className={`${groupClass} divide-y divide-[#E5E8EE] dark:divide-white/10`}>
             <label className={rowClass}>
               <span className="flex-1 text-[17px] text-content">Tónica</span>
