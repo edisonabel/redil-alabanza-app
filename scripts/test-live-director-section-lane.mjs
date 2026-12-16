@@ -22,7 +22,8 @@ const block = view.split(START)[1].split(END)[0];
 const handlers = ['handleSectionsPointerDown', 'handleSectionsPointerMove', 'handleSectionsPointerUp', 'triggerUserScrollSections'];
 const scope = ['sectionLaneSegments', 'activeSectionIndex', 'keyboardSectionIndex', 'sectionJump', 'sectionLaneProgressPx', 'sectionLanePlayheadOffsetPx', 'sectionLaneContentWidth', 'sectionLaneTrailingPaddingPx', 'sectionLaneTailWidthPx',
   'experimentalTools', 'isPlaying', 'isSectionSeekBusy', 'isCongregationFading', 'showSectionMap', 'desktopCombined', 'isCompactLandscape', 'isUltraCompactLandscape', 'sectionsLaneScrollRef', 'passiveSectionPlayheadRefs', ...handlers,
-  'sectionsGestureExceededDragThresholdRef', 'lastSectionTapRef', 'isUserScrollingSectionsRef', 'keyboardSectionIndexRef', 'setKeyboardSectionIndex', 'scheduleSectionsAutoFollowResume', 'armSectionFromTimeline', 'arrangementEntries', 'arrangement', 'handleSectionSeek', 'performance'];
+  'sectionsGestureExceededDragThresholdRef', 'lastSectionTapRef', 'isUserScrollingSectionsRef', 'keyboardSectionIndexRef', 'setKeyboardSectionIndex', 'scheduleSectionsAutoFollowResume', 'armSectionFromTimeline', 'arrangementEntries', 'arrangement', 'handleSectionSeek', 'performance',
+  'sectionCountEnabled', 'entryCount', 'sectionCountIdRef', 'countIntoSection'];
 const { outputFiles } = buildSync({
   stdin: {
     contents: `import { clamp, formatCompact } from '../../utils/liveDirectorTimeFormat';\nimport { SECTION_WAVE_BAR_WIDTH_PX } from '../../utils/liveDirectorSectionWave';\n${importLine}\nexport function Block({ ${scope.join(', ')} }: any) {\n  return (<>\n${block}\n  </>);\n}\n`,
@@ -46,6 +47,8 @@ const base = {
   sectionsLaneScrollRef: { current: null }, passiveSectionPlayheadRefs: { current: new Map() }, ...Object.fromEntries(handlers.map(name => [name, () => name])),
   sectionsGestureExceededDragThresholdRef: { current: false }, lastSectionTapRef: { current: null }, isUserScrollingSectionsRef: { current: false }, keyboardSectionIndexRef: { current: null },
   setKeyboardSectionIndex: noop, scheduleSectionsAutoFollowResume: noop, armSectionFromTimeline: noop, arrangementEntries: null, arrangement: { focus: noop }, handleSectionSeek: noop, performance: { now: () => 0 },
+  // Sin mapa de REAPER, tocar parado solo ubica (sin cuenta), como siempre.
+  sectionCountEnabled: false, entryCount: { pending: false, cancel: noop }, sectionCountIdRef: { current: null }, countIntoSection: noop,
 };
 const html = [];
 const render = (overrides) => { const out = renderToStaticMarkup(React.createElement(Block, { ...base, ...overrides })); html.push(out); return out; };
@@ -82,6 +85,17 @@ assert.deepEqual(tap({ arrangementEntries: [] }, [1, 0]), ['enfoca s1, salta 10'
 assert.deepEqual(tap({ ...live, experimentalTools: false }, [1, 0]), ['salta 10', false, null, undefined, false], 'sin las herramientas, salta también sonando');
 assert.deepEqual(tap({ dragged: true }, [1, 0]), ['', false, null, undefined, false], 'un arrastre no es un toque');
 assert.deepEqual(tap({ dragged: true }, [1, 0], [1, 10]), ['salta 10', false, null, undefined, false], 'el siguiente toque sí cuenta');
+// Con mapa de REAPER, en pausa: tocar una sección cuenta y entra en ella; tocar la misma durante la cuenta la cancela.
+{
+  const reaper = []; const counting = { current: null };
+  const withMap = { sectionCountEnabled: true, sectionCountIdRef: counting, countIntoSection: (section) => { reaper.push(`cuenta ${section.id}`); counting.current = section.id; },
+    entryCount: { get pending() { return counting.current !== null; }, cancel: () => { reaper.push('cancela'); counting.current = null; } } };
+  assert.equal(tap(withMap, [1, 0])[0], '', 'no salta: cuenta');
+  assert.deepEqual(reaper, ['cuenta s1']);
+  tap(withMap, [1, 0]); assert.deepEqual(reaper, ['cuenta s1', 'cancela'], 'la misma sección cancela la cuenta');
+  tap(withMap, [1, 0]); tap(withMap, [2, 0]); assert.deepEqual(reaper.slice(2), ['cuenta s1', 'cuenta s2'], 'otra sección reinicia hacia esa');
+  assert.equal(tap({ ...live, ...withMap }, [2, 0])[0], 'elige 2, sigue luego', 'sonando, tocar solo elige (el salto o «Parar y contar» van aparte)');
+}
 assert.deepEqual(tap(live, [2, 1000]), ['elige 2, sigue luego', true, 2, 's2', false], 'sonando, un toque solo elige');
 assert.deepEqual(tap(live, [2, 1000], [2, 1499]), ['elige 2, sigue luego, arma s2', true, 2, undefined, false], 'dos toques arman el salto');
 assert.deepEqual(tap(live, [2, 1000], [2, 1500]), ['elige 2, sigue luego, elige 2, sigue luego', true, 2, 's2', false], 'dos toques lentos no');
