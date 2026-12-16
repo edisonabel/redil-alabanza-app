@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deliverPhonePdf, fetchPdf, isPhonePrintDevice, preparePhonePdf, releasePhonePdf } from '../../utils/phonePdf';
-import { showPdfLoadingPage } from '../../utils/pdfLoadingPage';
+import { estimatePdfSeconds, showPdfLoadingPage } from '../../utils/pdfLoadingPage';
 import PdfProgressDialog from './PdfProgressDialog';
 import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock3, ExternalLink, FileText, GripVertical, ListMusic, Loader2, Mic2, Play, Plus, Printer, RadioReceiver, Share2, X, Zap } from 'lucide-react';
 import ModoEnsayoCompacto from './ModoEnsayoCompacto.jsx';
@@ -1401,7 +1401,7 @@ export default function EnsayoHub({
     let previewWindow = null;
     if (typeof window !== 'undefined' && !onPhone) {
       previewWindow = window.open('', 'redil-setlist-pdf-v2');
-      showPdfLoadingPage(previewWindow, pdfSubject);
+      showPdfLoadingPage(previewWindow, pdfSubject, estimatePdfSeconds(printableSongs.length));
     }
 
     let payload = null;
@@ -2349,6 +2349,7 @@ export default function EnsayoHub({
         status={setlistPdfDialog}
         subject={`Setlist · ${printableSongs.length} ${printableSongs.length === 1 ? 'canción' : 'canciones'}`}
         errorMessage={setlistPdfDialogError}
+        expectedSeconds={estimatePdfSeconds(printableSongs.length)}
         onShare={setlistPhonePdf ? () => { void deliverPhonePdf(setlistPhonePdf).then((result) => { if (result === 'downloaded') setSetlistPdfDialog('downloaded'); }); } : undefined}
         onRetry={() => { void generateSetlistPdf(); }}
         onClose={() => setSetlistPdfDialog(null)}

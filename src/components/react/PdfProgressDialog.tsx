@@ -1,6 +1,7 @@
 // Ventana que acompaña la creación de un PDF en el teléfono: primero dice qué está pasando y después
 // explica cómo imprimirlo o guardarlo. En la computadora el PDF se abre en otra pestaña (pdfLoadingPage).
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { estimatePdfProgress, estimatePdfSeconds } from '../../utils/pdfLoadingPage';
 
 export type PdfProgressStatus = 'generating' | 'ready' | 'downloaded' | 'error';
 
@@ -9,6 +10,8 @@ type Props = {
   /** Qué se está generando, p. ej. «Nombre sobre todo» o «Setlist · 6 canciones». */
   subject?: string;
   errorMessage?: string;
+  /** Segundos aproximados que tarda el PDF; mueve la barra de avance. */
+  expectedSeconds?: number;
   onShare?: () => void;
   onRetry?: () => void;
   onClose: () => void;
@@ -39,8 +42,18 @@ const Badge = ({ tone }: { tone: 'ok' | 'error' }) => (
   </span>
 );
 
-export default function PdfProgressDialog({ status, subject, errorMessage, onShare, onRetry, onClose }: Props) {
+export default function PdfProgressDialog({ status, subject, errorMessage, expectedSeconds = estimatePdfSeconds(1), onShare, onRetry, onClose }: Props) {
   const primaryRef = useRef<HTMLButtonElement | null>(null);
+  const [progress, setProgress] = useState(1);
+  useEffect(() => {
+    if (status !== 'generating') return undefined;
+    const startedAt = Date.now();
+    setProgress(1);
+    const timer = window.setInterval(() => {
+      setProgress(estimatePdfProgress(Date.now() - startedAt, expectedSeconds * 1000));
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [status, expectedSeconds]);
   useEffect(() => {
     if (status && status !== 'generating') primaryRef.current?.focus();
   }, [status]);
@@ -71,11 +84,25 @@ export default function PdfProgressDialog({ status, subject, errorMessage, onSha
           </h2>
           {subject ? <p className="mt-1 max-w-full truncate text-sm font-semibold text-zinc-500 dark:text-zinc-400">{subject}</p> : null}
           <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-300">
-            {busy && 'Tarda unos segundos.'}
             {status === 'ready' && 'Imprímelo, guárdalo o envíalo.'}
             {status === 'downloaded' && 'Está en Descargas.'}
             {status === 'error' && (errorMessage || 'Intenta otra vez.')}
           </p>
+          {busy ? (
+            <div className="mt-4 flex w-full items-center gap-3">
+              <div
+                role="progressbar"
+                aria-label="Avance del PDF"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progress}
+                className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-white/10"
+              >
+                <div className="h-full rounded-full bg-action transition-[width] duration-300 ease-out" style={{ width: `${progress}%` }} />
+              </div>
+              <span className="min-w-[3ch] text-right text-[15px] font-bold tabular-nums">{progress}%</span>
+            </div>
+          ) : null}
         </div>
 
 
