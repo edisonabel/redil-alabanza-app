@@ -95,7 +95,7 @@ import type {
   LiveDirectorPersistedSession,
   LiveDirectorSectionVisual,
 } from '../../utils/liveDirectorSongSession';
-import { applyLiveDirectorSectionOffset, resolveLiveDirectorSessionSections, resolveLiveDirectorTerminalSectionEnd, resolveLiveDirectorReaperTransportTiming } from '../../utils/liveDirectorSongSession';
+import { applyLiveDirectorSectionOffset, resolveLiveDirectorSessionSections, resolveLiveDirectorTerminalSectionEnd, resolveLiveDirectorReaperTransportTiming, resolveLiveDirectorTempoStretches, tempoStretchAt } from '../../utils/liveDirectorSongSession';
 import { canOpenLiveDirectorSongLoader } from '../../utils/liveDirectorLoadAccess';
 import {
   sampleActivityEnvelope,
@@ -844,6 +844,8 @@ export function LiveDirectorView({
   const bpm = reaperTransport?.bpm ?? catalogBpm;
   const generatedClickGrid = reaperTransport?.clickGrid ?? catalogClickGrid;
   const timeSignature = reaperTransport?.timeSignature ?? catalogTimeSignature;
+  // Medley: tempo and meter change inside the song (REAPER tempo map); null when there is one tempo.
+  const tempoStretches = useMemo(() => isManualTempoMode ? null : resolveLiveDirectorTempoStretches(manualSession), [isManualTempoMode, manualSession?.reaperTiming]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sectionOffsetSaveError, setSectionOffsetSaveError] = useState<string | null>(null);
   const [dismissedLoadWarningKey, setDismissedLoadWarningKey] = useState<string | null>(null);
@@ -3789,6 +3791,7 @@ export function LiveDirectorView({
     getInstructions: () => guideInstructions,
     muteRecorded: guideDynamic,
     guideUrl: guideTrack?.url ?? null,
+    getTempoAt: tempoStretches ? time => tempoStretchAt(tempoStretches, time) : undefined,
   });
   // Guía dinámica con los conteos de la guía grabada: si la canción cuenta apenas empieza (no da tiempo de
   // decirlo sonando), se cuenta en la pausa a ese pulso y entra donde entraba la guía; si no, la voz cuenta sola.
