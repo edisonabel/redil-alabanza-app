@@ -661,6 +661,8 @@ export function LiveDirectorView({
   const entryCountCancelRef = useRef<(() => boolean) | null>(null);
   const entryCountStartRef = useRef<(() => Promise<void>) | null>(null);
   const entryCountNeedsRef = useRef<(() => boolean) | null>(null);
+  // Con mapa de REAPER, Play parado justo al inicio de una sección cuenta y entra en ella (true: lo atendió).
+  const sectionCountPlayRef = useRef<(() => boolean) | null>(null);
   const cancelGestureConsumedRef = useRef(false);
   const cancelAutomaticAdvancePointer = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     // A new physical gesture always clears any click left over from cancellation.
@@ -707,6 +709,7 @@ export function LiveDirectorView({
     }
 
     if (prepareArrangementPlayRef.current?.()) return;
+    if (sectionCountPlayRef.current?.()) return;
     if (entryCountNeedsRef.current?.() && entryCountStartRef.current) {
       void unlockAudioForUserGesture();
       void entryCountStartRef.current().catch(error => { if(error?.name !== 'AbortError') console.warn('[LiveDirectorView] Entry count failed.',error); });
@@ -3664,6 +3667,9 @@ export function LiveDirectorView({
   // Conteo de entrada solo en canciones con mapa de REAPER: sin él, la guía subida ya trae su
   // propio conteo y uno añadido se oiría dos veces. Con la guía dinámica esa guía está en silencio.
   const entryCountEnabled = experimentalTools && !isManualTempoMode && (Boolean(reaperTransport) || guideDynamic);
+  // Entrar en una sección con conteo (desde la pausa, o «Parar y contar» sonando): solo con mapa de REAPER,
+  // que da el tempo y el compás exactos de la cuenta.
+  const sectionCountEnabled = entryCountEnabled && Boolean(reaperTransport);
   // Guía dinámica: el conteo de entrada dice primero la sección con la que arranca la canción («Intro»).
   const entryLeadCueRef = useRef<() => AudioBuffer | null>(() => null);
   const entryCountOverrideRef = useRef<() => 'play' | { beats: number; beatSeconds: number; startFrom: number } | null>(() => null);
@@ -3687,6 +3693,7 @@ export function LiveDirectorView({
     getCountOverride: () => entryCountOverrideRef.current(),
     seekTo: time => seekTo(time, { forceFreshStart: true }),
     countClick: (beats, context) => virtualClickWanted ? ensureVirtualClickPlayer()?.countIn(beats, context) ?? null : null,
+    playAt: (at, clock) => selectedMultitrackEngine.playAt?.(at, clock) ?? null,
   });
   entryCountCancelRef.current = entryCount.cancel;
   entryCountStartRef.current = entryCountEnabled ? entryCount.start : null;
@@ -3826,6 +3833,67 @@ export function LiveDirectorView({
       releaseSectionsAutoFollowNow();
     }
   }, [sectionJump.arm, releaseSectionsAutoFollowNow]);
+
+  // La sección hacia la que cuenta la entrada en curso: tocarla otra vez cancela la cuenta.
+  const sectionCountIdRef = useRef<string | null>(null);
+  /**
+   * Cuenta al tempo y compás del mapa de REAPER y entra justo al inicio de `section`. Parado, arranca desde
+   * la pausa; sonando (`fromPlaying`, «Parar y contar»), primero apaga la canción en un instante y la detiene:
+   * para cuando el equipo se quedó en una nota o se perdió de la guía.
+   */
+  const countIntoSection = useCallback(async (section: { id: string; name: string; startTime: number }, options?: { fromPlaying?: boolean }) => {
+    if (!sectionCountEnabled || !currentSessionPreparedRef.current || isCongregationFading) return false;
+    // Dentro del gesto (iOS lo exige): desbloquea el audio y el pad entra suave bajo la cuenta.
+    void unlockAudioForUserGesture();
+    void audioSessionService.unlockFromUserGesture();
+    autoPadStartRef.current();
+    eventAdvanceRef.current?.cancel();
+    musicalNavigationRef.current?.cancel();
+    if (sectionJump.armed || sectionJump.repeat) sectionJump.cancel();
+    cancelChainedSongChange();
+    entryCount.cancel();
+    sectionCountIdRef.current = section.id;
+    if (arrangementEntries) arrangement.focus(section.id);
+    keyboardSectionIndexRef.current = null;
+    setKeyboardSectionIndex(null);
+    releaseSectionsAutoFollowNow();
+    if (options?.fromPlaying) {
+      const token = sectionTransitionTokenRef.current + 1;
+      sectionTransitionTokenRef.current = token;
+      isSectionTransitioningRef.current = true;
+      try {
+        await fadeMasterVolume(0, SECTION_TRANSITION_FADE_OUT_MS, token);
+        if (sectionTransitionTokenRef.current !== token) return false;
+        pause();
+      } finally {
+        if (sectionTransitionTokenRef.current === token) {
+          isSectionTransitioningRef.current = false;
+          applyMasterVolume(masterVolumeRef.current);
+        }
+      }
+    }
+    primeSectionVisuals(section.startTime);
+    try {
+      await entryCount.start({ from: section.startTime, title: section.name });
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) console.warn('[LiveDirectorView] Section count failed.', error);
+    } finally {
+      if (sectionCountIdRef.current === section.id) sectionCountIdRef.current = null;
+    }
+    return true;
+  }, [sectionCountEnabled, isCongregationFading, unlockAudioForUserGesture, sectionJump.armed, sectionJump.repeat, sectionJump.cancel, entryCount.cancel, entryCount.start,
+    arrangementEntries, arrangement.focus, releaseSectionsAutoFollowNow, fadeMasterVolume, pause, applyMasterVolume, primeSectionVisuals]);
+  const countIntoSectionFromTimeline = useCallback((sectionId: string) => {
+    const section = resolvedSections.find(item => item.id === sectionId);
+    if (section) void countIntoSection(section, { fromPlaying: isPlaying });
+  }, [resolvedSections, countIntoSection, isPlaying]);
+  sectionCountPlayRef.current = sectionCountEnabled ? () => {
+    const time = selectedMultitrackEngine.getCurrentTimeSnapshot();
+    const section = resolvedSections.find(item => item.startTime > .1 && Math.abs(item.startTime - time) < .03);
+    if (!section) return false;
+    void countIntoSection(section);
+    return true;
+  } : null;
 
   const startRepeatFromTimeline = useCallback((mode: 'once' | 'hold') => {
     cancelChainedSongChange();
@@ -5340,6 +5408,8 @@ export function LiveDirectorView({
         event.preventDefault();
         setVisualSectionTime(null);
         releaseSectionsAutoFollowNow();
+        // Shift+Enter: parar (si suena), contar y entrar en la sección elegida.
+        if (event.shiftKey && sectionCountEnabled) { void countIntoSection(targetSection, { fromPlaying: isPlaying }); return; }
         if (experimentalTools && isPlaying) armSectionFromTimeline(targetSection.id);
         else { if (arrangementEntries) arrangement.focus(targetSection.id); void handleSectionSeek(targetSection.startTime); }
         return;
@@ -5398,6 +5468,8 @@ export function LiveDirectorView({
     handleSectionSeek,
     experimentalTools,
     armSectionFromTimeline,
+    sectionCountEnabled,
+    countIntoSection,
     desktopCombined,
     sectionJump.armed,
     sectionJump.repeat,
@@ -5711,6 +5783,7 @@ export function LiveDirectorView({
                 showSectionMap={showSectionMap}
                 offsetButtonRef={offsetButtonRef}
                 onArmSection={armSectionFromTimeline}
+                onCountIntoSection={sectionCountEnabled ? countIntoSectionFromTimeline : undefined}
                 onInstructionMenuChange={setInstructionMenuAnchor}
                 onRetryGuide={() => setGuideRetryKey(previous => previous + 1)}
                 onOffsetClick={() => showOffsetModal ? void handleCloseOffsetModal() : handleOpenOffsetModal()}
@@ -5792,6 +5865,12 @@ export function LiveDirectorView({
                         setKeyboardSectionIndex(index);
                         scheduleSectionsAutoFollowResume();
                       }
+                      return;
+                    }
+                    if (sectionCountEnabled) {
+                      // Parado con mapa de REAPER: cuenta y entra en la sección. Tocar la misma durante la cuenta la cancela.
+                      if (entryCount.pending && sectionCountIdRef.current === section.id) { entryCount.cancel(); return; }
+                      void countIntoSection(section);
                       return;
                     }
                     if (arrangementEntries) arrangement.focus(section.id);
