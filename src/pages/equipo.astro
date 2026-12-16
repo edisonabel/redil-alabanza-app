@@ -932,16 +932,21 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  }
 
  @media (max-width: 767px) {
+  /* En el celular la foto es más alta para que se vea la cara completa, no solo los ojos. */
   .equipo-card {
-   min-height: 311px;
+   min-height: 392px;
   }
 
   .equipo-card-media {
-   height: 129px;
+   height: 210px;
+  }
+
+  .equipo-card-media img {
+   object-position: center 22%;
   }
 
   .equipo-card-content {
-   top: 153px;
+   top: 234px;
   }
  }
 
