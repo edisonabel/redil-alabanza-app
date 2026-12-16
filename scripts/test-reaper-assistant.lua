@@ -39,6 +39,8 @@ reaper={
   SetMediaItemInfo_Value=function(item,key,value) if key=='C_BEATATTACHMODE' then item.beat=value elseif key=='C_AUTOSTRETCH' then item.stretch=value else error('Unexpected media mutation') end end,
 }
 local assistant=dofile('public/downloads/Alabanza-Asistente.lua')
+-- Menu positions by label: new voices may be added anywhere in the generated lists.
+local function at(list,label) for i,kind in ipairs(list) do if kind.label==label then return i end end;error('No menu option '..label) end
 -- Nombres que Live Director dice con la voz de su tipo: el asistente no avisa que falte la voz.
 for _,name in ipairs({'Tag 1','tag 2','Coro Final','Verso 1a','Verso 2b','Verso 1 y 2','Coro A 1','Coro B 3','Puente b','Estrofa 1','Repeticion','Repetición','Final'}) do
   assert(assistant.known(name),name..' debería tener voz')
@@ -76,26 +78,26 @@ local shown=options();assert(#shown==custom and shown[custom]=='Otro nombre…',
 assert(not menus[#menus]:find('!',1,true),'Nothing is checked until a type is chosen or suggested')
 for i,kind in ipairs(assistant.types) do assert(shown[i]:sub(1,#kind.label)==kind.label,'Dropdown follows the generated list') end
 assert(shown[1]=='Intro 2' and shown[4]=='Coro 2' and shown[2]=='Verso 1','Next appearance is numbered from existing markers')
-pick=4;assistant.choose();assert(assistant.preview()=='Coro 2' and #markers==old,'Choosing a type only updates the preview')
+pick=at(assistant.types,'Coro');assistant.choose();assert(assistant.preview()=='Coro 2' and #markers==old,'Choosing a type only updates the preview')
 cursor=40;assistant.add();assert(markers[#markers].name=='Coro 2' and markers[#markers].pos==40,'Preview placed at the cursor')
 assert(assistant.preview()=='Coro 3','After Coro 1 came Coro 2, so the song suggests the next Coro');cursor=44;assistant.add();assert(markers[#markers].name=='Coro 3')
 pick=custom;answer='Coro 2';assistant.choose();old=#markers;assistant.add();assert(#markers==old,'Typed duplicates rejected')
 answer='Coro (a capela)';assistant.choose();cursor=44;assistant.add();assert(markers[#markers].name=='Coro (a capela)','Custom names still allowed')
 assert(assistant.preview()~='Coro (a capela)','A custom name is used once')
 assistant.go(-3);assert(cursor==32,'Select the draft Coro 1')
-pick=6;assistant.rename();assert(markers[2].name=='[BORRADOR] Puente 1' and markers[2].pos==32,'Rename keeps position and draft state')
-pick=4;assistant.rename();assert(markers[2].name=='[BORRADOR] Coro 4','Renamed marker is not counted against itself')
+pick=at(assistant.types,'Puente');assistant.rename();assert(markers[2].name=='[BORRADOR] Puente 1' and markers[2].pos==32,'Rename keeps position and draft state')
+pick=at(assistant.types,'Coro');assistant.rename();assert(markers[2].name=='[BORRADOR] Coro 4','Renamed marker is not counted against itself')
 -- Instructions: their own dropdown and marker prefix; they never count as sections.
 local section_count=#assistant.sections()
-pick=4;assistant.choose_cue();assert(options()[4]=='Hits' and #options()==#assistant.cues,'Instruction dropdown lists only instructions')
+pick=at(assistant.cues,'Hits');assistant.choose_cue();assert(options()[pick]=='Hits' and #options()==#assistant.cues,'Instruction dropdown lists only instructions')
 cursor=36;assistant.add_cue();local hits=markers[#markers]
 assert(hits.name=='[INSTRUCCIÓN] Hits' and hits.pos==36 and hits.color%0x1000000==150,'Instruction marker is prefixed and violet')
 assert(#assistant.sections()==section_count and #assistant.instructions()==1,'An instruction never becomes a section')
 old=#markers;assistant.add_cue();assert(#markers==old,'Same instruction twice at one instant rejected')
 cursor=38;assistant.add_cue();assert(#markers==old+1,'Instructions may repeat at other points')
-pick=4;assistant.choose();assert(assistant.preview()=='Coro 5','Instructions do not change section numbering')
+pick=at(assistant.types,'Coro');assistant.choose();assert(assistant.preview()=='Coro 5','Instructions do not change section numbering')
 pick=custom;answer='[INSTRUCCIÓN] Pausa';assistant.choose();old=#markers;assistant.add();assert(#markers==old,'Sections cannot take the instruction prefix')
-pick=4;assistant.choose()
+pick=at(assistant.types,'Coro');assistant.choose()
 markers[#markers+1]={id=500,pos=39,name='[instrucción] Pausa'};markers[#markers+1]={id=501,pos=58,name='Sostener'}
 assert(#assistant.instructions()==4 and #assistant.sections()==section_count,'Unaccented prefix and old unprefixed instruction names are instructions, not sections')
 markers[#markers+1]={id=502,pos=59,name='Baja intensidad 2'};markers[#markers+1]={id=503,pos=60,name='Bajo eléctrico'}
@@ -105,7 +107,7 @@ pick=custom;answer='Baja intensidad';assistant.choose();old=#markers;assistant.a
 table.remove(markers);table.remove(markers);table.remove(markers)
 assistant.select_cue(hits.id);assert(cursor==36,'Selecting an instruction moves the cursor');assistant.remove_cue()
 assert(#assistant.instructions()==0,'Remove the selected instruction')
-cursor=36;pick=4;assistant.choose_cue();assistant.add_cue()
+cursor=36;pick=at(assistant.cues,'Hits');assistant.choose_cue();assistant.add_cue()
 for _=1,5 do assistant.go(-1) end;assistant.go(1)
 -- Steps and summary mirror what the upload review in Alabanza will ask for.
 local info=assistant.summary()

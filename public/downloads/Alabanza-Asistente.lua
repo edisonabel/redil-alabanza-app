@@ -20,11 +20,18 @@ local SECTION_TYPES = {
   {label='Verso', cue='verso', numbered=true},
   {label='Pre-coro', cue='pre-coro', numbered=true},
   {label='Coro', cue='coro', numbered=true},
+  {label='Coro fuerte', cue='coro-fuerte', numbered=false},
+  {label='Coro suave', cue='coro-suave', numbered=false},
   {label='Post-coro', cue='post-coro', numbered=false},
   {label='Puente', cue='puente', numbered=true},
+  {label='Puente fuerte', cue='puente-fuerte', numbered=false},
+  {label='Puente suave', cue='puente-suave', numbered=false},
   {label='Interludio', cue='interludio', numbered=false},
   {label='Instrumental', cue='instrumental', numbered=false},
   {label='Solo', cue='solo', numbered=false},
+  {label='Solo batería', cue='solo-bateria', numbered=false},
+  {label='Solo guitarra', cue='solo-guitarra', numbered=false},
+  {label='Solo teclado', cue='solo-teclado', numbered=false},
   {label='Rap', cue='rap', numbered=false},
   {label='Vamp', cue='vamp', numbered=false},
   {label='Estribillo', cue='refrain', numbered=false},
@@ -37,22 +44,30 @@ local SECTION_TYPES = {
 local INSTRUCTION_TYPES = {
   {label='Sube intensidad', cue='build', numbered=false},
   {label='Baja intensidad', cue='baja-intensidad', numbered=false},
+  {label='Fuerte', cue='loud', numbered=false},
+  {label='Suave', cue='softly', numbered=false},
   {label='Pausa', cue='break', numbered=false},
   {label='Hits', cue='hits', numbered=false},
   {label='Entra batería', cue='drums-in', numbered=false},
+  {label='Sale batería', cue='drums-out', numbered=false},
   {label='Toda la banda', cue='all-in', numbered=false},
+  {label='Todos juntos', cue='all-together', numbered=false},
+  {label='Cambio de clave', cue='key-change', numbered=false},
   {label='Sube tono', cue='key-change-up', numbered=false},
   {label='Baja tono', cue='key-change-down', numbered=false},
-  {label='Suave', cue='softly', numbered=false},
   {label='A capella', cue='a-capella', numbered=false},
   {label='Swell', cue='swell', numbered=false},
   {label='Final grande', cue='big-ending', numbered=false},
   {label='Sostener', cue='hold', numbered=false},
   {label='Última vez', cue='last-time', numbered=false},
+  {label='Una vez más', cue='one-more-time', numbered=false},
   {label='Teclado', cue='keys', numbered=false},
+  {label='Piano', cue='piano', numbered=false},
   {label='Bajo', cue='bass', numbered=false},
   {label='Batería', cue='drums', numbered=false},
   {label='Guitarra', cue='guitar', numbered=false},
+  {label='Guitarra acústica', cue='acoustic-guitar', numbered=false},
+  {label='Guitarra eléctrica', cue='electric-guitar', numbered=false},
 }
 local INSTRUCTION_PREFIX = '[INSTRUCCIÓN] '
 -- END ALABANZA_SECCIONES
@@ -68,7 +83,10 @@ for _, key in ipairs({'sube intensidad', 'subir intensidad', 'baja intensidad', 
   'pausa', 'corte', 'break', 'hits', 'hit', 'entra bateria', 'toda la bateria', 'toda la banda', 'entra la banda',
   'sube tono', 'subir tono', 'baja tono', 'bajar tono', 'cambio de tono', 'suave', 'a capella', 'acapella', 'a cappella',
   'swell', 'swells', 'final grande', 'sostener', 'ultima vez', 'teclado', 'teclados', 'bajo', 'bateria', 'guitarra', 'guitarras',
-  'build', 'drums in', 'all in', 'softly', 'hold', 'last time', 'big ending', 'keys', 'bass', 'drums', 'guitar'}) do
+  'build', 'drums in', 'all in', 'softly', 'hold', 'last time', 'big ending', 'keys', 'bass', 'drums', 'guitar',
+  'cambio de clave', 'fuerte', 'sale bateria', 'sale la bateria', 'todos juntos', 'una vez mas', 'piano',
+  'guitarra acustica', 'guitarra electrica', 'key change', 'loud', 'drums out', 'all together', 'one more time',
+  'acoustic guitar', 'electric guitar'}) do
   INSTRUCTION_NAMES[key] = true
 end
 local ACCENTS = {['á']='a', ['é']='e', ['í']='i', ['ó']='o', ['ú']='u', ['ü']='u', ['ñ']='n',
@@ -684,15 +702,21 @@ end
 -- Interface ---------------------------------------------------------------
 local title = (notes:match('Canción: ([^\n]+)') or 'Mapa multitrack')
 gfx.init('Alabanza · Asistente de secciones', 840, 740)
+-- Estilo de la app (como Apple Music): fondo casi negro, tarjetas grises agrupadas, separadores finos,
+-- botones en cápsula y el verde azulado de Alabanza como único color de acción.
+local function rgb(r, g, b) return {r / 255, g / 255, b / 255} end
 local C = {
-  bg={0.07,0.086,0.106}, surface={0.106,0.13,0.157}, raised={0.145,0.176,0.212}, hover={0.19,0.23,0.27}, line={0.22,0.27,0.32},
-  text={0.94,0.95,0.96}, muted={0.62,0.67,0.72}, accent={0.09,0.5,0.41}, accent_hi={0.11,0.58,0.47}, white={1,1,1},
-  ok={0.42,0.85,0.6}, warn={0.98,0.76,0.38}, bad={1,0.56,0.53}, cue={0.72,0.64,1}, cue_bg={0.2,0.17,0.32},
-  cue_card={0.125,0.118,0.176}, done_ink={0.55,0.78,0.66},
+  bg=rgb(9,9,11), surface=rgb(24,24,27), raised=rgb(39,39,42), hover=rgb(52,52,57), line=rgb(44,44,49),
+  text=rgb(250,250,250), muted=rgb(161,161,170), accent=rgb(13,148,136), accent_hi=rgb(20,184,166), tint=rgb(45,212,191), white={1,1,1},
+  ok=rgb(52,211,153), warn=rgb(251,191,36), bad=rgb(248,113,113), cue=rgb(167,139,250), cue_bg=rgb(46,38,78),
+  cue_card=rgb(26,23,38), done_ink=rgb(110,231,183), on_accent=rgb(204,251,241),
 }
 local BODY, BOLD, TITLE, SMALL, HEAD, LABEL = 1, 2, 3, 4, 5, 6
-gfx.setfont(BODY,'Arial',15); gfx.setfont(BOLD,'Arial',15,string.byte('b')); gfx.setfont(TITLE,'Arial',22,string.byte('b'))
-gfx.setfont(SMALL,'Arial',13); gfx.setfont(HEAD,'Arial',18,string.byte('b')); gfx.setfont(LABEL,'Arial',12,string.byte('b'))
+-- En Mac, la letra del sistema; en Windows, Segoe UI (Arial si no está).
+local os_name = reaper.GetOS and reaper.GetOS() or ''
+local FACE = (os_name:find('OSX') or os_name:find('macOS')) and 'Helvetica Neue' or os_name:find('Win') and 'Segoe UI' or 'Arial'
+gfx.setfont(BODY,FACE,15); gfx.setfont(BOLD,FACE,15,string.byte('b')); gfx.setfont(TITLE,FACE,28,string.byte('b'))
+gfx.setfont(SMALL,FACE,13); gfx.setfont(HEAD,FACE,19,string.byte('b')); gfx.setfont(LABEL,FACE,11,string.byte('b'))
 local STEPS = {'Tempo y UNO', 'Secciones', 'FIN AUDIO', 'Guardar'}
 local mouse, list_offset, followed = {x=0, y=0, click=false}, 0, nil
 local function color(c, alpha) gfx.set(c[1], c[2], c[3], alpha or 1) end
@@ -741,9 +765,10 @@ local function button(x, y, w, h, label, fn, style, enabled, key)
   enabled = enabled ~= false
   local hot = enabled and over(x, y, w, h)
   local fill = style == 'primary' and (hot and C.accent_hi or C.accent) or style == 'cue' and (hot and C.hover or C.cue_bg) or (hot and C.hover or C.raised)
-  box(x, y, w, h, fill, enabled and 1 or 0.45)
-  local font = style == 'primary' and BOLD or BODY
-  local ink = not enabled and C.muted or style == 'primary' and C.white or style == 'cue' and C.cue or C.text
+  -- Acciones en cápsula; los menús, rectángulo redondeado con flecha.
+  box(x, y, w, h, fill, enabled and 1 or 0.45, style == 'menu' and 10 or h / 2)
+  local font = (style == 'primary' or style == nil or style == 'cue') and BOLD or BODY
+  local ink = not enabled and C.muted or style == 'primary' and C.white or style == 'cue' and C.cue or style == 'menu' and C.text or C.tint
   local hint = key and width(key, SMALL) + 14 or 0
   if style == 'menu' then
     text(x + 12, y + (h - 17) / 2, fit(label, w - 44, font), font, ink)
@@ -751,20 +776,22 @@ local function button(x, y, w, h, label, fn, style, enabled, key)
   else
     local shown = fit(label, w - 24 - hint, font)
     text(x + (w - hint - width(shown, font)) / 2, y + (h - 17) / 2, shown, font, ink)
-    if key then text(x + w - hint, y + (h - 15) / 2, key, SMALL, style == 'primary' and {0.75,0.92,0.86} or C.muted) end
+    if key then text(x + w - hint - (h > 40 and 8 or 4), y + (h - 15) / 2, key, SMALL, style == 'primary' and C.on_accent or C.muted) end
   end
   -- Menus open right under the control that requested them.
   if enabled and clicked(x, y, w, h) then gfx.x = x; gfx.y = y + h; fn() end
 end
 -- Current step: filled accent tab. Completed: quiet tab with a green check. Pending: outline number.
 local function stepper(y, done)
-  local gap, h = 10, 50
-  local w = (gfx.w - 32 - gap * 3) / 4
+  local gap, h = 4, 50
+  -- Un solo control segmentado, como las pestañas de Apple Music: el paso actual va en la pieza elevada.
+  box(16, y - 4, gfx.w - 32, h + 8, C.surface, 1, 16)
+  local w = (gfx.w - 40 - gap * 3) / 4
   for i, name in ipairs(STEPS) do
-    local x = 16 + (i - 1) * (w + gap)
+    local x = 20 + (i - 1) * (w + gap)
     local here = view == i
-    if here then box(x, y, w, h, C.accent) elseif over(x, y, w, h) then box(x, y, w, h, C.surface) end
-    if not here then color(C.line); gfx.line(x + 8, y + h - 1, x + w - 8, y + h - 1) end
+    if here then box(x, y, w, h, C.accent, 1, 12) elseif over(x, y, w, h) then box(x, y, w, h, C.raised, 1, 12) end
+    if not here and i > 1 and view ~= i - 1 then color(C.line); gfx.line(x - gap / 2 - 1, y + 12, x - gap / 2 - 1, y + h - 12) end
     local cx, cy = x + 26, y + h / 2
     if here then
       color(C.white); gfx.circle(cx, cy, 11, 1, 1)
@@ -777,7 +804,7 @@ local function stepper(y, done)
     end
     text(x + 46, y + 8, fit(name, w - 56, BOLD), BOLD, here and C.white or done[i] and C.text or C.muted)
     local state = here and (done[i] and 'Estás aquí · listo' or 'Estás aquí') or done[i] and 'Listo' or 'Pendiente'
-    text(x + 46, y + 28, state, SMALL, here and {0.78,0.94,0.88} or done[i] and C.done_ink or C.muted)
+    text(x + 46, y + 28, state, SMALL, here and C.on_accent or done[i] and C.done_ink or C.muted)
     if clicked(x, y, w, h) then view = i end
   end
 end
@@ -790,8 +817,8 @@ local function entries(rows, cues)
   return list
 end
 local function entry_list(x, y, w, h, rows, index, info)
-  box(x, y, w, h, C.surface)
-  text(x + 14, y + 14, 'Entradas', HEAD)
+  box(x, y, w, h, C.surface, 1, 14)
+  text(x + 16, y + 14, 'Entradas', HEAD)
   local counter = (info.sections - info.drafts)..'/'..info.sections..' secciones'..(info.instructions > 0 and ' · '..info.instructions..' instr.' or '')
   text(x + w - 14 - width(counter, SMALL), y + 18, counter, SMALL, C.muted)
   local function anchor_line(ay, label, value)
@@ -817,8 +844,9 @@ local function entry_list(x, y, w, h, rows, index, info)
   if #list == 0 then paragraph(x + 14, top + 6, w - 28, 'Aún no hay secciones. Añádelas en el paso 2.', SMALL, C.muted) end
   for i = list_offset + 1, math.min(#list, list_offset + visible) do
     local item, ry = list[i], top + (i - list_offset - 1) * row_h
-    if i == focus and #rows > 0 then box(x + 6, ry, w - 12, row_h - 3, C.raised, 1, 5)
-    elseif over(x + 6, ry, w - 12, row_h - 3) then box(x + 6, ry, w - 12, row_h - 3, C.bg, 0.6, 5) end
+    if i == focus and #rows > 0 then box(x + 6, ry, w - 12, row_h - 3, C.raised, 1, 8)
+    elseif over(x + 6, ry, w - 12, row_h - 3) then box(x + 6, ry, w - 12, row_h - 3, C.hover, 0.45, 8)
+    elseif i > list_offset + 1 and not (i - 1 == focus and #rows > 0) then color(C.line); gfx.line(x + 36, ry - 2, x + w - 12, ry - 2) end
     if item.cue then diamond(x + 20, ry + 13, C.cue)
     elseif item.pending then color(C.warn); gfx.circle(x + 20, ry + 13, 4, 0, 1)
     else check(x + 15, ry + 8, C.ok) end
@@ -849,10 +877,10 @@ end
 -- Two-option switch (Tempo fijo / Cambia de tempo); the chosen side is raised.
 local function segmented(x, y, w, options, value, pick)
   local h, each = 36, w / #options
-  box(x, y, w, h, C.surface, 1, 9)
+  box(x, y, w, h, C.surface, 1, h / 2)
   for i, option in ipairs(options) do
     local ox, on = x + (i - 1) * each, option[1] == value
-    if on then box(ox + 3, y + 3, each - 6, h - 6, C.raised, 1, 7) end
+    if on then box(ox + 3, y + 3, each - 6, h - 6, C.raised, 1, (h - 6) / 2) end
     local font = on and BOLD or BODY
     text(ox + (each - width(option[2], font)) / 2, y + (h - 17) / 2, option[2], font, on and C.text or C.muted)
     if clicked(ox, y, each, h) then pick(option[1]) end
@@ -861,9 +889,9 @@ local function segmented(x, y, w, options, value, pick)
 end
 -- One full-width card per kind, so a section and an instruction are never confused.
 local function group(x, y, w, title, note, accent, card, choice, choose, actions, footer)
-  box(x, y, w, 96, card)
-  color(accent); gfx.rect(x, y + 12, 3, 72, 1)
-  text(x + 16, y + 11, title, LABEL, accent)
+  box(x, y, w, 96, card, 1, 14)
+  color(accent); gfx.circle(x + 20, y + 17, 4, 1, 1)
+  text(x + 30, y + 11, title, LABEL, accent)
   text(x + w - 14 - width(note, SMALL), y + 10, fit(note, w - 140, SMALL), SMALL, C.muted)
   local dw = math.floor((w - 40) * 0.46)
   button(x + 16, y + 32, dw, 36, choice, choose, 'menu')
@@ -885,15 +913,15 @@ local function panel(x, y, w, info, rows, row, done)
     y = segmented(x, y, w, {{'fixed', 'Tempo fijo'}, {'dynamic', 'Cambia de tempo'}}, mode, set_tempo_mode) + 10
     local shown = mode == 'dynamic' and math.min(#list, 4) or 1
     local card = 46 + shown * 26
-    box(x, y, w, card, C.surface)
+    box(x, y, w, card, C.surface, 1, 14)
     fact(x + 14, y + 12, w - 28, 'UNO', info.uno and clock(info.uno) or 'sin marcar', info.uno and C.ok or C.warn)
     if mode == 'fixed' then
       fact(x + 14, y + 38, w - 28, 'TEMPO', segment_text(list[1])..(info.measured and ' · medido' or ' · sin medir'), info.measured and C.text or C.warn)
     else
       for i = 1, shown do
         local ry, segment = y + 38 + (i - 1) * 26, list[i]
-        if selected_tempo == i then box(x + 6, ry - 4, w - 12, 25, C.raised, 1, 5)
-        elseif over(x + 6, ry - 4, w - 12, 25) then box(x + 6, ry - 4, w - 12, 25, C.bg, 0.6, 5) end
+        if selected_tempo == i then box(x + 6, ry - 4, w - 12, 25, C.raised, 1, 8)
+        elseif over(x + 6, ry - 4, w - 12, 25) then box(x + 6, ry - 4, w - 12, 25, C.hover, 0.45, 8) end
         text(x + 14, ry + 2, i == 1 and 'INICIO' or 'CAMBIO '..(i - 1), LABEL, i == 1 and C.muted or C.cue)
         text(x + 120, ry, fit(segment_text(segment)..(i == 1 and '' or ' · desde '..clock(segment.pos)), w - 134, BODY), BODY)
         if clicked(x + 6, ry - 4, w - 12, 25) then select_tempo(i) end
@@ -917,7 +945,7 @@ local function panel(x, y, w, info, rows, row, done)
     end
   elseif view == 2 then
     y = heading(x, y, w, 'Paso 2 · Secciones e instrucciones', 'Espacio reproduce y detiene; Enter hace la acción verde.')
-    box(x, y, w, 60, C.surface)
+    box(x, y, w, 60, C.surface, 1, 14)
     if row then
       local name, pending = display(plain(row.name)), plain(row.name) ~= row.name
       text(x + 14, y + 10, fit(name, w - 150, HEAD), HEAD)
@@ -952,7 +980,7 @@ local function panel(x, y, w, info, rows, row, done)
     button(x + half + 12, y, half, 34, 'Mover sección aquí', confirm, nil, row ~= nil and plain(row.name) == row.name)
   elseif view == 3 then
     y = heading(x, y, w, 'Paso 3 · FIN AUDIO', 'Coloca el cursor donde termina la última cola de audio, no en el último golpe del click.')
-    box(x, y, w, 70, C.surface)
+    box(x, y, w, 70, C.surface, 1, 14)
     fact(x + 14, y + 12, w - 28, 'FIN AUDIO', info.fin and clock(info.fin) or 'sin marcar', info.fin and C.ok or C.warn)
     fact(x + 14, y + 38, w - 28, 'FIN DEL AUDIO', clock(audio_end()))
     y = y + 84
@@ -961,7 +989,7 @@ local function panel(x, y, w, info, rows, row, done)
     if info.fin then button(x + half + 12, y, half, 38, 'Marcar de nuevo aquí', function() special('FIN AUDIO') end) end
   else
     y = heading(x, y, w, 'Paso 4 · Guardar y llevar a Alabanza')
-    box(x, y, w, 146, C.surface)
+    box(x, y, w, 146, C.surface, 1, 14)
     local fy = y + 12
     fy = fact(x + 14, fy, w - 28, 'SECCIONES', info.sections..' ('..(info.sections - info.drafts)..' confirmadas)')
     fy = fact(x + 14, fy, w - 28, 'INSTRUCCIONES', tostring(info.instructions), info.instructions > 0 and C.cue or C.muted)
@@ -1003,11 +1031,12 @@ local function loop()
   color(C.bg); gfx.rect(0, 0, gfx.w, gfx.h, 1)
   local playing = reaper.GetPlayStateEx(project) & 1 == 1
   local where = playing and 'Reproduciendo  '..clock(reaper.GetPlayPositionEx(project)) or 'Cursor  '..clock(reaper.GetCursorPositionEx(project))
-  local ww = width(where, BOLD) + 28
+  local ww = width(where, BOLD) + 44
   box(gfx.w - 16 - ww, 18, ww, 34, C.surface, 1, 17)
-  text(gfx.w - 2 - ww, 27, where, BOLD, playing and C.warn or C.ok)
-  text(16, 16, fit(title, gfx.w - ww - 56, TITLE), TITLE)
-  text(16, 46, 'Mapa para Alabanza · los audios no se mueven', SMALL, C.muted)
+  color(playing and C.warn or C.ok); gfx.circle(gfx.w - ww + 2, 35, 4, 1, 1)
+  text(gfx.w - ww + 14, 27, where, BOLD, C.text)
+  text(16, 12, fit(title, gfx.w - ww - 56, TITLE), TITLE)
+  text(17, 48, 'Mapa para Alabanza · los audios no se mueven', SMALL, C.muted)
   stepper(74, done)
   local top, footer = 140, gfx.h - 78
   local list_w = math.max(250, math.floor(gfx.w * 0.37))

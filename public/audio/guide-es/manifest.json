@@ -470,5 +470,125 @@
     "duration": 0.7007,
     "source": "Spanish - Guitar (Guitara).wav",
     "kind": "instruction"
+  },
+  {
+    "key": "coro-fuerte",
+    "label": "Coro Fuerte",
+    "url": "/audio/guide-es/coro-fuerte.wav",
+    "duration": 1.4939,
+    "source": "CORO FUERTE.wav",
+    "kind": "section"
+  },
+  {
+    "key": "coro-suave",
+    "label": "Coro Suave",
+    "url": "/audio/guide-es/coro-suave.wav",
+    "duration": 1.3698,
+    "source": "CORO SUAVE.wav",
+    "kind": "section"
+  },
+  {
+    "key": "puente-fuerte",
+    "label": "Puente Fuerte",
+    "url": "/audio/guide-es/puente-fuerte.wav",
+    "duration": 1.6418,
+    "source": "PUENTE FUERTE.wav",
+    "kind": "section"
+  },
+  {
+    "key": "puente-suave",
+    "label": "Puente Suave",
+    "url": "/audio/guide-es/puente-suave.wav",
+    "duration": 1.7726,
+    "source": "PUENTE SUAVE.wav",
+    "kind": "section"
+  },
+  {
+    "key": "solo-bateria",
+    "label": "Solo Bateria",
+    "url": "/audio/guide-es/solo-bateria.wav",
+    "duration": 1.5415,
+    "source": "SOLO BATERIA.wav",
+    "kind": "section"
+  },
+  {
+    "key": "solo-guitarra",
+    "label": "Solo Guitarra",
+    "url": "/audio/guide-es/solo-guitarra.wav",
+    "duration": 1.7162,
+    "source": "SOLO GUITARRA.wav",
+    "kind": "section"
+  },
+  {
+    "key": "solo-teclado",
+    "label": "Solo Teclado",
+    "url": "/audio/guide-es/solo-teclado.wav",
+    "duration": 1.4883,
+    "source": "SOLO TECLADO.wav",
+    "kind": "section"
+  },
+  {
+    "key": "key-change",
+    "label": "Key Change",
+    "url": "/audio/guide-es/key-change.wav",
+    "duration": 1.2025,
+    "source": "CAMBIO DE CLAVE.wav",
+    "kind": "instruction"
+  },
+  {
+    "key": "loud",
+    "label": "Loud",
+    "url": "/audio/guide-es/loud.wav",
+    "duration": 0.7558,
+    "source": "FUERTE.wav",
+    "kind": "instruction"
+  },
+  {
+    "key": "drums-out",
+    "label": "Drums Out",
+    "url": "/audio/guide-es/drums-out.wav",
+    "duration": 1.5927,
+    "source": "SALE BATERIA.wav",
+    "kind": "instruction"
+  },
+  {
+    "key": "all-together",
+    "label": "All Together",
+    "url": "/audio/guide-es/all-together.wav",
+    "duration": 1.4297,
+    "source": "TODOS JUNTOS.wav",
+    "kind": "instruction"
+  },
+  {
+    "key": "one-more-time",
+    "label": "One More Time",
+    "url": "/audio/guide-es/one-more-time.wav",
+    "duration": 1.2523,
+    "source": "UNA VEZ MAS.wav",
+    "kind": "instruction"
+  },
+  {
+    "key": "piano",
+    "label": "Piano",
+    "url": "/audio/guide-es/piano.wav",
+    "duration": 0.6482,
+    "source": "PIANO.wav",
+    "kind": "instruction"
+  },
+  {
+    "key": "acoustic-guitar",
+    "label": "Acoustic Guitar",
+    "url": "/audio/guide-es/acoustic-guitar.wav",
+    "duration": 1.8985,
+    "source": "GUITARRA ACUSTICA.wav",
+    "kind": "instruction"
+  },
+  {
+    "key": "electric-guitar",
+    "label": "Electric Guitar",
+    "url": "/audio/guide-es/electric-guitar.wav",
+    "duration": 2.0844,
+    "source": "GUITARRA ELECTRICA.wav",
+    "kind": "instruction"
   }
 ]

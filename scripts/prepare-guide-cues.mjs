@@ -1,7 +1,10 @@
 // Converts the user's Spanish guide WAVs to the library format in public/audio/guide-es:
 // mono PCM16 24 kHz, edge silence trimmed, peak normalized to 0.75 (see README.md there).
-// Usage: node scripts/prepare-guide-cues.mjs "<carpeta Guide Cues>" [--check]
+// Usage: node scripts/prepare-guide-cues.mjs "<carpeta>" [--check]
+// La carpeta puede ser «Guide Cues» o «Guias en Español (Multitracks.com)»: se preparan las voces de la lista
+// cuyo archivo está en esa carpeta.
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -29,6 +32,27 @@ export const GUIDE_INSTRUCTIONS = [
   ['drums', 'Drums', 'Spanish - Drums (Bateria).wav'],
   ['guitar', 'Guitar', 'Spanish - Guitar (Guitara).wav'],
 ];
+// Voces de «Guias en Español (Multitracks.com)» que no teníamos: key, label, archivo y tipo.
+// Las que ya existían con otro nombre (Sostener = Hold, Toda la banda = All In…) no se repiten.
+export const MULTITRACKS_GUIDES = [
+  ['coro-fuerte', 'Coro Fuerte', 'CORO FUERTE.wav', 'section'],
+  ['coro-suave', 'Coro Suave', 'CORO SUAVE.wav', 'section'],
+  ['puente-fuerte', 'Puente Fuerte', 'PUENTE FUERTE.wav', 'section'],
+  ['puente-suave', 'Puente Suave', 'PUENTE SUAVE.wav', 'section'],
+  ['solo-bateria', 'Solo Bateria', 'SOLO BATERIA.wav', 'section'],
+  ['solo-guitarra', 'Solo Guitarra', 'SOLO GUITARRA.wav', 'section'],
+  ['solo-teclado', 'Solo Teclado', 'SOLO TECLADO.wav', 'section'],
+  ['key-change', 'Key Change', 'CAMBIO DE CLAVE.wav', 'instruction'],
+  ['loud', 'Loud', 'FUERTE.wav', 'instruction'],
+  ['drums-out', 'Drums Out', 'SALE BATERIA.wav', 'instruction'],
+  ['all-together', 'All Together', 'TODOS JUNTOS.wav', 'instruction'],
+  ['one-more-time', 'One More Time', 'UNA VEZ MAS.wav', 'instruction'],
+  ['piano', 'Piano', 'PIANO.wav', 'instruction'],
+  ['acoustic-guitar', 'Acoustic Guitar', 'GUITARRA ACUSTICA.wav', 'instruction'],
+  ['electric-guitar', 'Electric Guitar', 'GUITARRA ELECTRICA.wav', 'instruction'],
+];
+const INSTRUCTION_KEYS = new Set([...GUIDE_INSTRUCTIONS.map(([key]) => key), ...INSTRUCTION_SECTION_VOICES,
+  ...MULTITRACKS_GUIDES.filter(entry => entry[3] === 'instruction').map(([key]) => key)]);
 
 export function prepareGuideSample(path) {
   const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', path, '-ac', '1', '-ar', String(RATE), '-f', 'f32le', '-'], { maxBuffer: 64 << 20 });
@@ -51,10 +75,12 @@ export function prepareGuideSample(path) {
 
 if (process.argv[1]?.endsWith('prepare-guide-cues.mjs')) {
   const folder = process.argv[2];
-  if (!folder) throw new Error('Indica la carpeta «Guide Cues».');
+  if (!folder) throw new Error('Indica la carpeta de voces.');
   const manifestPath = 'public/audio/guide-es/manifest.json';
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  for (const [key, label, source] of GUIDE_INSTRUCTIONS) {
+  const entries = [...GUIDE_INSTRUCTIONS, ...MULTITRACKS_GUIDES].filter(([, , source]) => existsSync(join(folder, source)));
+  if (!entries.length) throw new Error(`No hay voces conocidas en ${folder}.`);
+  for (const [key, label, source] of entries) {
     const { wav, duration } = prepareGuideSample(join(folder, source));
     const existing = manifest.find(asset => asset.key === key);
     if (process.argv.includes('--check')) { console.log(`${key}\t${duration}\t${existing?.duration ?? '-'}`); continue; }
@@ -65,7 +91,7 @@ if (process.argv[1]?.endsWith('prepare-guide-cues.mjs')) {
     }
   }
   if (!process.argv.includes('--check')) {
-    for (const asset of manifest) asset.kind = GUIDE_INSTRUCTIONS.some(([key]) => key === asset.key) || INSTRUCTION_SECTION_VOICES.includes(asset.key) ? 'instruction' : /^\d+$/.test(asset.key) ? 'count' : 'section';
+    for (const asset of manifest) asset.kind = INSTRUCTION_KEYS.has(asset.key) ? 'instruction' : /^\d+$/.test(asset.key) ? 'count' : 'section';
     await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     console.log(`Manifest: ${manifest.length} voces.`);
   }

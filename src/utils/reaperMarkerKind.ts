@@ -14,6 +14,9 @@ const INSTRUCTION_NAMES = new Set([
   'final grande', 'sostener', 'ultima vez',
   'teclado', 'teclados', 'bajo', 'bateria', 'guitarra', 'guitarras',
   'build', 'drums in', 'all in', 'softly', 'hold', 'last time', 'big ending', 'keys', 'bass', 'drums', 'guitar',
+  'cambio de clave', 'fuerte', 'sale bateria', 'sale la bateria', 'todos juntos', 'una vez mas', 'piano',
+  'guitarra acustica', 'guitarra electrica', 'key change', 'loud', 'drums out', 'all together', 'one more time',
+  'acoustic guitar', 'electric guitar',
 ]);
 
 const normalize = (value: unknown) => String(value || '')
