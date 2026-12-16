@@ -384,6 +384,40 @@ export const resolveLiveDirectorTerminalSectionEnd = (
     : section);
 };
 
+export type LiveDirectorTempoStretch = { bpm: number; meter: { numerator: number; denominator: number }; start: number; end: number };
+const VALID_DENOMINATORS = [1, 2, 4, 8, 16];
+/**
+ * Tempo stretches from the applied RPP tempo map (a medley: 78 · 6/8, then 146 · 4/4 from 5:08). Points with
+ * the same tempo and meter join (an anchor at UNO is not a change). null without changes: one tempo for all.
+ */
+export const resolveLiveDirectorTempoStretches = (
+  session: Pick<LiveDirectorPersistedSession, 'reaperTiming'> | null | undefined,
+): LiveDirectorTempoStretch[] | null => {
+  const timing = session?.reaperTiming;
+  if (timing?.source !== 'reaper-rpp' || !Array.isArray(timing.tempoMap)) return null;
+  const initial = /^(\d+)\/(\d+)$/.exec(timing.meter || '');
+  let meter = { numerator: Number(initial?.[1]) || 4, denominator: Number(initial?.[2]) || 4 };
+  const stretches: LiveDirectorTempoStretch[] = [];
+  const points = timing.tempoMap
+    .filter(point => Number.isFinite(point?.timeSeconds) && Number.isFinite(point?.tempo) && point.tempo > 0)
+    .sort((a, b) => a.timeSeconds - b.timeSeconds);
+  for (const point of points) {
+    const parsed = /^(\d+)\/(\d+)$/.exec(point.meter || '');
+    if (parsed && Number(parsed[1]) > 0 && VALID_DENOMINATORS.includes(Number(parsed[2]))) meter = { numerator: Number(parsed[1]), denominator: Number(parsed[2]) };
+    const last = stretches.at(-1);
+    if (last && Math.abs(last.bpm - point.tempo) < 1e-6 && last.meter.numerator === meter.numerator && last.meter.denominator === meter.denominator) continue;
+    if (last) last.end = point.timeSeconds;
+    stretches.push({ bpm: point.tempo, meter, start: stretches.length ? point.timeSeconds : 0, end: Infinity });
+  }
+  return stretches.length > 1 ? stretches : null;
+};
+/** The stretch a section starting at `time` is counted in: a change up to 0,3 s after its marker still counts. */
+export const tempoStretchAt = (stretches: readonly LiveDirectorTempoStretch[] | null | undefined, time: number) => {
+  if (!stretches?.length || !Number.isFinite(time)) return null;
+  const probe = time + 0.3;
+  return stretches.find(stretch => probe >= stretch.start && probe < stretch.end) ?? stretches.at(-1) ?? null;
+};
+
 /** Playback metadata follows the same applied RPP as its section map. */
 export const resolveLiveDirectorReaperTransportTiming = (
   session: Pick<LiveDirectorPersistedSession, 'reaperTiming'> | null | undefined,

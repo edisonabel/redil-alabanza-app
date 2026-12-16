@@ -201,7 +201,8 @@ export class DynamicGuidePlayer {
     this.syncMix(); this.startVoice(key, this.graph.context.currentTime + .05);
     return true;
   }
-  update(plan: GuideCuePlan | null, songTime: number, bpm: number,meter?:{numerator:number;denominator:number}|null) {
+  /** `range`: el tramo de tempo de la sección que entra (medley); el pulso de la guía se toma solo de ahí. */
+  update(plan: GuideCuePlan | null, songTime: number, bpm: number,meter?:{numerator:number;denominator:number}|null,range?:{start:number;end:number}|null) {
     if (this.disposed) return;
     this.syncMix();
     const wall = performance.now();
@@ -219,7 +220,7 @@ export class DynamicGuidePlayer {
     // La entrada de la canción cuenta dos compases («1 · 2 · 1 2 3 4», «1 2 3 1 2 3»), al pulso de la guía.
     const bars=plan.countBars===2?2:1;
     const count=plan.countIn?entryCountPlan(bpm,meter,null,bars):null,detected=plan.countIn&&bars===1?guideCountForBoundary(this.counts,plan.boundary):null;
-    const step=guideCountPulse(this.counts)??count?.beatSeconds;
+    const step=guideCountPulse(this.counts,range)??count?.beatSeconds;
     const countTimes=detected?detected.onsets:count&&step?count.steps.map(item=>plan.boundary-(count.beats-item.beat)*step):null;
     // A recorded count keeps its own numbers; an added 6/8 count restarts at 1 each bar.
     const label=(i:number)=>String(!detected&&count?count.steps[i].label:i+1);
