@@ -23,7 +23,7 @@ type QueueState = {
   index: number;
   active: boolean;
   shuffle: boolean;
-  repeatMode: string;
+  repeatMode: 'off' | 'all' | 'one';
 };
 
 export const REPERTORIO_QUEUE_OWNER = 'repertorio';

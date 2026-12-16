@@ -109,6 +109,7 @@ function Keyboard({ voice, onKey, lit }) {
   );
 }
 
+/** @param {{ items?: Array<{ id: string; titulo: string; link: string }> }} props */
 export default function WarmupRoutine({ items = [] }) {
   const [voiceId, setVoiceId] = useState('tenor');
   const [index, setIndex] = useState(0);
