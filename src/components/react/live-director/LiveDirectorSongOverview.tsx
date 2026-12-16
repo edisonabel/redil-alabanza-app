@@ -147,9 +147,19 @@ export function LiveDirectorSongOverview({
                   : 'Sin pistas activas'}
               </p>
             </div>
+            <div className="flex shrink-0 items-center gap-2.5">
+            <button
+              type="button"
+              hidden
+              data-tutorial-help="LIVE"
+              data-tutorial-label="el Live Director"
+              aria-label="Ver tutoriales del Live Director"
+              className={`tutorial-help-btn shrink-0 !bg-white/[0.06] !text-white/55 !shadow-none hover:!bg-white/10 hover:!text-white/80 ${isUltraCompactLandscape ? '!h-5 !w-5 !text-[11px]' : isCompactLandscape ? '!h-6 !w-6 !text-[13px]' : '!h-7 !w-7 !text-[14px]'}`}
+            >?</button>
             <span ref={progressTextRef} className={`shrink-0 font-semibold tabular-nums tracking-[0.12em] text-white/52 ${isUltraCompactLandscape ? 'text-[0.58rem]' : isCompactLandscape ? 'text-[0.72rem]' : 'text-[0.88rem]'}`}>
               {formatCompact(navigationTime)} / {isManualTempoMode ? 'LIBRE' : formatCompact(navigationDuration)}
             </span>
+            </div>
           </div>
 
           <div className="min-w-0">
