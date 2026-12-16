@@ -112,6 +112,84 @@ const TOOLS = [
 ];
 
 /** @param {{ usuario?: any; proximosServicios?: any[]; eventosEspeciales?: any[]; cumpleanerosMes?: any[]; cumpleanerosTodos?: any[]; todayLabel?: string; currentMonthLabel?: string; userId?: string | null; canManageOperations?: boolean }} props */
+const PODIO_ORDEN = [1, 0, 2];
+const PODIO_ALTURA = ['h-[76px]', 'h-[54px]', 'h-[40px]'];
+const PODIO_MEDALLA = [
+    'bg-[#F4B400] text-white',
+    'bg-[#9AA4B2] text-white',
+    'bg-[#C77B43] text-white',
+];
+
+const Podio = ({ items, renderTop, renderName }) => (
+    <div className="grid grid-cols-3 items-end gap-2.5">
+        {PODIO_ORDEN.map((posicion) => {
+            const item = items[posicion];
+            if (!item) return <div key={`vacio-${posicion}`} />;
+            return (
+                <div key={item.id} className="flex min-w-0 flex-col items-center text-center">
+                    <div className="relative">
+                        {renderTop(item, posicion)}
+                        <span className={`absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-extrabold ring-[3px] ring-[#F5F7FB] dark:ring-black ${PODIO_MEDALLA[posicion]}`}>
+                            {posicion + 1}
+                        </span>
+                    </div>
+                    <p className="mt-2.5 line-clamp-2 w-full break-words text-[14px] font-semibold leading-tight text-content">{renderName(item)}</p>
+                    <p className="mt-0.5 text-[12px] text-content-muted">{item.veces === 1 ? '1 vez' : `${item.veces} veces`}</p>
+                    <div className={`mt-2 w-full rounded-t-xl bg-white dark:bg-[#1C1C1E] ${PODIO_ALTURA[posicion]}`} />
+                </div>
+            );
+        })}
+    </div>
+);
+
+const PodiosFinDeAno = ({ podios }) => {
+    if (!podios) return null;
+    const { year, personas = [], canciones = [] } = podios;
+    return (
+        <section className="flex flex-col gap-3" aria-label={`Podios ${year}`}>
+            <div className="px-5 lg:px-0">
+                <h2 className="text-[22px] font-bold tracking-tight text-content">Lo mejor de {year}</h2>
+                <p className="mt-0.5 text-[15px] text-content-muted">Gracias por tu servicio este año.</p>
+            </div>
+            <div className="flex flex-col gap-6 px-5 lg:grid lg:grid-cols-2 lg:gap-8 lg:px-0">
+                {personas.length > 0 ? (
+                    <div>
+                        <h3 className="mb-3 px-1 text-[13px] uppercase tracking-[0.02em] text-content-muted">Quienes más sirvieron</h3>
+                        <Podio
+                            items={personas}
+                            renderName={(persona) => getFirstName(persona.nombre) || persona.nombre}
+                            renderTop={(persona, posicion) => (
+                                <span className={`flex items-center justify-center overflow-hidden rounded-full bg-action/12 font-bold text-action ${posicion === 0 ? 'h-[72px] w-[72px] text-[22px]' : 'h-[58px] w-[58px] text-[18px]'}`}>
+                                    {persona.avatar_url ? (
+                                        <img src={persona.avatar_url} alt="" crossOrigin="anonymous" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                                    ) : getInitials(persona.nombre)}
+                                </span>
+                            )}
+                        />
+                    </div>
+                ) : null}
+                {canciones.length > 0 ? (
+                    <div>
+                        <h3 className="mb-3 px-1 text-[13px] uppercase tracking-[0.02em] text-content-muted">Canciones más cantadas</h3>
+                        <Podio
+                            items={canciones}
+                            renderName={(cancion) => cancion.titulo}
+                            renderTop={(cancion, posicion) => (
+                                <span className={`flex items-center justify-center rounded-[14px] bg-action text-white ${posicion === 0 ? 'h-[72px] w-[72px]' : 'h-[58px] w-[58px]'}`}>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={posicion === 0 ? 'h-8 w-8' : 'h-6 w-6'} aria-hidden="true">
+                                        <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
+                                    </svg>
+                                </span>
+                            )}
+                        />
+                    </div>
+                ) : null}
+            </div>
+        </section>
+    );
+};
+
+/** @param {Record<string, any>} props */
 const DashboardInicio = ({
     usuario,
     proximosServicios = [],
@@ -122,6 +200,7 @@ const DashboardInicio = ({
     currentMonthLabel = '',
     userId = null,
     canManageOperations = false,
+    podios,
 }) => {
     const [isDark, setIsDark] = useState(false);
     const [devicePlatform, setDevicePlatform] = useState('other');
@@ -574,6 +653,8 @@ const DashboardInicio = ({
                     {installNotice && !isStandaloneApp ? <p className="px-5 text-xs text-content-muted lg:px-0">{installNotice}</p> : null}
                 </section>
             </div>
+
+            <PodiosFinDeAno podios={podios} />
         </div>
 
         {birthdaysModalOpen && (

@@ -6,6 +6,7 @@ import OnboardingRoot from '../components/onboarding/OnboardingRoot';
 import { createClient } from '@supabase/supabase-js';
 import { isPredicadorColumnMissingError, withPredicadorFallbackRows } from '../lib/predicador-compat.js';
 import { getSupabaseServerEnv } from '../lib/server/supabase-env.js';
+import { isTemporadaPodios } from '../utils/temporadaNavidad.js';
 
 const user = Astro.locals.user;
 const accessToken = Astro.locals.accessToken || Astro.cookies.get('sb-access-token')?.value || '';
@@ -286,6 +287,86 @@ const proximosServicios = (eventosData || [])
   .filter((evento): evento is NonNullable<typeof evento> => evento !== null);
 
 
+
+// Podios de fin de año (1 dic – 1 ene): quién más sirvió y qué canciones se usaron más.
+type PodioPersona = { id: string; nombre: string; avatar_url: string; veces: number };
+type PodioCancion = { id: string; titulo: string; cantante: string; veces: number };
+let podios: { year: number; personas: PodioPersona[]; canciones: PodioCancion[] } | null = null;
+
+if (isTemporadaPodios(dashboardNow)) {
+  try {
+    const bogotaYear = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Bogota', year: 'numeric' }).format(dashboardNow));
+    const bogotaMonth = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Bogota', month: 'numeric' }).format(dashboardNow));
+    const podioYear = bogotaMonth === 1 ? bogotaYear - 1 : bogotaYear;
+    const yearStart = new Date(`${podioYear}-01-01T00:00:00-05:00`);
+    const yearEnd = new Date(`${podioYear + 1}-01-01T00:00:00-05:00`);
+    const rangeEnd = dashboardNow < yearEnd ? dashboardNow : yearEnd;
+
+    const { data: eventosAnio, error: eventosAnioError } = await supabaseSSR
+      .from('eventos')
+      .select('id, sin_servicio_motivo, asignaciones (perfil_id, perfiles (id, nombre, avatar_url))')
+      .eq('estado', 'Publicado')
+      .gte('fecha_hora', yearStart.toISOString())
+      .lt('fecha_hora', rangeEnd.toISOString())
+      .limit(1000);
+    if (eventosAnioError) throw eventosAnioError;
+
+    const servidos = (eventosAnio || []).filter((evento: any) => !evento.sin_servicio_motivo);
+    const personas = new Map<string, PodioPersona>();
+    for (const evento of servidos) {
+      const vistos = new Set<string>();
+      for (const asig of (Array.isArray(evento.asignaciones) ? evento.asignaciones : [])) {
+        const perfilData: any = Array.isArray(asig?.perfiles) ? asig.perfiles[0] : asig?.perfiles;
+        const id = String(asig?.perfil_id || perfilData?.id || '');
+        if (!id || vistos.has(id)) continue;
+        vistos.add(id);
+        const actual = personas.get(id) || { id, nombre: String(perfilData?.nombre || 'Servidor'), avatar_url: String(perfilData?.avatar_url || ''), veces: 0 };
+        actual.veces += 1;
+        personas.set(id, actual);
+      }
+    }
+
+    const cancionesVeces = new Map<string, number>();
+    const servidosIds = servidos.map((evento: any) => evento.id).filter(Boolean);
+    if (servidosIds.length > 0) {
+      const { data: playlistsAnio, error: playlistsAnioError } = await supabaseSSR
+        .from('playlists')
+        .select('evento_id, playlist_canciones (cancion_id)')
+        .in('evento_id', servidosIds);
+      if (playlistsAnioError) throw playlistsAnioError;
+      for (const playlist of playlistsAnio || []) {
+        const unicas = new Set<string>((playlist.playlist_canciones || []).map((item: any) => String(item?.cancion_id || '')).filter(Boolean));
+        for (const cancionId of unicas) cancionesVeces.set(cancionId, (cancionesVeces.get(cancionId) || 0) + 1);
+      }
+    }
+
+    const topCancionIds = [...cancionesVeces.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    let cancionesTop: PodioCancion[] = [];
+    if (topCancionIds.length > 0) {
+      const { data: cancionesData } = await supabaseSSR
+        .from('canciones')
+        .select('id, titulo, cantante')
+        .in('id', topCancionIds.map(([id]) => id));
+      const cancionesById = new Map((cancionesData || []).map((cancion: any) => [String(cancion.id), cancion]));
+      cancionesTop = topCancionIds.map(([id, veces]) => {
+        const cancion: any = cancionesById.get(id) || {};
+        return { id, titulo: String(cancion.titulo || 'Canción'), cantante: String(cancion.cantante || ''), veces };
+      });
+    }
+
+    const personasTop = [...personas.values()]
+      .sort((a, b) => b.veces - a.veces || a.nombre.localeCompare(b.nombre, 'es'))
+      .slice(0, 3);
+
+    if (personasTop.length > 0 || cancionesTop.length > 0) {
+      podios = { year: podioYear, personas: personasTop, canciones: cancionesTop };
+    }
+  } catch (podiosError) {
+    console.error('Inicio podios error:', podiosError);
+    podios = null;
+  }
+}
+
 ---
 
 <Layout title="Inicio | Redil Alabanza">
@@ -313,6 +394,7 @@ const proximosServicios = (eventosData || [])
         currentMonthLabel={dashboardCurrentMonthLabel}
         userId={user.id}
         canManageOperations={Boolean(perfil?.is_admin || Astro.locals.canManageOperations)}
+        podios={podios}
       />
       <ModalDetalle client:only="react" initialRoles={rolesCatalog || []} sessionUser={user} isAdmin={Boolean(perfil?.is_admin)} />
     </div>

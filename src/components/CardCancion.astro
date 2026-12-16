@@ -1,4 +1,5 @@
 ---
+import { isTemporadaArbolito } from '../utils/temporadaNavidad.js';
 import {
   buildLegacySongArtworkUrl,
   buildStoredSongArtworkUrl,
@@ -77,9 +78,9 @@ const artworkSong = { id: cancionId, mp3: linkMp3.trim() };
 const selectionArtworkUrl = hasMp3 ? buildStoredSongArtworkUrl(artworkSong) : '';
 const selectionArtworkFallbackUrl = hasMp3 ? buildLegacySongArtworkUrl(artworkSong) : '';
 
-// Canciones de Navidad: un adorno animado y discreto en la tarjeta.
+// Canciones de Navidad: un adorno animado y discreto, solo del 1 de noviembre al 15 de enero.
 const temaNormalized = String(tema || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const isNavidad = /navidad|adviento|nacimiento/.test(temaNormalized);
+const isNavidad = isTemporadaArbolito() && /navidad|adviento|nacimiento/.test(temaNormalized);
 
 /* Primary CTA logic: Reproducir > Ensayar */
 const primaryIsMp3 = hasMp3;
