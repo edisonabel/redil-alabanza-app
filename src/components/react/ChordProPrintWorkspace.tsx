@@ -108,36 +108,34 @@ const NOTE_BUTTON_ROWS = [
 const CHORD_TOKEN_RE =
   /^[A-G](?:#|b)?(?:[a-z0-9+#/()\-]*)?(?:\/[A-G](?:#|b)?(?:[a-z0-9+#/()\-]*)?)?$/i;
 
-const groupButtonBase =
-  'inline-flex min-h-10 items-center justify-center rounded-2xl border px-4 py-2.5 text-sm font-bold transition-all';
-
 const readIsDarkTheme = () => {
   if (typeof document === 'undefined') return false;
   return document.documentElement.classList.contains('dark');
 };
 
-const getOptionButtonClass = (active: boolean, isDarkTheme: boolean) =>
+// Chips (tonos y capo): azul cuando está elegido, gris suave cuando no.
+const getOptionButtonClass = (active: boolean, _isDarkTheme?: boolean) =>
   [
-    groupButtonBase,
-    isDarkTheme
-      ? active
-        ? 'border-sky-400 bg-sky-500/15 text-sky-200 shadow-[0_12px_28px_rgba(14,165,233,0.16)]'
-        : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:bg-white/8 hover:text-white'
-      : active
-        ? 'border-sky-500/70 bg-sky-500/12 text-sky-700 shadow-[0_16px_32px_rgba(14,165,233,0.14)]'
-        : 'border-zinc-200 bg-white/88 text-zinc-700 hover:border-zinc-300 hover:bg-white hover:text-zinc-950',
+    'ui-no-press inline-flex h-10 w-full items-center justify-center rounded-[10px] text-[15px] !font-semibold transition-colors',
+    active
+      ? 'bg-action text-white'
+      : 'bg-[#EEF0F4] text-content hover:bg-[#E4E7EC] dark:bg-white/10 dark:hover:bg-white/15',
   ].join(' ');
 
-const getToggleClass = (active: boolean, isDarkTheme: boolean) =>
+// Control segmentado al estilo iOS.
+const getSegmentClass = (active: boolean) =>
   [
-    'inline-flex h-7 w-12 items-center rounded-full border transition-colors',
+    'ui-no-press h-8 rounded-[8px] px-2 text-[13px] !font-semibold transition-colors',
     active
-      ? isDarkTheme
-        ? 'justify-end border-sky-400/60 bg-sky-500/20'
-        : 'justify-end border-sky-500/40 bg-sky-500/15'
-      : isDarkTheme
-        ? 'justify-start border-white/10 bg-white/5'
-        : 'justify-start border-zinc-200 bg-zinc-100/90',
+      ? 'bg-white text-content shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-[#636366]'
+      : 'text-content-muted hover:text-content',
+  ].join(' ');
+
+// Interruptor iOS.
+const getToggleClass = (active: boolean, _isDarkTheme?: boolean) =>
+  [
+    'inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full p-0.5 transition-colors',
+    active ? 'justify-end bg-action' : 'justify-start bg-[#E3E5EA] dark:bg-white/15',
   ].join(' ');
 
 const getNoteIndex = (value: string) => NOTES.indexOf(value);
@@ -691,275 +689,208 @@ export default function ChordProPrintWorkspace({
   const zoomLabel = `${Math.round(previewZoom * 100)}%`;
 
 
-  const sidebarShellClasses = isDarkTheme
-    ? 'border-white/10 bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.18),_transparent_28%),linear-gradient(180deg,_rgba(9,9,11,0.98),_rgba(15,23,42,0.96))] text-white shadow-[0_30px_80px_rgba(2,6,23,0.35)]'
-    : 'border-zinc-200/80 bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.12),_transparent_26%),linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(248,250,252,0.98))] text-zinc-950 shadow-[0_30px_80px_rgba(148,163,184,0.16)]';
-  const eyebrowTextClasses = isDarkTheme ? 'text-zinc-400' : 'text-slate-500';
-  const titleTextClasses = isDarkTheme ? 'text-white' : 'text-slate-950';
-  const fieldClasses = isDarkTheme
-    ? 'border-white/10 bg-white/5 text-white placeholder:text-zinc-500 focus:border-sky-400/60 focus:bg-white/8'
-    : 'border-zinc-200 bg-white/88 text-zinc-950 placeholder:text-zinc-400 focus:border-sky-500/60 focus:bg-white';
-  const metricCardClasses = isDarkTheme
-    ? 'border-white/10 bg-white/5'
-    : 'border-zinc-200 bg-white/84 shadow-[0_10px_28px_rgba(148,163,184,0.08)]';
-  const metricLabelClasses = isDarkTheme ? 'text-zinc-500' : 'text-slate-400';
-  const metricValueClasses = isDarkTheme ? 'text-white' : 'text-slate-950';
-  const structurePanelClasses = isDarkTheme
-    ? 'border-white/10 bg-white/5'
-    : 'border-zinc-200 bg-white/80 shadow-[0_10px_28px_rgba(148,163,184,0.08)]';
-  const sectionTitleClasses = isDarkTheme ? 'text-white' : 'text-slate-950';
-  const sectionBodyClasses = isDarkTheme ? 'text-zinc-400' : 'text-slate-500';
+  const groupLabel = 'px-4 pb-1.5 text-[13px] uppercase tracking-[0.02em] text-content-muted';
+  const group = 'overflow-hidden rounded-2xl bg-white divide-y divide-[#E5E8EE] dark:bg-[#1C1C1E] dark:divide-white/10';
+  const rowText = 'text-[16px] text-content';
+  const valueText = 'text-[16px] text-content-muted';
+  const footnote = 'px-4 pt-1.5 text-[13px] leading-[1.35] text-content-muted';
+  const summaryRow = 'flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-3 px-4 outline-none focus-visible:bg-black/5 [&::-webkit-details-marker]:hidden';
+  const chevron = (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-[#C4C7CE] transition-transform group-open:rotate-90 dark:text-white/30" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+  );
+  const inputClass = 'h-12 w-full bg-transparent px-4 text-[16px] text-content outline-none placeholder:text-content-muted';
+  const segmented = (columns: number) => `grid gap-0.5 rounded-[10px] bg-[#EEF0F4] p-0.5 dark:bg-white/10 ${columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`;
+  const notesStatus = personalPreferencesStatus === 'saving'
+    ? 'Guardando…'
+    : personalPreferencesStatus === 'saved-cloud'
+      ? 'Guardado'
+      : personalPreferencesStatus === 'saved-device'
+        ? 'Guardado aquí'
+        : personalPreferencesStatus === 'error'
+          ? 'No se pudo guardar'
+          : personalNotes.trim() ? 'Con nota' : 'Añadir';
+  const pagesHint = sheetOptions.pageMode === 'one' && previewPageCount === 1 && previewFontSize < 10
+    ? 'Cabe en una página con letra muy pequeña. Elige 2 páginas para leerla mejor.'
+    : previewPageCount > (sheetOptions.pageMode === 'two' ? 2 : 1)
+      ? `Esta canción necesita ${previewPageCount} páginas para que la letra se lea bien.`
+      : sheetOptions.pageMode === 'one'
+        ? 'Intenta que quepa en una página; si no cabe, añade hojas.'
+        : 'Reparte la canción en dos páginas; si no cabe, añade hojas.';
 
   return (
-    <div className="mx-auto flex w-full max-w-[1880px] flex-col gap-4 px-4 pb-4 lg:flex-row lg:items-start lg:px-6 xl:px-8 print:block print:max-w-none print:px-0 print:py-0">
-      <aside
-        className={[
-          'w-full shrink-0 rounded-[2rem] border p-4 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-2.75rem)] lg:flex-col lg:overflow-hidden xl:w-[360px] 2xl:w-[390px] print:hidden',
-          sidebarShellClasses,
-        ].join(' ')}
-      >
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h1 className={['text-[1.45rem] font-black tracking-[-0.04em]', titleTextClasses].join(' ')}>
-            Configura tu impresion
-          </h1>
-          <span
-            className={[
-              'inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em]',
-              isDarkTheme
-                ? 'border-white/10 bg-white/5 text-zinc-300'
-                : 'border-zinc-200 bg-white/88 text-slate-500',
-            ].join(' ')}
-          >
-            Carta
-          </span>
-        </div>
+    <div className="mx-auto flex w-full max-w-[1880px] flex-col gap-6 px-4 pb-[calc(env(safe-area-inset-bottom)+7rem)] pt-4 lg:flex-row lg:items-start lg:gap-8 lg:px-8 lg:pb-8 print:block print:max-w-none print:px-0 print:py-0">
+      <aside className="w-full shrink-0 space-y-6 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:w-[380px] lg:overflow-y-auto lg:pb-4 print:hidden [scrollbar-width:none]">
+        <section>
+          <h2 className={groupLabel}>Canción</h2>
+          <div className={group}>
+            <input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="Nombre de la canción"
+              aria-label="Nombre de la canción"
+              className={inputClass}
+            />
+            <input
+              value={artist}
+              onChange={(event) => setArtist(event.target.value)}
+              placeholder="Artista"
+              aria-label="Artista"
+              className={inputClass}
+            />
+            <div className="flex min-h-[48px] items-center justify-between px-4">
+              <span className={rowText}>Tono original</span>
+              <span className={valueText}>{originalTone || '—'}</span>
+            </div>
+            <div className="flex min-h-[48px] items-center justify-between px-4">
+              <span className={rowText}>BPM</span>
+              <span className={valueText}>{String(initialMetadata?.tempo ?? '—') || '—'}</span>
+            </div>
+          </div>
+        </section>
 
-        <div className="space-y-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
-          <section className="space-y-3">
-            <h2 className={['text-xs font-black uppercase tracking-[0.18em]', eyebrowTextClasses].join(' ')}>
-              Cancion
-            </h2>
-            <div className="space-y-3">
-              <input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="Nombre de la cancion"
-                className={['w-full rounded-2xl border px-4 py-3 text-sm font-semibold outline-none transition', fieldClasses].join(' ')}
-              />
-              <input
-                value={artist}
-                onChange={(event) => setArtist(event.target.value)}
-                placeholder="Artista"
-                className={['w-full rounded-2xl border px-4 py-3 text-sm font-semibold outline-none transition', fieldClasses].join(' ')}
-              />
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className={['rounded-2xl border px-4 py-3', metricCardClasses].join(' ')}>
-                  <p className={['text-[11px] font-black uppercase tracking-[0.18em]', metricLabelClasses].join(' ')}>
-                    Tono base
-                  </p>
-                  <p className={['mt-1 text-[1.55rem] font-black leading-none', metricValueClasses].join(' ')}>
-                    {originalTone || '--'}
-                  </p>
-                </div>
-                <div className={['rounded-2xl border px-4 py-3', metricCardClasses].join(' ')}>
-                  <p className={['text-[11px] font-black uppercase tracking-[0.18em]', metricLabelClasses].join(' ')}>
-                    BPM
-                  </p>
-                  <p className={['mt-1 text-[1.55rem] font-black leading-none', metricValueClasses].join(' ')}>
-                    {String(initialMetadata?.tempo ?? '--') || '--'}
-                  </p>
-                </div>
+        <section>
+          <h2 className={groupLabel}>Tono</h2>
+          <div className={group}>
+            <details className="group">
+              <summary className={summaryRow}>
+                <span className={rowText}>Transponer</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className={valueText}>{targetTone || originalTone || '—'} · {formatTransposeSummary(semitoneDelta)}</span>
+                  {chevron}
+                </span>
+              </summary>
+              <div className="grid grid-cols-6 gap-2 px-4 pb-4 pt-1">
+                {NOTE_BUTTON_ROWS.flat().map((note) => (
+                  <button
+                    key={note}
+                    type="button"
+                    aria-pressed={targetTone === note}
+                    className={getOptionButtonClass(targetTone === note)}
+                    onClick={() => setTargetTone(note)}
+                  >
+                    {note}
+                  </button>
+                ))}
               </div>
-            </div>
-          </section>
-
-          <details className={['group rounded-2xl border p-3', structurePanelClasses].join(' ')}>
-            <summary className={['flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg outline-none [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-sky-400', sectionTitleClasses].join(' ')}>
-              <span className="text-xs font-black uppercase tracking-[0.16em]">Transponer</span>
-              <span className="flex items-center gap-2">
-                <span className={['text-xs font-bold', isDarkTheme ? 'text-sky-300' : 'text-sky-600'].join(' ')}>
-                  {targetTone || originalTone || '--'} · {formatTransposeSummary(semitoneDelta)}
+            </details>
+            <details className="group">
+              <summary className={summaryRow}>
+                <span className={rowText}>Capo</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className={valueText}>{selectedCapo > 0 ? `Traste ${selectedCapo} · ${displayedTone || '—'}` : 'Sin capo'}</span>
+                  {chevron}
                 </span>
-                <span aria-hidden="true" className={['text-lg leading-none transition-transform group-open:rotate-90', sectionBodyClasses].join(' ')}>›</span>
-              </span>
-            </summary>
-            <div className="mt-3 space-y-2">
-              {NOTE_BUTTON_ROWS.map((row, rowIndex) => (
-                <div key={`tone-row-${rowIndex}`} className="grid grid-cols-6 gap-2">
-                  {row.map((note) => (
+              </summary>
+              <div className="px-4 pb-4 pt-1">
+                <div className="grid grid-cols-8 gap-1.5">
+                  {CAPO_OPTIONS.map((fret) => (
                     <button
-                      key={note}
+                      key={fret}
                       type="button"
-                      className={getOptionButtonClass(targetTone === note, isDarkTheme)}
-                      onClick={() => setTargetTone(note)}
-                    >
-                      {note}
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </details>
-
-          <details className={['group rounded-2xl border p-3', structurePanelClasses].join(' ')}>
-            <summary className={['flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg outline-none [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-sky-400', sectionTitleClasses].join(' ')}>
-              <span className="text-xs font-black uppercase tracking-[0.16em]">Capo</span>
-              <span className="flex items-center gap-2">
-                <span className={['text-xs font-bold', isDarkTheme ? 'text-sky-300' : 'text-sky-600'].join(' ')}>
-                {selectedCapo > 0 ? `${selectedCapo} / ${displayedTone || '--'}` : 'Sin capo'}
-                </span>
-                <span aria-hidden="true" className={['text-lg leading-none transition-transform group-open:rotate-90', sectionBodyClasses].join(' ')}>›</span>
-              </span>
-            </summary>
-            <div className="mt-3 grid grid-cols-8 gap-1.5">
-              {CAPO_OPTIONS.map((fret) => {
-                const isRec = recommendedCapo?.fret === fret;
-                return (
-                  <div key={fret} className="relative flex flex-col items-center gap-0.5">
-                    <button
-                      type="button"
-                      className={getOptionButtonClass(selectedCapo === fret, isDarkTheme)}
+                      aria-pressed={selectedCapo === fret}
+                      aria-label={fret === 0 ? 'Sin capo' : `Capo en traste ${fret}`}
+                      className={`${getOptionButtonClass(selectedCapo === fret)} relative`}
                       onClick={() => setSelectedCapo(fret)}
                     >
                       {fret === 0 ? 'Ø' : fret}
+                      {recommendedCapo?.fret === fret && (
+                        <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#34C759] ring-2 ring-white dark:ring-[#1C1C1E]" />
+                      )}
                     </button>
-                    {isRec && (
-                      <span className={['text-[9px] font-black uppercase tracking-wide', isDarkTheme ? 'text-emerald-400' : 'text-emerald-600'].join(' ')}>
-                        ★
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </details>
-
-          <details open className={['group rounded-2xl border p-3', structurePanelClasses].join(' ')}>
-            <summary className={['flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg outline-none [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-sky-400', sectionTitleClasses].join(' ')}>
-              <span className="text-xs font-black uppercase tracking-[0.16em]">Diseño del chart</span>
-              <span className="flex min-w-0 items-center gap-2">
-                <span className={['max-w-[205px] truncate text-right text-[11px] font-semibold leading-4', sectionBodyClasses].join(' ')}>
-                  {sheetOptions.renderMode === 'chords-lyrics' ? 'Acordes + letra' : sheetOptions.renderMode === 'lyrics-only' ? 'Solo letra' : 'Solo acordes'} · {sheetOptions.columnCount} col · {sheetOptions.density === 'complete' ? 'Completo' : 'Condensado'}{pdfEngine === 'v2' ? ` · ${sheetOptions.pageMode === 'one' ? '1 página' : '2 páginas'}` : ''}
-                </span>
-                <span aria-hidden="true" className={['text-lg leading-none transition-transform group-open:rotate-90', sectionBodyClasses].join(' ')}>›</span>
-              </span>
-            </summary>
-            <div className="mt-4 space-y-5">
-            <section className="space-y-3">
-              <h2 className={['text-xs font-black uppercase tracking-[0.18em]', eyebrowTextClasses].join(' ')}>Salida</h2>
-              <div className="grid grid-cols-1 gap-3">
-              <button
-                type="button"
-                className={getOptionButtonClass(sheetOptions.renderMode === 'chords-lyrics', isDarkTheme)}
-                onClick={() => setRenderMode('chords-lyrics')}
-              >
-                Acordes + letra
-              </button>
-              <button
-                type="button"
-                className={getOptionButtonClass(sheetOptions.renderMode === 'lyrics-only', isDarkTheme)}
-                onClick={() => setRenderMode('lyrics-only')}
-              >
-                Solo letra
-              </button>
-              <button
-                type="button"
-                className={getOptionButtonClass(sheetOptions.renderMode === 'chords-only', isDarkTheme)}
-                onClick={() => setRenderMode('chords-only')}
-              >
-                Solo acordes
-              </button>
-              </div>
-            </section>
-
-            <section className="space-y-3">
-              <h2 className={['text-xs font-black uppercase tracking-[0.18em]', eyebrowTextClasses].join(' ')}>Formato</h2>
-              <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                className={getOptionButtonClass(sheetOptions.columnCount === 2, isDarkTheme)}
-                onClick={() => setColumnCountMode(2)}
-              >
-                2 columnas
-              </button>
-              <button
-                type="button"
-                className={getOptionButtonClass(sheetOptions.columnCount === 1, isDarkTheme)}
-                onClick={() => setColumnCountMode(1)}
-              >
-                1 columna
-              </button>
-              <button
-                type="button"
-                className={getOptionButtonClass(sheetOptions.density === 'complete', isDarkTheme)}
-                onClick={() => setDensityMode('complete')}
-              >
-                Completo
-              </button>
-              <button
-                type="button"
-                className={getOptionButtonClass(sheetOptions.density === 'condensed', isDarkTheme)}
-                onClick={() => setDensityMode('condensed')}
-              >
-                Condensado
-              </button>
-              </div>
-            </section>
-
-            {pdfEngine === 'v2' && <section className="space-y-3">
-              <h2 className={['text-xs font-black uppercase tracking-[0.18em]', eyebrowTextClasses].join(' ')}>Páginas</h2>
-              <div className="grid grid-cols-2 gap-3">
-              <button type="button" aria-pressed={sheetOptions.pageMode === 'one'} className={getOptionButtonClass(sheetOptions.pageMode === 'one', isDarkTheme)} onClick={() => setSheetOptions((current) => ({ ...current, pageMode: 'one' }))}>1 página</button>
-              <button type="button" aria-pressed={sheetOptions.pageMode === 'two'} className={getOptionButtonClass(sheetOptions.pageMode === 'two', isDarkTheme)} onClick={() => setSheetOptions((current) => ({ ...current, pageMode: 'two' }))}>2 páginas</button>
-              </div>
-              <p className={['text-xs leading-5', sectionBodyClasses].join(' ')} aria-live="polite">{sheetOptions.pageMode === 'one' && previewPageCount === 1 && previewFontSize < 10 ? 'Ajustada a una página con letra muy pequeña. Elige 2 páginas para leerla con más comodidad.' : previewPageCount > (sheetOptions.pageMode === 'two' ? 2 : 1) ? `Esta canción necesita ${previewPageCount} páginas para mantener la letra legible.` : sheetOptions.pageMode === 'one' ? 'Intenta ajustar la canción a una página; si no cabe, añade hojas para mantener la letra legible.' : 'Distribuye la canción en dos páginas; si no cabe, añade hojas para mantener la letra legible.'}</p>
-            </section>}
-
-            <section className="space-y-3">
-              <h2 className={['text-xs font-black uppercase tracking-[0.18em]', eyebrowTextClasses].join(' ')}>Extras</h2>
-              <div className={['space-y-3 rounded-[1.5rem] border p-4', structurePanelClasses].join(' ')}>
-              <button
-                type="button"
-                className="flex w-full items-center justify-between gap-3 text-left"
-                onClick={() =>
-                  setSheetOptions((current) => ({ ...current, showSongMap: !current.showSongMap }))
-                }
-              >
-                <div>
-                  <p className={['text-sm font-bold', sectionTitleClasses].join(' ')}>Mapa de cancion</p>
-                  <p className={['text-xs', sectionBodyClasses].join(' ')}>
-                    Pildoras superiores con el orden de las secciones.
-                  </p>
+                  ))}
                 </div>
-                <span className={getToggleClass(sheetOptions.showSongMap, isDarkTheme)}>
-                  <span className="m-1 h-4 w-4 rounded-full bg-white shadow-sm" />
-                </span>
-              </button>
+                {recommendedCapo && (
+                  <p className="pt-2 text-[13px] text-content-muted">
+                    <span aria-hidden="true" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#34C759]" />
+                    Recomendado: traste {recommendedCapo.fret}
+                  </p>
+                )}
               </div>
-            </section>
-            </div>
-          </details>
+            </details>
+          </div>
+        </section>
 
-          <details className={['group rounded-2xl border p-3', structurePanelClasses].join(' ')}>
-            <summary className={['flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg outline-none [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-sky-400', sectionTitleClasses].join(' ')}>
-              <span className="text-xs font-black uppercase tracking-[0.16em]">Mis notas personales</span>
-              <span className="flex items-center gap-2">
-                <span className={['max-w-[180px] truncate text-right text-[10px] font-semibold', personalNotes.trim() ? (isDarkTheme ? 'text-emerald-300' : 'text-emerald-700') : sectionBodyClasses].join(' ')} aria-live="polite">
-                  {personalPreferencesStatus === 'saving'
-                    ? 'Guardando…'
-                    : personalPreferencesStatus === 'saved-cloud'
-                      ? 'Guardado en tu perfil'
-                      : personalPreferencesStatus === 'saved-device'
-                        ? 'Guardado en este dispositivo'
-                        : personalPreferencesStatus === 'error'
-                          ? 'No se pudo guardar'
-                          : personalNotes.trim() ? 'Con nota' : 'Añadir'}
-                </span>
-                <span aria-hidden="true" className={['text-lg leading-none transition-transform group-open:rotate-90', sectionBodyClasses].join(' ')}>›</span>
+        <section>
+          <h2 className={groupLabel}>Contenido</h2>
+          <div className={group} role="radiogroup" aria-label="Contenido de la hoja">
+            {([
+              ['chords-lyrics', 'Acordes y letra'],
+              ['lyrics-only', 'Solo letra'],
+              ['chords-only', 'Solo acordes'],
+            ] as const).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                role="radio"
+                aria-checked={sheetOptions.renderMode === mode}
+                className="ui-no-press flex min-h-[48px] w-full items-center justify-between px-4 text-left text-[16px] !font-normal text-content"
+                onClick={() => setRenderMode(mode)}
+              >
+                {label}
+                {sheetOptions.renderMode === mode && (
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 text-action" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                )}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <h2 className={groupLabel}>Hoja</h2>
+          <div className={group}>
+            <div className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2">
+              <p className={rowText}>Columnas</p>
+              <div className={`${segmented(2)} w-[200px]`} role="group" aria-label="Columnas">
+                <button type="button" aria-pressed={sheetOptions.columnCount === 1} className={getSegmentClass(sheetOptions.columnCount === 1)} onClick={() => setColumnCountMode(1)}>1</button>
+                <button type="button" aria-pressed={sheetOptions.columnCount === 2} className={getSegmentClass(sheetOptions.columnCount === 2)} onClick={() => setColumnCountMode(2)}>2</button>
+              </div>
+            </div>
+            <div className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2">
+              <p className={rowText}>Espacio</p>
+              <div className={`${segmented(2)} w-[200px]`} role="group" aria-label="Espacio entre secciones">
+                <button type="button" aria-pressed={sheetOptions.density === 'complete'} className={getSegmentClass(sheetOptions.density === 'complete')} onClick={() => setDensityMode('complete')}>Completo</button>
+                <button type="button" aria-pressed={sheetOptions.density === 'condensed'} className={getSegmentClass(sheetOptions.density === 'condensed')} onClick={() => setDensityMode('condensed')}>Condensado</button>
+              </div>
+            </div>
+            {pdfEngine === 'v2' && (
+              <div className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2">
+                <p className={rowText}>Páginas</p>
+                <div className={`${segmented(2)} w-[200px]`} role="group" aria-label="Páginas">
+                  <button type="button" aria-pressed={sheetOptions.pageMode === 'one'} className={getSegmentClass(sheetOptions.pageMode === 'one')} onClick={() => setSheetOptions((current) => ({ ...current, pageMode: 'one' }))}>1</button>
+                  <button type="button" aria-pressed={sheetOptions.pageMode === 'two'} className={getSegmentClass(sheetOptions.pageMode === 'two')} onClick={() => setSheetOptions((current) => ({ ...current, pageMode: 'two' }))}>2</button>
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={sheetOptions.showSongMap}
+              className="ui-no-press flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-2 text-left !font-normal"
+              onClick={() => setSheetOptions((current) => ({ ...current, showSongMap: !current.showSongMap }))}
+            >
+              <span className="min-w-0">
+                <span className={`block ${rowText}`}>Mapa de la canción</span>
+                <span className="block text-[13px] text-content-muted">El orden de las secciones, arriba de la hoja.</span>
               </span>
-            </summary>
-            <div className="mt-3 space-y-2">
+              <span className={getToggleClass(sheetOptions.showSongMap)}>
+                <span className="h-[27px] w-[27px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.18)]" />
+              </span>
+            </button>
+          </div>
+          {pdfEngine === 'v2' && <p className={footnote} aria-live="polite">{pagesHint}</p>}
+        </section>
+
+        <section>
+          <h2 className={groupLabel}>Mis notas</h2>
+          <div className={group}>
+            <details className="group">
+              <summary className={summaryRow}>
+                <span className={rowText}>Notas personales</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className={`${valueText} truncate`} aria-live="polite">{notesStatus}</span>
+                  {chevron}
+                </span>
+              </summary>
               <textarea
                 value={personalNotes}
                 onChange={(event) => setPersonalNotes(event.target.value.slice(0, 1000))}
@@ -967,117 +898,95 @@ export default function ChordProPrintWorkspace({
                 rows={3}
                 placeholder="Ej.: guitarra entra en el segundo coro; bajo en silencio en la intro…"
                 aria-label="Notas personales privadas para esta canción"
-                className={['w-full resize-y rounded-2xl border px-4 py-3 text-sm leading-5 outline-none transition', fieldClasses].join(' ')}
+                className="block w-full resize-y border-t border-[#E5E8EE] bg-transparent px-4 py-3 text-[16px] leading-6 text-content outline-none placeholder:text-content-muted dark:border-white/10"
               />
-              <p className={['text-[11px] leading-4', sectionBodyClasses].join(' ')}>
-                Privadas para tu cuenta. No modifican la canción ni el arreglo del evento; también aparecen en tu PDF individual.
-              </p>
-            </div>
-          </details>
-        </div>
+            </details>
+          </div>
+          <p className={footnote}>Solo las ves tú. Salen en tu PDF y no cambian la canción.</p>
+        </section>
 
-        <div className={['mt-4 shrink-0 border-t pt-3', isDarkTheme ? 'border-white/10' : 'border-zinc-200'].join(' ')}>
-        {eventId && eventArrangementState === 'loading' && (
-          <p className={['mt-3 text-center text-xs leading-5', sectionBodyClasses].join(' ')} aria-live="polite">
-            Cargando el orden de secciones guardado para este evento…
-          </p>
-        )}
-        {eventId && eventArrangementState === 'error' && (
-          <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs leading-5 text-amber-700 dark:text-amber-200" role="alert">
-            {eventArrangementError} Se imprime en el orden original de la canción.
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={handlePrint}
-          disabled={isGeneratingPdf || Boolean(eventId && eventArrangementState === 'loading')}
-          className={[
-            'inline-flex w-full items-center justify-center rounded-2xl px-4 py-3 text-sm font-black transition',
-            isDarkTheme
-              ? 'bg-sky-500 text-slate-950 hover:bg-sky-400'
-              : 'bg-sky-500 text-white shadow-[0_18px_32px_rgba(14,165,233,0.24)] hover:bg-sky-600',
-            isGeneratingPdf ? 'cursor-wait opacity-90' : '',
-          ].join(' ')}
-        >
-          {isGeneratingPdf ? 'Generando PDF…' : 'Generar PDF'}
-        </button>
-        <PdfProgressDialog
-          status={pdfDialog}
-          subject={title.trim()}
-          errorMessage={pdfDialogError}
-          onShare={phonePdf ? () => { void deliverPhonePdf(phonePdf).then((result) => { if (result === 'downloaded') setPdfDialog('downloaded'); }); } : undefined}
-          onRetry={() => { void handlePrint(); }}
-          onClose={() => setPdfDialog(null)}
-        />
-        <details className={['group mt-2 rounded-2xl border p-3', structurePanelClasses].join(' ')}>
-          <summary className={['flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg outline-none [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-sky-400', sectionTitleClasses].join(' ')}>
-            <span className="text-xs font-black uppercase tracking-[0.16em]">ProPresenter</span>
-            <span className="flex items-center gap-2">
-              <span className={['text-xs font-semibold', sectionBodyClasses].join(' ')}>Exportar letra</span>
-              <span aria-hidden="true" className={['text-lg leading-none transition-transform group-open:rotate-90', sectionBodyClasses].join(' ')}>›</span>
-            </span>
-          </summary>
-          <div className="mt-3">
+        <section className="space-y-2">
+          {eventId && eventArrangementState === 'loading' && (
+            <p className="px-4 text-center text-[13px] text-content-muted" aria-live="polite">
+              Cargando el orden de secciones de este evento…
+            </p>
+          )}
+          {eventId && eventArrangementState === 'error' && (
+            <p className="px-4 text-[13px] leading-5 text-[#B45309] dark:text-amber-300" role="alert">
+              {eventArrangementError} Se imprime en el orden original de la canción.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={handlePrint}
+            disabled={isGeneratingPdf || Boolean(eventId && eventArrangementState === 'loading')}
+            className={[
+              'ui-no-press inline-flex h-12 w-full items-center justify-center rounded-xl bg-action text-[17px] !font-semibold text-white transition-opacity disabled:opacity-60',
+              isGeneratingPdf ? 'cursor-wait' : '',
+            ].join(' ')}
+          >
+            {isGeneratingPdf ? 'Generando PDF…' : 'Generar PDF'}
+          </button>
+          <PdfProgressDialog
+            status={pdfDialog}
+            subject={title.trim()}
+            errorMessage={pdfDialogError}
+            onShare={phonePdf ? () => { void deliverPhonePdf(phonePdf).then((result) => { if (result === 'downloaded') setPdfDialog('downloaded'); }); } : undefined}
+            onRetry={() => { void handlePrint(); }}
+            onClose={() => setPdfDialog(null)}
+          />
+        </section>
+
+        <section>
+          <h2 className={groupLabel}>ProPresenter</h2>
+          <div className={group}>
             <button
               type="button"
               onClick={handleExportProPresenterText}
               disabled={Boolean(eventId && eventArrangementState === 'loading')}
-              className={[
-                'inline-flex w-full items-center justify-center rounded-2xl border px-4 py-3 text-sm font-bold transition',
-                isDarkTheme
-                  ? 'border-white/12 bg-white/5 text-zinc-100 hover:bg-white/10'
-                  : 'border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50',
-              ].join(' ')}
+              className="ui-no-press flex min-h-[48px] w-full items-center px-4 text-left text-[16px] !font-normal text-action disabled:opacity-50"
             >
               Descargar letra (.txt)
             </button>
-            <label className={['mt-3 flex items-center justify-between gap-3 text-xs font-semibold', sectionBodyClasses].join(' ')}>
-              Líneas por diapositiva
+            <label className="flex min-h-[48px] items-center justify-between gap-3 px-4">
+              <span className={`${rowText} whitespace-nowrap`}>Líneas por diapositiva</span>
               <select
                 value={proPresenterLinesPerSlide}
                 onChange={(event) => setProPresenterLinesPerSlide(Number(event.target.value) as ProPresenterLinesPerSlide)}
-                className={[
-                  'rounded-xl border px-3 py-2 text-sm outline-none',
-                  isDarkTheme ? 'border-white/10 bg-zinc-900 text-white' : 'border-zinc-200 bg-white text-zinc-900',
-                ].join(' ')}
+                className="h-10 w-12 shrink-0 appearance-none bg-transparent pr-1 text-right text-[16px] text-content-muted outline-none"
               >
                 <option value={1}>1</option>
                 <option value={2}>2</option>
                 <option value={4}>4</option>
               </select>
             </label>
-            <p className={['mt-2 text-center text-xs leading-5', sectionBodyClasses].join(' ')}>
-              Exporta la letra sin acordes. Cada grupo se separa con una línea vacía; configura el importador para usarla como límite de diapositiva.
-            </p>
           </div>
-        </details>
-        </div>
+          <p className={footnote}>La letra sin acordes. Cada grupo va separado por una línea vacía, que el importador usa como cambio de diapositiva.</p>
+        </section>
       </aside>
 
-      <div className="min-w-0 flex-1 lg:min-h-[calc(100dvh-3rem)]">
-        <div className="mb-3 flex items-center justify-between print:hidden">
-          <p className="text-sm font-black uppercase tracking-[0.22em] text-zinc-400 dark:text-zinc-500">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between pb-1.5 print:hidden">
+          <h2 className="px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted">
             Vista previa · {previewPageCount} {previewPageCount === 1 ? 'página' : 'páginas'}
-          </p>
-          <div className="inline-flex items-center gap-1">
+          </h2>
+          <div className="inline-flex items-center rounded-full bg-white dark:bg-[#1C1C1E]">
             <button
               type="button"
               aria-label="Reducir vista previa"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-600 dark:text-zinc-500 dark:hover:bg-white/5 dark:hover:text-zinc-300"
+              className="ui-no-press flex h-8 w-9 items-center justify-center rounded-full text-content-muted hover:text-content"
               onClick={() => setPreviewZoom((current) => Math.max(0.7, Number((current - 0.08).toFixed(2))))}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
             </button>
-            <span className={['min-w-[3rem] text-center text-xs font-black tracking-[0.05em]', isDarkTheme ? 'text-zinc-400' : 'text-zinc-500'].join(' ')}>
-              {zoomLabel}
-            </span>
+            <span className="min-w-[3rem] text-center text-[13px] font-semibold tabular-nums text-content">{zoomLabel}</span>
             <button
               type="button"
               aria-label="Ampliar vista previa"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-600 dark:text-zinc-500 dark:hover:bg-white/5 dark:hover:text-zinc-300"
+              className="ui-no-press flex h-8 w-9 items-center justify-center rounded-full text-content-muted hover:text-content"
               onClick={() => setPreviewZoom((current) => Math.min(1.35, Number((current + 0.08).toFixed(2))))}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             </button>
           </div>
         </div>
