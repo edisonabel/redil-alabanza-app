@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import ToolHeader from '../../components/ToolHeader.astro';
+import WarmupRoutine from '../../components/react/WarmupRoutine.jsx';
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseServerEnv } from '../../lib/server/supabase-env.js';
 
@@ -158,34 +159,11 @@ const warmupLabel = (titulo: string) => (/^\d+$/.test(String(titulo || '').trim(
 
 <Layout title="Calentamiento | Redil Alabanza">
   <main class="min-h-screen">
-  <ToolHeader title="Calentamiento" subtitle="Ejercicios cortos para preparar la voz." class="!max-w-6xl" />
+  <ToolHeader title="Calentamiento" subtitle="Elige tu voz, toma la nota en el piano y sigue la rutina." class="!max-w-6xl" />
 
   <section class="mx-auto max-w-6xl px-4 pb-32 md:px-8 md:pb-16">
     {warmups.length > 0 ? (
-      <>
-        <p class="mb-2 mt-2 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted">
-          Rutina · {warmups.length} {warmups.length === 1 ? 'ejercicio' : 'ejercicios'}
-        </p>
-        <div class="divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E] md:max-w-2xl">
-          {warmups.map((item, index) => (
-            <button
-              type="button"
-              class="btn-open-warmup-mp3 ui-no-press flex min-h-[64px] w-full items-center gap-3 px-4 text-left transition-colors hover:bg-[#F5F7FB] active:bg-[#EEF1F6] dark:hover:bg-white/[0.04] dark:active:bg-white/[0.08]"
-              data-title={warmupLabel(item.titulo)}
-              data-artist="Calentamiento vocal"
-              data-mp3={item.link}
-              aria-label={`Reproducir ${warmupLabel(item.titulo)}`}
-            >
-              <span class="w-6 shrink-0 text-center text-[17px] font-extrabold tabular-nums text-action">{index + 1}</span>
-              <span class="min-w-0 flex-1 truncate text-[17px] !font-normal text-content">{warmupLabel(item.titulo)}</span>
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EEF3FF] text-action dark:bg-action/20" aria-hidden="true">
-                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>
-              </span>
-            </button>
-          ))}
-        </div>
-        <p class="mt-2 px-4 text-[13px] leading-5 text-content-muted md:max-w-2xl">Hazlos en orden antes del ensayo o del servicio. Toca uno para escucharlo.</p>
-      </>
+      <WarmupRoutine client:load items={warmups.map((item) => ({ id: item.id, titulo: warmupLabel(item.titulo), link: item.link }))} />
     ) : (
       <div class="rounded-2xl bg-white px-4 py-8 text-center dark:bg-[#1C1C1E] md:max-w-2xl">
         <p class="text-[17px] font-semibold text-content">Sin ejercicios cargados</p>
@@ -195,36 +173,10 @@ const warmupLabel = (titulo: string) => (/^\d+$/.test(String(titulo || '').trim(
   </section>
   </main>
 
-  <script is:inline>
-    (() => {
-      if (!window.__REDIL_WARMUP_PLAYER_BINDING__) {
-        window.__REDIL_WARMUP_PLAYER_BINDING__ = true;
-        document.addEventListener(
-          'click',
-          (event) => {
-            const target = event.target;
-            if (!target || typeof target.closest !== 'function') return;
-            const trigger = target.closest('.btn-open-warmup-mp3');
-            if (!trigger) return;
-            event.preventDefault();
-            event.stopPropagation();
-
-            const title = trigger.getAttribute('data-title') || 'Calentamiento';
-            const artist = trigger.getAttribute('data-artist') || 'Calentamiento vocal';
-            const link = trigger.getAttribute('data-mp3') || '';
-            if (!link) return;
-
-            window.dispatchEvent(
-              new CustomEvent('play-pro-audio', {
-                detail: { url: link, title, artist, autoPlay: true },
-              }),
-            );
-          },
-          true,
-        );
-      }
-
-    })();
-  </script>
+  <style is:global>
+    @keyframes warmup-eq { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+    .warmup-eq { height: 4px; animation: warmup-eq 0.9s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .warmup-eq { animation: none; height: 10px; } }
+  </style>
 
 </Layout>
