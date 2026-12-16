@@ -114,6 +114,12 @@ const TOOLS = [
 /** @param {{ usuario?: any; proximosServicios?: any[]; eventosEspeciales?: any[]; cumpleanerosMes?: any[]; cumpleanerosTodos?: any[]; todayLabel?: string; currentMonthLabel?: string; userId?: string | null; canManageOperations?: boolean }} props */
 const PODIO_ORDEN = [1, 0, 2];
 const PODIO_ALTURA = ['h-[76px]', 'h-[54px]', 'h-[40px]'];
+// Barras del podio: oro, plata y bronce suaves en modo claro (en oscuro quedan grises).
+const PODIO_BARRA = [
+    'bg-linear-to-b from-[#F4B400]/45 to-[#F4B400]/15',
+    'bg-linear-to-b from-[#9AA4B2]/45 to-[#9AA4B2]/15',
+    'bg-linear-to-b from-[#C77B43]/45 to-[#C77B43]/15',
+];
 const PODIO_MEDALLA = [
     'bg-[#F4B400] text-white',
     'bg-[#9AA4B2] text-white',
@@ -135,7 +141,7 @@ const Podio = ({ items, renderTop, renderName }) => (
                     </div>
                     <p className="mt-2.5 line-clamp-2 w-full break-words text-[14px] font-semibold leading-tight text-content">{renderName(item)}</p>
                     <p className="mt-0.5 text-[12px] text-content-muted">{item.veces === 1 ? '1 vez' : `${item.veces} veces`}</p>
-                    <div className={`mt-2 w-full rounded-t-xl bg-white dark:bg-[#1C1C1E] ${PODIO_ALTURA[posicion]}`} />
+                    <div className={`mt-2 w-full rounded-t-xl ${PODIO_BARRA[posicion]} dark:bg-none dark:bg-[#1C1C1E] ${PODIO_ALTURA[posicion]}`} />
                 </div>
             );
         })}
