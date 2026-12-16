@@ -254,20 +254,25 @@ const userId = Astro.locals.user?.id ?? null;
  <OnboardingRoot client:idle page="perfil" userId={userId} />
 
  {/* Modal para recortar la foto */}
- <div id="cropper-modal" class="pa-cropper fixed inset-0 z-[90] hidden items-end justify-center bg-black/40 transition-opacity opacity-0 duration-300 sm:items-center sm:p-4">
- <div id="cropper-content" class="w-full max-w-lg overflow-hidden rounded-t-[14px] bg-[#F2F2F7] pb-[env(safe-area-inset-bottom)] transition-transform duration-300 scale-95 dark:bg-[#1C1C1E] sm:rounded-[14px]">
+ <div id="cropper-modal" class="pa-cropper fixed inset-0 z-[90] hidden items-end justify-center bg-black/60 transition-opacity opacity-0 duration-300 sm:items-center sm:p-4">
+ <div id="cropper-content" class="w-full max-w-[440px] overflow-hidden rounded-t-[14px] bg-black pb-[env(safe-area-inset-bottom)] text-white transition-transform duration-300 scale-95 sm:rounded-[14px]">
  <div class="grid grid-cols-[1fr_auto_1fr] items-center px-2 pt-2">
- <button id="btn-cancel-cropper" type="button" class="justify-self-start rounded-lg px-2 py-2 text-[17px] !font-normal text-action">Cancelar</button>
- <h3 class="text-[17px] font-semibold text-content">Ajustar foto</h3>
- <button id="btn-save-cropper" type="button" class="flex items-center justify-self-end rounded-lg px-2 py-2 text-[17px] !font-semibold text-action disabled:opacity-50">Guardar</button>
+ <button id="btn-cancel-cropper" type="button" class="justify-self-start rounded-lg px-2 py-2 text-[17px] !font-normal text-white">Cancelar</button>
+ <h3 class="text-[17px] font-semibold text-white">Mover y ajustar</h3>
+ <button id="btn-save-cropper" type="button" class="flex items-center justify-self-end rounded-lg px-2 py-2 text-[17px] !font-semibold text-[#0A84FF] disabled:opacity-50">Guardar</button>
  </div>
  <button id="btn-close-cropper" type="button" class="sr-only">Cerrar</button>
- <p class="px-4 pb-3 pt-1 text-center text-[13px] leading-snug text-content-muted">Centra tu cara en el c&iacute;rculo. As&iacute; te ver&aacute;n en el calendario y en el equipo.</p>
- <div class="relative flex aspect-square max-h-[60vh] w-full items-center justify-center overflow-hidden bg-black">
+ <div class="pa-cropper-stage relative mt-2 aspect-square w-full overflow-hidden bg-black">
  <div class="relative z-10 h-full w-full">
  <img id="cropper-image" src="" alt="Imagen a recortar" class="max-w-full hidden" />
  </div>
  </div>
+ <div class="flex items-center gap-3 px-6 pt-4">
+ <svg class="h-4 w-4 shrink-0 text-white/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>
+ <input id="cropper-zoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="Acercar foto" class="pa-cropper-zoom h-1 flex-1" />
+ <svg class="h-6 w-6 shrink-0 text-white/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
+ </div>
+ <p class="px-6 pb-5 pt-3 text-center text-[13px] leading-snug text-white/60">Arrastra la foto y ac&eacute;rcala hasta que tu cara llene el c&iacute;rculo. As&iacute; te ver&aacute;n en el calendario y en el equipo.</p>
  </div>
  </div>
 </Layout>
@@ -3295,6 +3300,64 @@ const userId = Astro.locals.user?.id ?? null;
    top: 14px;
   }
  }
+
+ /* Recorte de foto estilo iPhone: círculo fijo, la foto se mueve detrás */
+ .pa-cropper .cropper-modal {
+  background: #000;
+  opacity: 0.6;
+ }
+
+ .pa-cropper .cropper-view-box {
+  outline: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85);
+ }
+
+ .pa-cropper .cropper-face {
+  border-radius: 50%;
+  background: transparent;
+ }
+
+ .pa-cropper .cropper-line,
+ .pa-cropper .cropper-point,
+ .pa-cropper .cropper-dashed,
+ .pa-cropper .cropper-center {
+  display: none !important;
+ }
+
+ .pa-cropper-zoom {
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.25);
+  outline: none;
+ }
+
+ .pa-cropper-zoom::-webkit-slider-thumb {
+  width: 26px;
+  height: 26px;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+ }
+
+ .pa-cropper-zoom::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+ }
+
+ @media (max-width: 639px) {
+  .pa-cropper-stage {
+   max-height: 62dvh;
+  }
+ }
 </style>
 
 <script>
@@ -3844,6 +3907,13 @@ const userId = Astro.locals.user?.id ?? null;
  const avatarInput = document.getElementById('avatar-input') as HTMLInputElement;
  const cropperModal = document.getElementById('cropper-modal');
  const cropperContent = document.getElementById('cropper-content');
+ const cropperZoomInput = document.getElementById('cropper-zoom') as HTMLInputElement | null;
+ let cropperBaseZoom = 0;
+ cropperZoomInput?.addEventListener('input', () => {
+  const instance = (window as any)._cropperInstance;
+  if (!instance || !cropperBaseZoom) return;
+  instance.zoomTo(cropperBaseZoom * Number(cropperZoomInput.value || 1));
+ });
  const cropperImage = document.getElementById('cropper-image') as HTMLImageElement;
  const btnCloseCropper = document.getElementById('btn-close-cropper');
  const btnCancelCropper = document.getElementById('btn-cancel-cropper');
@@ -3999,16 +4069,34 @@ const userId = Astro.locals.user?.id ?? null;
  if(CropperJS) {
  cropper = new CropperJS(cropperImage, {
  aspectRatio: 1,
- viewMode: 1,
+ viewMode: 3,
  dragMode: 'move',
- autoCropArea: 1,
+ autoCropArea: 0.84,
  restore: false,
  guides: false,
  center: false,
  highlight: false,
- cropBoxMovable: true,
- cropBoxResizable: true,
+ background: false,
+ modal: true,
+ cropBoxMovable: false,
+ cropBoxResizable: false,
+ wheelZoomRatio: 0.08,
  toggleDragModeOnDblclick: false,
+ ready() {
+  const image = cropper?.getImageData?.();
+  cropperBaseZoom = image?.naturalWidth ? image.width / image.naturalWidth : 0;
+  if (cropperZoomInput) cropperZoomInput.value = '1';
+ },
+ zoom(event: any) {
+  if (!cropperBaseZoom || !cropperZoomInput) return;
+  const relative = event.detail.ratio / cropperBaseZoom;
+  if (relative < 1 || relative > 4) {
+   event.preventDefault();
+   cropper?.zoomTo(cropperBaseZoom * Math.min(4, Math.max(1, relative)));
+   return;
+  }
+  cropperZoomInput.value = String(relative);
+ },
  });
  (window as any)._cropperInstance = cropper;
  } else {

@@ -56,24 +56,13 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  </div>
  </div>
 
- <div id="loading-state" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse mt-4">
- <!-- Skeleton Cards -->
- {Array(6).fill('').map(() => (
- <div class="bg-surface border border-border rounded-2xl p-6 shadow-sm">
- <div class="flex items-center gap-4 mb-4">
- <div class="w-12 h-12 bg-neutral/20 rounded-full"></div>
- <div class="space-y-2 flex-1">
- <div class="h-4 bg-neutral/20 rounded w-3/4"></div>
- <div class="h-3 bg-neutral/20 rounded w-1/2"></div>
- </div>
- </div>
- <div class="h-10 bg-neutral/20 rounded w-full mb-2"></div>
- <div class="h-10 bg-neutral/20 rounded w-full"></div>
- </div>
+ <div id="loading-state" class="mt-1 grid grid-cols-2 gap-3 animate-pulse sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+ {Array(8).fill('').map(() => (
+ <div class="aspect-[4/5] rounded-[20px] bg-neutral/15"></div>
  ))}
  </div>
 
- <div id="equipo-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 hidden">
+ <div id="equipo-grid" class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 hidden">
  <!-- Los perfiles se inyectarÃ¡n aquÃ­ -->
  </div>
 
@@ -523,52 +512,36 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
 </main>
 
 <style is:global>
+ /* Equipo · tarjetas tipo póster (la cara llena la tarjeta, el nombre va sobre la foto) */
  .equipo-card {
   position: relative;
-  min-height: 340px;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
   isolation: isolate;
-  border: 1px solid rgb(var(--border-base));
-  border-radius: 1.75rem;
-  background: rgb(var(--bg-surface));
-  box-shadow: 0 10px 30px -22px rgb(15 23 42 / 0.42);
+  border-radius: 20px;
+  background: #1c1c1e;
+  box-shadow: 0 12px 28px -20px rgb(0 0 0 / 0.55);
   transition:
    opacity 0.5s ease,
    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-   border-color 0.3s ease,
    box-shadow 0.3s ease;
- }
-
- .equipo-card:focus-visible {
-  outline: 3px solid rgb(var(--color-brand) / 0.42);
-  outline-offset: 3px;
  }
 
  .equipo-card-media {
   position: absolute;
   z-index: 0;
-  top: 12px;
-  right: 12px;
-  left: 12px;
-  height: 150px;
+  inset: 0;
   overflow: hidden;
-  border: 1px solid rgb(var(--border-base) / 0.82);
-  border-radius: 1.25rem;
   background:
-   radial-gradient(circle at 30% 20%, rgb(var(--color-brand) / 0.22), transparent 52%),
-   linear-gradient(145deg, rgb(var(--bg-base)), rgb(var(--border-base) / 0.5));
-  transition:
-   inset 0.52s cubic-bezier(0.22, 1, 0.36, 1),
-   height 0.52s cubic-bezier(0.22, 1, 0.36, 1),
-   border-radius 0.52s cubic-bezier(0.22, 1, 0.36, 1),
-   transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+   radial-gradient(circle at 30% 20%, rgb(var(--color-action) / 0.55), transparent 60%),
+   linear-gradient(160deg, #3a3a3c, #1c1c1e);
  }
 
  .equipo-card-media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 28%;
+  object-position: center 22%;
   transform: scale(1.01);
   transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
  }
@@ -579,375 +552,282 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
   height: 100%;
   align-items: center;
   justify-content: center;
-  color: rgb(var(--color-brand));
-  font-size: 2.25rem;
-  font-weight: 900;
-  letter-spacing: -0.06em;
+  padding-bottom: 18%;
+  color: rgb(255 255 255 / 0.92);
+  font-size: clamp(2.2rem, 9vw, 3.4rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
  }
 
  .equipo-card-scrim {
   position: absolute;
   z-index: 1;
   inset: 0;
-  opacity: 0;
   pointer-events: none;
   background:
-   linear-gradient(180deg, rgb(2 6 23 / 0.02) 12%, rgb(2 6 23 / 0.24) 48%, rgb(2 6 23 / 0.92) 100%);
-  transition: opacity 0.38s ease;
+   linear-gradient(180deg, rgb(0 0 0 / 0.28) 0%, transparent 22%, transparent 48%, rgb(0 0 0 / 0.55) 72%, rgb(0 0 0 / 0.86) 100%);
  }
 
- .equipo-card-content {
+ /* Toda la tarjeta abre "Gestionar" */
+ .equipo-card-manage {
   position: absolute;
   z-index: 2;
-  top: 174px;
-  right: 18px;
-  bottom: 66px;
-  left: 18px;
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  transition:
-   top 0.48s cubic-bezier(0.22, 1, 0.36, 1),
-   bottom 0.48s cubic-bezier(0.22, 1, 0.36, 1),
-   transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  inset: 0;
+  width: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
  }
 
- .equipo-card-name {
-  overflow: hidden;
-  color: rgb(var(--text-base));
-  font-size: 1.08rem;
-  font-weight: 900;
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color 0.25s ease;
+ .equipo-card-manage:focus-visible {
+  outline: 3px solid rgb(var(--color-action));
+  outline-offset: -3px;
  }
 
- .equipo-card-contact {
+ .equipo-card-top {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  left: 10px;
   display: flex;
-  min-width: 0;
   align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.34rem;
-  color: rgb(var(--text-muted));
-  font-size: 0.74rem;
-  font-weight: 600;
-  transition: color 0.25s ease;
- }
-
- .equipo-card-email {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
- }
-
- .equipo-card-phone {
-  display: inline-flex;
-  width: 26px;
-  height: 26px;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgb(var(--border-base));
-  border-radius: 999px;
-  color: rgb(var(--color-action));
-  background: rgb(var(--bg-base) / 0.72);
-  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
- }
-
- .equipo-card-phone:hover {
-  transform: scale(1.06);
-  background: rgb(var(--color-action) / 0.12);
- }
-
- .equipo-card-meta {
-  display: flex;
-  min-width: 0;
-  align-items: flex-end;
   justify-content: space-between;
-  gap: 0.65rem;
-  margin-top: auto;
+  gap: 6px;
+  pointer-events: none;
  }
 
- .equipo-capabilities,
+ .equipo-card-top > * {
+  pointer-events: auto;
+ }
+
  .equipo-ministries {
   display: flex;
   min-width: 0;
-  align-items: center;
-  gap: 0.34rem;
  }
 
- .equipo-ministries {
-  flex: 1 1 auto;
-  justify-content: flex-end;
- }
-
- .equipo-capability {
+ .equipo-ministry-tag,
+ .equipo-ministry-empty {
   display: inline-flex;
-  width: 31px;
-  height: 31px;
-  flex: 0 0 auto;
+  max-width: 100%;
+  min-height: 22px;
   align-items: center;
-  justify-content: center;
-  border: 1px solid rgb(var(--border-base));
-  border-radius: 0.72rem;
-  color: rgb(var(--text-muted));
-  background: rgb(var(--bg-base) / 0.72);
-  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
- }
-
- .equipo-capability svg {
-  width: 15px;
-  height: 15px;
- }
-
- .equipo-capability--vocal {
-  width: auto;
-  max-width: 96px;
-  gap: 0.32rem;
-  padding: 0 0.48rem;
-  color: rgb(190 24 93);
-  border-color: rgb(244 114 182 / 0.28);
-  background: rgb(244 114 182 / 0.1);
- }
-
- .equipo-capability--vocal span {
+  gap: 5px;
+  padding: 0 8px;
   overflow: hidden;
-  font-size: 0.62rem;
-  font-weight: 900;
-  line-height: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
- }
-
- .equipo-capability--more {
-  color: rgb(var(--text-base));
-  font-size: 0.66rem;
-  font-weight: 900;
- }
-
- .equipo-capability-empty {
-  color: rgb(var(--text-muted));
-  font-size: 0.68rem;
-  font-weight: 700;
- }
-
- .equipo-ministry-tag {
-  display: inline-flex;
-  max-width: 88px;
-  min-height: 24px;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.2rem 0.5rem;
-  overflow: hidden;
-  border: 1px solid currentColor;
+  color: #fff;
   border-radius: 999px;
-  font-size: 0.59rem;
-  font-weight: 900;
+  background: rgb(0 0 0 / 0.32);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  font-size: 11px;
+  font-weight: 600;
   line-height: 1;
   text-overflow: ellipsis;
-  text-transform: uppercase;
   white-space: nowrap;
  }
 
  .equipo-ministry-tag::before {
-  content: '';
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   flex: 0 0 auto;
+  content: '';
   border-radius: 999px;
   background: currentColor;
  }
 
- .equipo-ministry-tag--general {
-  color: rgb(5 150 105);
-  background: rgb(16 185 129 / 0.08);
+ .equipo-ministry-tag--general::before {
+  background: #34c759;
  }
 
- .equipo-ministry-tag--youth {
-  color: rgb(2 132 199);
-  background: rgb(14 165 233 / 0.08);
+ .equipo-ministry-tag--youth::before {
+  background: #64d2ff;
  }
 
  .equipo-ministry-empty {
-  color: rgb(var(--text-muted));
-  font-size: 0.64rem;
-  font-weight: 700;
+  color: rgb(255 255 255 / 0.8);
  }
 
- .equipo-card-actions {
+ .equipo-card-delete {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.32);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transition: background-color 0.2s ease;
+ }
+
+ .equipo-card-delete:hover {
+  background: rgb(255 59 48 / 0.85);
+ }
+
+ .equipo-card-content {
   position: absolute;
   z-index: 3;
   right: 12px;
   bottom: 12px;
   left: 12px;
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  min-width: 0;
+  flex-direction: column;
+  pointer-events: none;
  }
 
- .equipo-card-manage,
- .equipo-card-delete {
+ .equipo-card-name {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.35);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+ }
+
+ .equipo-card-email {
+  display: none;
+  min-width: 0;
+  margin-top: 2px;
+  overflow: hidden;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+ }
+
+ .equipo-card-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 8px;
+ }
+
+ .equipo-capabilities {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+ }
+
+ .equipo-capability {
   display: inline-flex;
-  min-height: 43px;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgb(var(--border-base));
-  border-radius: 0.9rem;
-  font-size: 0.74rem;
-  font-weight: 900;
-  transition: transform 0.2s ease, background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+  color: #fff;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
  }
 
- .equipo-card-manage {
-  flex: 1 1 auto;
-  gap: 0.45rem;
-  color: rgb(var(--text-base));
-  background: rgb(var(--bg-base) / 0.78);
+ .equipo-capability svg {
+  width: 13px;
+  height: 13px;
  }
 
- .equipo-card-delete {
-  width: 43px;
-  flex: 0 0 43px;
-  color: rgb(225 29 72);
-  border-color: rgb(244 63 94 / 0.18);
-  background: rgb(244 63 94 / 0.07);
+ .equipo-capability--vocal {
+  width: auto;
+  max-width: 92px;
+  gap: 4px;
+  padding: 0 8px 0 7px;
  }
 
- .equipo-card-manage:hover,
- .equipo-card-delete:hover {
-  transform: translateY(-1px);
+ .equipo-capability--vocal span {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
  }
 
- .equipo-card-manage:focus-visible,
- .equipo-card-delete:focus-visible,
- .equipo-card-phone:focus-visible {
-  outline: 2px solid rgb(var(--color-brand));
+ .equipo-capability--more {
+  font-size: 11px;
+  font-weight: 700;
+ }
+
+ .equipo-capability-empty {
+  display: none;
+ }
+
+ .equipo-card-phone {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border-radius: 999px;
+  background: #34c759;
+  box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.5);
+  pointer-events: auto;
+  transition: transform 0.2s ease;
+ }
+
+ .equipo-card-phone:active {
+  transform: scale(0.94);
+ }
+
+ .equipo-card-phone:focus-visible,
+ .equipo-card-delete:focus-visible {
+  outline: 2px solid #fff;
   outline-offset: 2px;
  }
 
- html.dark .equipo-capability--vocal {
-  color: rgb(251 207 232);
- }
-
- html.dark .equipo-ministry-tag--general {
-  color: rgb(110 231 183);
- }
-
- html.dark .equipo-ministry-tag--youth {
-  color: rgb(125 211 252);
- }
-
- @media (hover: hover) and (pointer: fine) and (min-width: 768px) {
-  .equipo-card:hover,
-  .equipo-card:focus-visible {
-   transform: translateY(-5px);
-   border-color: rgb(255 255 255 / 0.8);
-   box-shadow: 0 24px 52px -24px rgb(15 23 42 / 0.72);
+ @media (min-width: 768px) {
+  .equipo-card-name {
+   font-size: 19px;
   }
 
-  .equipo-card:hover .equipo-card-media,
-  .equipo-card:focus-visible .equipo-card-media {
-   inset: 0;
-   height: 100%;
-   border-color: transparent;
-   border-radius: inherit;
-  }
-
-  .equipo-card:hover .equipo-card-media img,
-  .equipo-card:focus-visible .equipo-card-media img {
-   transform: scale(1.075);
-  }
-
-  .equipo-card:hover .equipo-card-scrim,
-  .equipo-card:focus-visible .equipo-card-scrim {
-   opacity: 1;
-  }
-
-  .equipo-card:hover .equipo-card-content,
-  .equipo-card:focus-visible .equipo-card-content {
-   top: auto;
-   bottom: 68px;
-   transform: translateY(0);
-  }
-
-  .equipo-card:hover .equipo-card-name,
-  .equipo-card:focus-visible .equipo-card-name {
-   color: white;
-   text-shadow: 0 1px 12px rgb(0 0 0 / 0.34);
-  }
-
-  .equipo-card:hover .equipo-card-contact,
-  .equipo-card:focus-visible .equipo-card-contact {
-   color: rgb(255 255 255 / 0.78);
-  }
-
-  .equipo-card:hover .equipo-card-phone,
-  .equipo-card:focus-visible .equipo-card-phone,
-  .equipo-card:hover .equipo-capability,
-  .equipo-card:focus-visible .equipo-capability {
-   color: white;
-   border-color: rgb(255 255 255 / 0.25);
-   background: rgb(255 255 255 / 0.14);
-   backdrop-filter: blur(14px);
-  }
-
-  .equipo-card:hover .equipo-capability--vocal,
-  .equipo-card:focus-visible .equipo-capability--vocal {
-   color: rgb(255 228 240);
-  }
-
-  .equipo-card:hover .equipo-ministry-tag,
-  .equipo-card:focus-visible .equipo-ministry-tag {
-   color: white;
-   border-color: rgb(255 255 255 / 0.3);
-   background: rgb(15 23 42 / 0.34);
-   backdrop-filter: blur(14px);
-  }
-
-  .equipo-card:hover .equipo-ministry-empty,
-  .equipo-card:focus-visible .equipo-ministry-empty,
-  .equipo-card:hover .equipo-capability-empty,
-  .equipo-card:focus-visible .equipo-capability-empty {
-   color: rgb(255 255 255 / 0.7);
-  }
-
-  .equipo-card:hover .equipo-card-manage,
-  .equipo-card:focus-visible .equipo-card-manage {
-   color: rgb(15 23 42);
-   border-color: rgb(255 255 255 / 0.7);
-   background: rgb(255 255 255 / 0.9);
-   box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.8);
-   backdrop-filter: blur(12px);
-  }
-
-  .equipo-card:hover .equipo-card-delete,
-  .equipo-card:focus-visible .equipo-card-delete {
-   color: rgb(255 228 230);
-   border-color: rgb(255 255 255 / 0.24);
-   background: rgb(127 29 29 / 0.52);
-   backdrop-filter: blur(12px);
-  }
- }
-
- @media (max-width: 767px) {
-  /* En el celular la foto es más alta para que se vea la cara completa, no solo los ojos. */
-  .equipo-card {
-   min-height: 392px;
-  }
-
-  .equipo-card-media {
-   height: 210px;
-  }
-
-  .equipo-card-media img {
-   object-position: center 22%;
+  .equipo-card-email {
+   display: block;
   }
 
   .equipo-card-content {
-   top: 234px;
+   right: 14px;
+   bottom: 14px;
+   left: 14px;
+  }
+ }
+
+ @media (hover: hover) and (pointer: fine) {
+  .equipo-card:hover,
+  .equipo-card:focus-within {
+   transform: translateY(-4px);
+   box-shadow: 0 24px 48px -24px rgb(0 0 0 / 0.7);
+  }
+
+  .equipo-card:hover .equipo-card-media img,
+  .equipo-card:focus-within .equipo-card-media img {
+   transform: scale(1.06);
+  }
+ }
+
+ @media (max-width: 379px) {
+  .equipo-capability--vocal span {
+   display: none;
+  }
+
+  .equipo-capability--vocal {
+   width: 26px;
+   padding: 0;
   }
  }
 
@@ -2453,7 +2333,6 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  
  const article = document.createElement('article');
  article.className = 'equipo-card opacity-0 translate-y-4';
- article.tabIndex = 0;
  article.setAttribute('aria-label', `Integrante: ${p.nombre}`);
  
  // Generar Toggles HTML para cada Rol
@@ -2604,32 +2483,26 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  : `<div class="equipo-card-initials">${escapeHtml(iniciales)}</div>`}
  </div>
  <div class="equipo-card-scrim" aria-hidden="true"></div>
+ <button type="button" class="btn-editar-roles equipo-card-manage" data-perfil="${p.id}" data-nombre="${escapeHtml(p.nombre)}" aria-label="Gestionar a ${escapeHtml(p.nombre)}"></button>
+ <div class="equipo-card-top">
+ <div class="equipo-ministries">${ministryHTML}</div>
+ ${isGlobalAdmin ? `<button type="button" class="btn-eliminar-perfil equipo-card-delete" data-perfil="${p.id}" data-nombre="${escapeHtml(p.nombre)}" title="Retirar o eliminar" aria-label="Administrar presencia de ${escapeHtml(p.nombre)} en el equipo">
+ <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+ </button>` : ''}
+ </div>
  <div class="equipo-card-content">
  <h3 class="equipo-card-name" title="${escapeHtml(p.nombre)}">${escapeHtml(p.nombre)}</h3>
- <div class="equipo-card-contact">
  <span class="equipo-card-email" title="${escapeHtml(p.email)}">${escapeHtml(p.email)}</span>
+ <div class="equipo-card-meta">
+ <div class="equipo-capabilities" aria-label="Capacidades musicales">${capabilitiesHTML}</div>
  ${telefono ? `
  <a href="${escapeHtml(telefonoHref)}" class="equipo-card-phone" title="Llamar a ${escapeHtml(p.nombre)}" aria-label="Llamar a ${escapeHtml(p.nombre)}">
- <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.32 1.77.57 2.61a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.47-1.14a2 2 0 0 1 2.11-.45c.84.25 1.71.45 2.61.57A2 2 0 0 1 22 16.92Z"/></svg>
+ <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.32 1.77.57 2.61a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.47-1.14a2 2 0 0 1 2.11-.45c.84.25 1.71.45 2.61.57A2 2 0 0 1 22 16.92Z"/></svg>
  </a>
  ` : ''}
  </div>
- <div class="equipo-card-meta">
- <div class="equipo-capabilities" aria-label="Capacidades musicales">${capabilitiesHTML}</div>
- <div class="equipo-ministries">${ministryHTML}</div>
- </div>
  </div>
 
- <div class="equipo-card-actions">
- <button type="button" class="btn-editar-roles equipo-card-manage" data-perfil="${p.id}" data-nombre="${escapeHtml(p.nombre)}">
- <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
- Gestionar
- </button>
- ${isGlobalAdmin ? `<button type="button" class="btn-eliminar-perfil equipo-card-delete" data-perfil="${p.id}" data-nombre="${escapeHtml(p.nombre)}" title="Retirar o eliminar" aria-label="Administrar presencia de ${escapeHtml(p.nombre)} en el equipo">
- <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
- </button>` : ''}
- </div>
- 
  <!-- Virtual Hidden DOM para Modal Builder -->
  <div class="hidden raw-toggles-data" id="raw-toggles-${p.id}">
  ${togglesHTML}
