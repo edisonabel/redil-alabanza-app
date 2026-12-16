@@ -5,6 +5,7 @@ import ProPlayerGlobal from '../components/ProPlayerGlobal.astro';
 import VocesModalGlobal from '../components/VocesModalGlobal.astro';
 import EnsayoGlobal from '../components/EnsayoGlobal.astro';
 import AuthSessionBridge from '../components/AuthSessionBridge.astro';
+import TutorialHelp from '../components/TutorialHelp.astro';
 import { getBrandingConfig, invalidarCacheBranding } from '../lib/branding';
 import { ClientRouter } from 'astro:transitions';
 
@@ -996,5 +997,6 @@ const themeColors = brandingData;
     }
   })();
  </script>
+  <TutorialHelp />
 </body>
 </html>

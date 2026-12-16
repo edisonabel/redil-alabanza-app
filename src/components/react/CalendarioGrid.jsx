@@ -1405,6 +1405,8 @@ export default function CalendarioGrid({
                         Calendario
                     </button>
                 </div>
+                <span className="flex-1 max-md:hidden" />
+                <button type="button" hidden data-tutorial-help="PROG" data-tutorial-label="Programación" aria-label="Ver tutoriales de Programación" className="tutorial-help-btn ml-3">?</button>
             </div>
 
             {/* MAIN CONTENT AREA */}

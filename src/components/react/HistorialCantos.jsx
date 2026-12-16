@@ -302,7 +302,10 @@ export default function HistorialCantos({ recentServices = [], topSongs = [], me
     return (
         <div className="text-content">
             <header>
-                <h1 className="text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">Servicios pasados</h1>
+                <div className="flex items-center justify-between gap-3">
+                    <h1 className="text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">Servicios pasados</h1>
+                    <button type="button" hidden data-tutorial-help="HIST" data-tutorial-label="Servicios pasados" aria-label="Ver tutoriales de Servicios pasados" className="tutorial-help-btn">?</button>
+                </div>
                 <p className="mt-0.5 text-[15px] text-content-muted">
                     {servicesCount} servicio{servicesCount === 1 ? '' : 's'} · {songsCount} canci{songsCount === 1 ? 'ón' : 'ones'}
                 </p>

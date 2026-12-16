@@ -1,0 +1,20 @@
+---
+// Botón «?» de una pantalla: abre sus tutoriales en video. Queda oculto hasta que haya videos
+// (los administradores lo ven siempre, para poder subirlos). `screens` son códigos de pantalla
+// de src/data/tutorials.js, separados por comas: "REP,PLAY".
+interface Props {
+  screens: string;
+  label?: string;
+  class?: string;
+}
+const { screens, label = 'esta pantalla', class: className = '' } = Astro.props;
+---
+
+<button
+  type="button"
+  data-tutorial-help={screens}
+  data-tutorial-label={label}
+  aria-label={`Ver tutoriales de ${label}`}
+  class:list={['tutorial-help-btn', className]}
+  hidden
+>?</button>

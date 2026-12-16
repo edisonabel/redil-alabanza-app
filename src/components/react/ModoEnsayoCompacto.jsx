@@ -4117,6 +4117,7 @@ export default function ModoEnsayoCompacto({
                 {currentSongBpm || '--'}
               </span>
             </button>
+            <button type="button" hidden data-tutorial-help="CAN" data-tutorial-label="la canción" aria-label="Ver tutoriales de la canción" className="tutorial-help-btn !h-10 !w-10 !rounded-2xl">?</button>
             <div className="relative shrink-0">
               <button
                 type="button"

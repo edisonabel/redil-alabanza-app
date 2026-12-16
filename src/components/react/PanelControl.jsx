@@ -528,7 +528,10 @@ export default function PanelControl({ data }) {
   return (
     <div className="mx-auto max-w-6xl">
       <header>
-        <h1 className="mt-2 text-[34px] font-extrabold leading-tight tracking-[-0.03em] text-content">Estadísticas</h1>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <h1 className="text-[34px] font-extrabold leading-tight tracking-[-0.03em] text-content">Estadísticas</h1>
+          <button type="button" hidden data-tutorial-help="EST" data-tutorial-label="Estadísticas" aria-label="Ver tutoriales de Estadísticas" className="tutorial-help-btn">?</button>
+        </div>
         <p className="mt-0.5 text-[15px] text-content-muted">{data?.header?.helper}</p>
       </header>
 

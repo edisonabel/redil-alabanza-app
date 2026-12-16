@@ -1828,9 +1828,12 @@ export default function EnsayoHub({
                 Setlist de ensayo
               </p>
             )}
-            <h1 className="text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">
-              {displayContextTitle}
-            </h1>
+            <div className="flex items-start justify-between gap-3">
+              <h1 className="min-w-0 text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">
+                {displayContextTitle}
+              </h1>
+              <button type="button" hidden data-tutorial-help="ENS,MON" data-tutorial-label="el ensayo" aria-label="Ver tutoriales de el ensayo" className="tutorial-help-btn mt-2">?</button>
+            </div>
             {displayContextPreacher && (
               <p className="mt-0.5 text-[15px] text-content-muted">
                 {displayContextPreacher}

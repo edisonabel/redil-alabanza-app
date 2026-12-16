@@ -1,4 +1,5 @@
 ---
+import HelpButton from '../../components/HelpButton.astro';
 import Layout from '../../layouts/Layout.astro';
 import ChordProPrintWorkspace from '../../components/react/ChordProPrintWorkspace';
 import { createClient } from '@supabase/supabase-js';
@@ -229,7 +230,10 @@ if (requestedSongId) {
         Repertorio
       </a>
     </div>
-    <h1 class="mt-1 text-[30px] font-extrabold leading-tight tracking-[-0.03em] text-content lg:text-[34px]">Imprimir</h1>
+    <div class="mt-1 flex items-center justify-between gap-3">
+      <h1 class="text-[30px] font-extrabold leading-tight tracking-[-0.03em] text-content lg:text-[34px]">Imprimir</h1>
+      <HelpButton screens="IMP" label="Imprimir" />
+    </div>
   </header>
 
   {initialSong ? (

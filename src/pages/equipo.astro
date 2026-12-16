@@ -1,4 +1,5 @@
 ---
+import HelpButton from '../components/HelpButton.astro';
 import Layout from '../layouts/Layout.astro';
 import { VOCAL_RANGE_OPTIONS } from '../lib/ministry-config.js';
 
@@ -14,7 +15,7 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
 <Layout title="Gestion de Equipo - Redil">
  <header class="mx-auto flex w-full max-w-6xl items-end justify-between gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:px-6 md:pt-6 lg:px-8">
  <div class="min-w-0 pr-14 md:pr-0">
- <h1 class="text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">Equipo</h1>
+ <h1 class="flex items-center gap-3 text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">Equipo <HelpButton screens="EQ" label="Equipo" /></h1>
  <span id="equipos-counter-top" class="hidden text-[15px] text-content-muted">0 de 10 equipos</span>
  </div>
  <div class="flex items-center gap-3">

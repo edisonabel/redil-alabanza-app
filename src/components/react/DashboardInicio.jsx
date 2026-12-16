@@ -434,7 +434,10 @@ const DashboardInicio = ({
                     </a>
                 </div>
                 <p className="text-[13px] font-semibold uppercase tracking-[0.04em] text-content-muted">{fechaHoyCapitalizada}</p>
-                <h1 className="mt-0.5 text-[34px] font-extrabold leading-tight tracking-[-0.03em] text-content">Hola, {nombre}</h1>
+                <div className="mt-0.5 flex items-center justify-between gap-3">
+                    <h1 className="text-[34px] font-extrabold leading-tight tracking-[-0.03em] text-content">Hola, {nombre}</h1>
+                    <button type="button" hidden data-tutorial-help="PP,INI" data-tutorial-label="Inicio" aria-label="Ver tutoriales de Inicio" className="tutorial-help-btn">?</button>
+                </div>
             </header>
 
             <section className="flex flex-col gap-3" data-tour="assignments">

@@ -1,4 +1,5 @@
 ---
+import HelpButton from '../components/HelpButton.astro';
 import Layout from '../layouts/Layout.astro';
 import { createSupabaseUserClient } from '../lib/server/supabase-user-client.js';
 import PanelBranding from '../components/react/PanelBranding.jsx';
@@ -41,6 +42,7 @@ const settingsGridStyle = `grid-template-columns: repeat(${settingsStepCount}, m
             <span>Trabaja cada &aacute;rea por separado.</span>
           </div>
           <span class="settings-wizard-access-badge">{isAdmin ? 'Administrador' : 'Operaciones'}</span>
+          <HelpButton screens="CONF" label="Configuración" />
         </div>
       </header>
 

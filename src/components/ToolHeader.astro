@@ -1,4 +1,5 @@
 ---
+import HelpButton from './HelpButton.astro';
 // Encabezado común de las herramientas: volver a Herramientas y título grande.
 interface Props {
   title: string;
@@ -6,6 +7,8 @@ interface Props {
   backHref?: string;
   backLabel?: string;
   class?: string;
+  /** Códigos de pantalla de src/data/tutorials.js para el botón «?» (por ejemplo "MET"). */
+  help?: string;
 }
 const {
   title,
@@ -13,6 +16,7 @@ const {
   backHref = '/herramientas',
   backLabel = 'Herramientas',
   class: className = '',
+  help,
 } = Astro.props;
 ---
 
@@ -21,7 +25,10 @@ const {
     <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
     {backLabel}
   </a>
-  <h1 class="mt-0.5 text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">{title}</h1>
+  <div class="mt-0.5 flex items-center justify-between gap-3">
+    <h1 class="text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">{title}</h1>
+    {help && <HelpButton screens={help} label={title} />}
+  </div>
   {subtitle && <p class="mt-0.5 text-[15px] text-content-muted">{subtitle}</p>}
   <slot />
 </header>

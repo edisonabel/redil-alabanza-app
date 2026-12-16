@@ -1,4 +1,5 @@
 ---
+import HelpButton from '../components/HelpButton.astro';
 import ScriptureFilter from '../components/ScriptureFilter.astro';
 import { splitThemes, parsePassage } from '../utils/songScripture.js';
 import Layout from '../layouts/Layout.astro';
@@ -160,6 +161,7 @@ const firstTourResourcesId =
    <span>Filtros</span>
    <span id="activeFiltersBadge" class="hidden min-w-[18px] rounded-full bg-action px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">0</span>
   </button>
+  <HelpButton screens="REP,PLAY" label="Repertorio" class="mr-0.5" />
  </div>
 
  <div id="advancedFilters" class:list={["repertorio-advanced-filters mt-0 md:grid md:gap-3", showSinFiltrosLibrary ? "md:grid-cols-5" : "md:grid-cols-4"]} data-open="false" inert>
