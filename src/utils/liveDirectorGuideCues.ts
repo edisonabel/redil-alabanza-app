@@ -10,6 +10,9 @@ const aliases: Record<string, string> = {
   'sube intensidad': 'build', pausa: 'break', corte: 'break', 'entra bateria': 'drums in', 'toda la banda': 'all in',
   'sube tono': 'key change up', 'baja tono': 'key change down', suave: 'softly', 'a capela': 'a capella',
   'final grande': 'big ending', teclado: 'keys', bajo: 'bass', bateria: 'drums', guitarra: 'guitar',
+  // Voces de Multitracks.com (las más largas ganan: «Guitarra acústica» no es «Guitarra»).
+  'cambio de clave': 'key change', 'cambio de tono': 'key change', fuerte: 'loud', 'sale bateria': 'drums out', 'sale la bateria': 'drums out',
+  'todos juntos': 'all together', 'una vez mas': 'one more time', 'guitarra acustica': 'acoustic guitar', 'guitarra electrica': 'electric guitar',
 };
 // Formas de escribir que nombran la misma sección: «Verso 1a» y «Verso 1 y 2» son Verso 1; «Coro A 1» es
 // Coro 1; «Puente b» es Puente.

@@ -10,16 +10,22 @@ export type GuideManifestAsset = { key: string; label: string; kind?: GuideCueKi
 export type GuideSectionType = { key: string; label: string; numbered: boolean; kind: GuideCueKind };
 
 const ORDER: Record<GuideCueKind, string[]> = {
-  section: ['intro', 'verso', 'pre-coro', 'coro', 'post-coro', 'puente', 'interludio', 'instrumental', 'solo', 'rap', 'vamp',
+  section: ['intro', 'verso', 'pre-coro', 'coro', 'coro-fuerte', 'coro-suave', 'post-coro', 'puente', 'puente-fuerte', 'puente-suave',
+    'interludio', 'instrumental', 'solo', 'solo-bateria', 'solo-guitarra', 'solo-teclado', 'rap', 'vamp',
     'refrain', 'exhortation', 'repetir', 'outro', 'ending'],
-  instruction: ['build', 'baja-intensidad', 'break', 'hits', 'drums-in', 'all-in', 'key-change-up', 'key-change-down', 'softly', 'a-capella',
-    'swell', 'big-ending', 'hold', 'last-time', 'keys', 'bass', 'drums', 'guitar'],
+  instruction: ['build', 'baja-intensidad', 'loud', 'softly', 'break', 'hits', 'drums-in', 'drums-out', 'all-in', 'all-together',
+    'key-change', 'key-change-up', 'key-change-down', 'a-capella', 'swell', 'big-ending', 'hold', 'last-time', 'one-more-time',
+    'keys', 'piano', 'bass', 'drums', 'guitar', 'acoustic-guitar', 'electric-guitar'],
 };
 const LABELS: Record<string, string> = {
   'pre-coro': 'Pre-coro', 'post-coro': 'Post-coro', 'baja-intensidad': 'Baja intensidad', refrain: 'Estribillo',
   exhortation: 'Exhortación', ending: 'Final', build: 'Sube intensidad', break: 'Pausa', 'drums-in': 'Entra batería',
   'all-in': 'Toda la banda', 'key-change-up': 'Sube tono', 'key-change-down': 'Baja tono', softly: 'Suave', 'a-capella': 'A capella',
   hits: 'Hits', swell: 'Swell', 'big-ending': 'Final grande', hold: 'Sostener', 'last-time': 'Última vez', keys: 'Teclado', bass: 'Bajo', drums: 'Batería', guitar: 'Guitarra',
+  'coro-fuerte': 'Coro fuerte', 'coro-suave': 'Coro suave', 'puente-fuerte': 'Puente fuerte', 'puente-suave': 'Puente suave',
+  'solo-bateria': 'Solo batería', 'solo-guitarra': 'Solo guitarra', 'solo-teclado': 'Solo teclado',
+  'key-change': 'Cambio de clave', loud: 'Fuerte', 'drums-out': 'Sale batería', 'all-together': 'Todos juntos',
+  'one-more-time': 'Una vez más', piano: 'Piano', 'acoustic-guitar': 'Guitarra acústica', 'electric-guitar': 'Guitarra eléctrica',
 };
 
 /** Instruction buttons for the live controls: same order and wording as the REAPER helper. */
