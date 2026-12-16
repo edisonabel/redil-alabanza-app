@@ -3,7 +3,7 @@
 // El dibujo se movió tal cual desde LiveDirectorView.tsx.
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Headphones, Map as MapIcon, Megaphone, X } from 'lucide-react';
+import { ArrowRight, Headphones, Hourglass, Map as MapIcon, Megaphone, X } from 'lucide-react';
 import type { useLiveDirectorDynamicGuide } from '../../../hooks/useLiveDirectorDynamicGuide';
 import type { JumpSection, SectionJumpController } from '../../../hooks/useLiveDirectorSectionJump';
 import { GUIDE_INSTRUCTION_OPTIONS } from '../../../utils/guideSectionCatalog';
@@ -29,6 +29,7 @@ export function LiveDirectorSectionBar({
   showSectionMap,
   offsetButtonRef,
   onArmSection,
+  onCountIntoSection,
   onInstructionMenuChange,
   onRetryGuide,
   onOffsetClick,
@@ -50,6 +51,8 @@ export function LiveDirectorSectionBar({
   showSectionMap: boolean;
   offsetButtonRef: RefObject<HTMLButtonElement | null>;
   onArmSection: (sectionId: string) => void;
+  /** «Parar y contar» (solo con mapa de REAPER): detiene la canción, cuenta y entra en la sección. */
+  onCountIntoSection?: (sectionId: string) => void;
   onInstructionMenuChange: Dispatch<SetStateAction<InstructionMenuAnchor>>;
   onRetryGuide: () => void;
   onOffsetClick: () => void;
@@ -68,7 +71,10 @@ export function LiveDirectorSectionBar({
           </span>
           <button type="button" aria-label="Cancelar salto de sección" onClick={sectionJump.cancel} className="flex h-8 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-white/5"><X size={14}/></button>
         </span> : sectionJump.repeat ? <span role="status" title={sectionJump.notice} className="min-w-0 truncate text-cyan-100/70">{sectionJump.repeat.exitRequested ? 'Sale al terminar' : sectionJump.preparation === 'preparing' ? 'Preparando…' : `× ${sectionJump.repeat.completed}`}</span>
-        : selectedJumpSection && isPlaying && selectedJumpSection.id !== activeSection?.id ? <span className="flex min-w-0 items-center gap-1 text-white/65"><span className="truncate">{selectedJumpSection.name}</span><button type="button" aria-label="Armar salto" title="Armar salto al terminar la sección actual" onClick={() => onArmSection(selectedJumpSection.id)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-cyan-100 hover:bg-white/5"><ArrowRight size={17}/></button></span>
+        : selectedJumpSection && isPlaying && (selectedJumpSection.id !== activeSection?.id || onCountIntoSection) ? <span className="flex min-w-0 items-center gap-1 text-white/65"><span className="truncate">{selectedJumpSection.name}</span>
+          {selectedJumpSection.id !== activeSection?.id && <button type="button" aria-label="Armar salto" title="Armar salto al terminar la sección actual" onClick={() => onArmSection(selectedJumpSection.id)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-cyan-100 hover:bg-white/5"><ArrowRight size={17}/></button>}
+          {onCountIntoSection && <button type="button" data-live-director-control="count-into-section" aria-label={`Parar y contar hacia ${selectedJumpSection.name}`} aria-keyshortcuts="Shift+Enter" title="Parar ya, contar al tempo y entrar justo al inicio de la sección · Shift+Enter" onClick={() => onCountIntoSection(selectedJumpSection.id)} className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-amber-200/30 px-2 text-[11px] font-semibold text-amber-100 hover:bg-amber-200/10"><Hourglass size={14}/>Parar y contar</button>}
+        </span>
         : null}
         <span className="flex-1"/>
         {dynamicGuide.nextInstruction && <span data-live-director-control="next-instruction" title="Próxima instrucción de la guía" className="min-w-0 truncate text-[10px] text-white/50">Próx. instrucción · <span className="text-white/75">{dynamicGuide.nextInstruction.name}</span></span>}

@@ -5,11 +5,11 @@ import { clamp } from '../../../utils/liveDirectorTimeFormat';
 
 export function LiveDirectorEntryCountOverlay({ songTitle, entryCount }: {
   songTitle: string;
-  entryCount: { beat: number | 'ENTRA' | null; pending: boolean; notice: string; cancel: () => void };
+  entryCount: { beat: number | 'ENTRA' | null; pending: boolean; notice: string; target?: string | null; cancel: () => void };
 }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-[79] flex flex-col items-center justify-center bg-black/45 px-5 text-center" data-live-entry-count={entryCount.beat}>
-      <p className="text-sm font-bold uppercase tracking-[0.18em] text-amber-100">Entrada · {songTitle}</p>
+      <p className="text-sm font-bold uppercase tracking-[0.18em] text-amber-100">Entrada · {entryCount.target ?? songTitle}</p>
       <div aria-hidden="true" className="text-[clamp(5rem,min(24vw,42vh),20rem)] font-bold leading-none tabular-nums text-amber-100">{entryCount.beat}</div>
       <p className="sr-only" role="status">Entrada: {entryCount.beat}</p>
       {entryCount.notice && <p className="mt-2 text-sm text-white/75">{entryCount.notice}</p>}

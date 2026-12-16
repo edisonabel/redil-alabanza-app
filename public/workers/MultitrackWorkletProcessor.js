@@ -34,6 +34,7 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
     super();
 
     this.playing = false;
+    this.pendingStartFrame = null;
     this.tracks = [];
     this.trackCount = 0;
     this.meterLevels = new Float32Array(0);
@@ -444,6 +445,9 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
       this.fadeInTotalFrames = SEEK_RESUME_FADE_FRAMES;
       this.fadeInFramesRemaining = message.playing === true ? SEEK_RESUME_FADE_FRAMES : 0;
       this.playing = !!message.playing;
+      // Arranque agendado (cuenta de entrada): suena desde el bloque más cercano a ese cuadro del reloj de audio.
+      this.pendingStartFrame = message.playing === true && typeof message.startAtFrame === 'number' && Number.isFinite(message.startAtFrame)
+        ? message.startAtFrame : null;
       this.writeTelemetrySnapshot(positionSeconds);
       this.postTransportDebug();
       return;
@@ -460,6 +464,7 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
     }
 
     if (type === 'transport') {
+      this.pendingStartFrame = null;
       if (typeof message.positionSeconds === 'number' && Number.isFinite(message.positionSeconds)) {
         this.telemetryBaseSeconds = Math.max(0, message.positionSeconds);
         this.telemetryBaseRenderedFrames = this.renderedFrames;
@@ -478,6 +483,7 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
     }
 
     if (type === 'PLAY') {
+      this.pendingStartFrame = null;
       this.telemetryBaseSeconds = this.getTelemetryPositionSeconds();
       this.telemetryBaseRenderedFrames = this.renderedFrames;
       this.playing = true;
@@ -486,6 +492,7 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
     }
 
     if (type === 'PAUSE') {
+      this.pendingStartFrame = null;
       this.telemetryBaseSeconds = this.getTelemetryPositionSeconds();
       this.telemetryBaseRenderedFrames = this.renderedFrames;
       this.playing = false;
@@ -1164,6 +1171,13 @@ class MultitrackWorkletProcessor extends AudioWorkletProcessor {
 
     if (!this.playing || this.readingBlocked) {
       return true;
+    }
+
+    if (this.pendingStartFrame !== null) {
+      // Hasta el bloque agendado no avanza nada: ni la lectura ni la posición. Se redondea al bloque más
+      // cercano (±1,3 ms a 48 kHz), así la canción no adelanta ni atrasa su «1».
+      if (typeof currentFrame === 'number' && this.pendingStartFrame - currentFrame >= frameCount / 2) return true;
+      this.pendingStartFrame = null;
     }
 
     if (this.musicMeterEnabled) { this.musicMeterLeft.fill(0); this.musicMeterRight.fill(0); }

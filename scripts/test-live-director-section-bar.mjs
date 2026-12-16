@@ -22,7 +22,7 @@ assert.equal(view.split(START).length, 2);
 const block = view.split(START)[1].split(END)[0];
 assert.ok(block.length < 12000, 'solo la barra');
 const scope = ['experimentalTools', 'isPlaying', 'activeSection', 'selectedJumpSection', 'resolvedSections', 'activeTracks', 'sectionJump', 'dynamicGuide', 'instructionMenuAnchor', 'eventAdvance', 'arrangementEntries',
-  'arrangement', 'sectionLaneMinimapSegments', 'showSectionMap', 'offsetButtonRef', 'armSectionFromTimeline', 'setInstructionMenuAnchor', 'setGuideRetryKey', 'showOffsetModal', 'handleCloseOffsetModal',
+  'arrangement', 'sectionLaneMinimapSegments', 'showSectionMap', 'offsetButtonRef', 'armSectionFromTimeline', 'sectionCountEnabled', 'countIntoSectionFromTimeline', 'setInstructionMenuAnchor', 'setGuideRetryKey', 'showOffsetModal', 'handleCloseOffsetModal',
   'handleOpenOffsetModal', 'toggleSectionMap'];
 const { outputFiles } = buildSync({
   stdin: {
@@ -51,6 +51,8 @@ const base = {
   experimentalTools: true, isPlaying: false, activeSection: verse, selectedJumpSection: null, resolvedSections: [verse, chorus, verse], activeTracks: [1, 2, 3, 4, 5], sectionJump: jump, dynamicGuide: guide,
   instructionMenuAnchor: null, eventAdvance: { notice: '' }, arrangementEntries: null, arrangement: { index: 0, notice: '' }, sectionLaneMinimapSegments: [{}], showSectionMap: false, offsetButtonRef,
   armSectionFromTimeline: note('armar'),
+  // Sin mapa de REAPER no hay «Parar y contar»: la barra queda igual que antes.
+  sectionCountEnabled: false, countIntoSectionFromTimeline: note('parar y contar'),
   // Los cambios que dependen del valor anterior se anotan con lo que harían cerrado y abierto.
   setInstructionMenuAnchor: (value) => { log.push(['menú', typeof value === 'function' ? [value(null), value({ top: 1, right: 1 })] : value]); },
   setGuideRetryKey: (value) => { log.push(['reintentar', value(4)]); },

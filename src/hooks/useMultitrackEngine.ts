@@ -85,6 +85,11 @@ export type UseMultitrackEngineReturn = {
     options: { rehearsalId: string; songIds: string[]; onProgress?: (progress: DeviceDownloadProgress) => void },
   ) => { completion: Promise<DeviceDownloadResult>; cancel: () => void };
   scheduleSectionEnd?: (endSeconds: number) => { completion: Promise<boolean>; cancel: () => void };
+  /**
+   * Arranca en `contextTime` del reloj `clock` (una cuenta agendada en ese reloj). null si este motor no
+   * puede agendar el arranque en ese reloj: entonces se llama `play()` en el momento.
+   */
+  playAt?: (contextTime: number, clock: BaseAudioContext) => Promise<void> | null;
   runtimeError?: string | null;
   getGuideAudioGraph?: (trackId: string, role?: 'click' | 'guide') => GuideAudioGraph | null;
   getVirtualGuideAudioGraph?: (readState: GuideAudioGraph['readState'], role?: 'click' | 'guide') => GuideAudioGraph | null;
@@ -680,6 +685,16 @@ export function useMultitrackEngine(
     commitDiagnostics(engine.getDiagnostics());
   }, [commitCurrentTime, commitDiagnostics, commitDuration, commitTrackLevels, isReady, passiveTelemetry]);
 
+  const playAt = useCallback((contextTime: number, clock: BaseAudioContext) => {
+    const engine = engineRef.current;
+    if (!isReady || !(engine instanceof StreamingMultitrackEngine) || engine.context !== clock) return null;
+    return engine.playAt(contextTime).then(() => {
+      setIsPlaying(engine.getIsPlaying());
+      if (!(passiveTelemetry)) commitCurrentTime(engine.getCurrentTime());
+      commitDiagnostics(engine.getDiagnostics());
+    });
+  }, [commitCurrentTime, commitDiagnostics, isReady, passiveTelemetry]);
+
   const unlockAudioForUserGesture = useCallback(async () => {
     const engine = engineRef.current;
     if (!engine) {
@@ -1160,6 +1175,7 @@ export function useMultitrackEngine(
       prefetchSectionStarts,
       downloadTracksToDevice,
       scheduleSectionEnd,
+      playAt,
       isPlaying,
       currentTime,
       duration,
@@ -1209,6 +1225,7 @@ export function useMultitrackEngine(
       prefetchSectionStarts,
       downloadTracksToDevice,
       scheduleSectionEnd,
+      playAt,
       currentTime,
       duration,
       diagnostics,
