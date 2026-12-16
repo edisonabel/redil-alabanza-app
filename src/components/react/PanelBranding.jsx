@@ -289,120 +289,104 @@ export default function PanelBranding() {
     setIsSaving(false);
   };
 
+  const groupClass = 'overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E]';
+  const labelClass = 'mx-4 mb-1.5 text-[13px] uppercase tracking-[0.02em] text-content-muted';
+  const footClass = 'mx-4 mt-2 text-[13px] leading-snug text-content-muted';
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-      <section className="bg-surface rounded-3xl p-6 border border-border">
-        <h2 className="text-2xl font-black tracking-tight text-content">Panel de Branding</h2>
-        <p className="text-sm text-content-muted mt-1">Edita la paleta y guarda la configuración white-label.</p>
-
-        <div className="mt-4 flex items-center justify-between rounded-xl bg-background/70 border border-border px-4 py-2">
-          <p className="text-xs font-semibold text-content-muted uppercase tracking-wider">Estado</p>
-          <p className="text-xs font-semibold text-content">
-            {isLoadingConfig ? 'Cargando configuración...' : 'Lista para editar'}
-          </p>
-        </div>
-
-        <div className="mt-6 space-y-3 max-h-[58vh] overflow-y-auto pr-1">
-          {COLOR_FIELDS.map((field) => (
-            <div
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
+      <section aria-labelledby="branding-colors-title">
+        <p id="branding-colors-title" className={labelClass}>Colores de la app</p>
+        <div className={groupClass}>
+          {COLOR_FIELDS.map((field, index) => (
+            <label
               key={field.key}
-              className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-background/60 px-4 py-3"
+              className="relative flex min-h-[52px] cursor-pointer items-center gap-3 px-4 py-2.5"
             >
-              <div>
-                <p className="text-sm font-bold text-content">{field.label}</p>
-                <p className="text-xs uppercase font-mono text-content-muted">{colors[field.key]}</p>
-              </div>
-              <input
-                type="color"
-                value={colors[field.key]}
-                onChange={(event) => handleColorChange(field.key, event.target.value)}
-                className="h-10 w-14 cursor-pointer rounded-lg border border-border bg-surface p-1"
-                aria-label={`Selector de color ${field.label}`}
-              />
-            </div>
+              {index > 0 && <span aria-hidden="true" className="absolute left-4 right-0 top-0 h-px bg-[#E5E8EE] dark:bg-white/10" />}
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16px] text-content">{field.label}</span>
+                <span className="block font-mono text-[12px] uppercase text-content-muted">{colors[field.key]}</span>
+              </span>
+              <span className="relative h-8 w-8 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)]" style={{ background: colors[field.key] }}>
+                <input
+                  type="color"
+                  value={colors[field.key]}
+                  onChange={(event) => handleColorChange(field.key, event.target.value)}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  aria-label={`Color ${field.label}`}
+                />
+              </span>
+            </label>
           ))}
         </div>
+        <p className={footClass}>{isLoadingConfig ? 'Cargando los colores guardados…' : 'Toca un color para cambiarlo. Mira cómo queda en la vista previa antes de guardar.'}</p>
 
         <button
           type="button"
           onClick={handleSave}
           disabled={isSaving}
-          className="mt-6 w-full bg-action text-white font-ui-strong rounded-xl px-5 py-3 hover:bg-action/90 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+          className="mt-5 h-12 w-full rounded-xl bg-action px-5 text-[17px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isSaving ? 'Guardando...' : 'Guardar Configuración'}
+          {isSaving ? 'Guardando…' : 'Guardar colores'}
         </button>
       </section>
 
-      <section className="sticky top-8 bg-surface rounded-3xl p-6 border border-border h-fit max-h-[calc(100vh-4rem)] overflow-y-auto">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-black tracking-tight text-content">Vista previa en tiempo real</h2>
-            <p className="text-sm text-content-muted mt-1">Replica elementos clave de Inicio, Repertorio, Programación y Equipo.</p>
+      <section aria-labelledby="branding-preview-title" className="lg:sticky lg:top-6">
+        <p id="branding-preview-title" className={labelClass}>Vista previa</p>
+        <div className={groupClass}>
+          <div className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5">
+            <span className="text-[16px] text-content">Ver en modo oscuro</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isDarkPreview}
+              onClick={handleDarkModeToggle}
+              className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors ${isDarkPreview ? 'bg-[#34C759]' : 'bg-[#E9E9EB] dark:bg-white/20'}`}
+            >
+              <span className={`absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.15)] transition-transform ${isDarkPreview ? 'translate-x-[22px]' : 'translate-x-[2px]'}`} />
+              <span className="sr-only">Ver en modo oscuro</span>
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={handleDarkModeToggle}
-            className={`px-4 py-2 rounded-xl border font-bold text-sm transition-colors ${
-              isDarkPreview
-                ? 'bg-action text-white border-action'
-                : 'bg-background text-content border-border hover:bg-background/70'
-            }`}
-          >
-            {isDarkPreview ? 'Modo oscuro: ON' : 'Modo oscuro: OFF'}
-          </button>
-        </div>
+          <div className="relative space-y-3 px-4 py-4">
+            <span aria-hidden="true" className="absolute left-4 right-0 top-0 h-px bg-[#E5E8EE] dark:bg-white/10" />
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-xl bg-action px-4 py-2 text-[14px] font-semibold text-white">Principal</span>
+              <span className="rounded-xl bg-danger px-4 py-2 text-[14px] font-semibold text-white">Peligro</span>
+              <span className="rounded-xl bg-neutral/10 px-4 py-2 text-[14px] font-semibold text-neutral">Cancelar</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-full bg-danger/10 px-3 py-1 text-xs font-semibold text-danger">YouTube</span>
+              <span className="rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-success">Acordes</span>
+              <span className="rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">Voces</span>
+              <span className="rounded-full bg-rol-dir/10 px-3 py-1 text-xs font-semibold text-rol-dir">Dirección</span>
+              <span className="rounded-full bg-rol-let/10 px-3 py-1 text-xs font-semibold text-rol-let">Letras</span>
+              <span className="rounded-full bg-rol-ban/10 px-3 py-1 text-xs font-semibold text-rol-ban">Banda</span>
+              <span className="rounded-full bg-rol-voc/10 px-3 py-1 text-xs font-semibold text-rol-voc">Voces</span>
+            </div>
+          </div>
 
-        <div className="mt-6 space-y-4">
-          <article className="rounded-2xl border border-border bg-background/60 p-4">
-            <p className="text-xs uppercase tracking-widest font-bold text-content-muted">Botones y badges</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="bg-action text-white px-5 py-2 rounded-xl font-bold">Principal</button>
-              <button type="button" className="bg-danger text-white px-5 py-2 rounded-xl font-bold">Peligro</button>
-              <button type="button" className="bg-neutral/10 text-neutral px-5 py-2 rounded-xl font-bold">Cancelar</button>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <span className="bg-danger/10 text-danger px-3 py-1 rounded-full font-bold text-xs">YouTube</span>
-              <span className="bg-success/10 text-success px-3 py-1 rounded-full font-bold text-xs">Acordes</span>
-              <span className="bg-warning/10 text-warning px-3 py-1 rounded-full font-bold text-xs">Voces</span>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <span className="bg-rol-dir/10 text-rol-dir px-3 py-1 rounded-full font-bold text-xs">Dirección</span>
-              <span className="bg-rol-let/10 text-rol-let px-3 py-1 rounded-full font-bold text-xs">Letras</span>
-              <span className="bg-rol-ban/10 text-rol-ban px-3 py-1 rounded-full font-bold text-xs">Banda</span>
-              <span className="bg-rol-voc/10 text-rol-voc px-3 py-1 rounded-full font-bold text-xs">Voces</span>
-            </div>
-          </article>
-
-          <article className="rounded-2xl border border-border bg-background/60 p-4">
-            <p className="text-xs uppercase tracking-widest font-bold text-content-muted">Overlay sobre imagen</p>
-            <div className="mt-3 relative h-24 rounded-xl border border-border overflow-hidden">
+          <div className="relative px-4 py-4">
+            <span aria-hidden="true" className="absolute left-4 right-0 top-0 h-px bg-[#E5E8EE] dark:bg-white/10" />
+            <div className="relative h-24 overflow-hidden rounded-xl">
               <div className="absolute inset-0 bg-[url('/icon-512.png')] bg-cover bg-center"></div>
               <div className="absolute inset-0 bg-overlay/65"></div>
-              <div className="relative z-10 h-full flex items-end p-3">
-                <span className="text-white font-bold text-sm">Texto sobre overlay</span>
-              </div>
+              <span className="relative z-10 flex h-full items-end p-3 text-sm font-semibold text-white">Texto sobre una foto</span>
             </div>
-          </article>
+          </div>
 
-          <article className="rounded-2xl border border-border bg-background/60 p-4">
-            <p className="text-xs uppercase tracking-widest font-bold text-content-muted">Repertorio (Card)</p>
-            <div className="mt-3 rounded-2xl border border-border bg-surface p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-black text-content">Grande y Fuerte</h3>
-                  <p className="text-content-muted text-sm">Miel San Marcos</p>
-                </div>
-                <button type="button" className="w-8 h-8 rounded-full bg-info/10 text-info hover:bg-info/20 font-black">+</button>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                <span className="bg-background border border-border text-content px-2.5 py-1 rounded-full font-semibold">Key: G</span>
-                <span className="bg-background border border-border text-content px-2.5 py-1 rounded-full font-semibold">72 BPM</span>
-                <span className="bg-background border border-border text-content px-2.5 py-1 rounded-full font-semibold">Hombre</span>
-              </div>
-            </div>
-          </article>
+          <div className="relative flex items-center gap-3 px-4 py-3">
+            <span aria-hidden="true" className="absolute left-4 right-0 top-0 h-px bg-[#E5E8EE] dark:bg-white/10" />
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-brand/15 text-lg font-bold text-brand">G</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[16px] font-semibold text-content">Grande y Fuerte</span>
+              <span className="block text-[13px] text-content-muted">Miel San Marcos · G · 72 BPM</span>
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-info/10 text-lg font-semibold text-info">+</span>
+          </div>
         </div>
+        <p className={footClass}>Así se ven botones, etiquetas y una canción con los colores elegidos.</p>
       </section>
 
       {feedbackModal.open && (

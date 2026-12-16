@@ -120,22 +120,22 @@ export default function GoogleCalendarConnection() {
   const unavailable = status.unavailable;
 
   return (
-    <section className="mt-8" aria-label="Calendario">
-      <div className="flex min-h-14 items-center rounded-2xl border border-border bg-surface p-2 shadow-sm">
+    <section aria-label="Calendario">
+      <div className="flex items-center overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E]">
         <button
           type="button"
           onClick={connected ? syncNow : connect}
           disabled={Boolean(busy) || status.loading || unavailable}
-          className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl px-2.5 text-left transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/60 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-left !font-normal transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/60 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${connected ? 'bg-emerald-500/10 text-emerald-500' : 'bg-action/10 text-action'}`} aria-hidden="true">
-            <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <span className={`flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] text-white ${connected ? 'bg-[#34C759]' : 'bg-action'}`} aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect width="18" height="18" x="3" y="4" rx="2" />
               <path d="M16 2v4M8 2v4M3 10h18" />
               <path d="m9 16 2 2 4-4" />
             </svg>
           </span>
-          <span className="min-w-0 flex-1 truncate text-sm font-bold text-content">
+          <span className="min-w-0 flex-1 truncate text-[16px] !font-normal text-content">
             {status.loading
               ? 'Calendario'
               : connected
@@ -143,7 +143,7 @@ export default function GoogleCalendarConnection() {
                 : busy === 'connect' ? 'Abriendo…' : 'Conectar calendario'}
           </span>
           {!status.loading && !unavailable && !connected && (
-            <svg aria-hidden="true" className="h-5 w-5 shrink-0 text-content-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-[#C4C4C7] dark:text-white/30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
               <path d="m9 18 6-6-6-6" />
             </svg>
           )}
@@ -156,7 +156,7 @@ export default function GoogleCalendarConnection() {
             disabled={Boolean(busy)}
             aria-label="Desconectar calendario"
             title="Desconectar calendario"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-content-muted transition-colors hover:bg-red-500/10 hover:text-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/50 disabled:opacity-50"
+            className="mr-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-content-muted transition-colors hover:bg-red-500/10 hover:text-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/50 disabled:opacity-50"
           >
             <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -166,17 +166,17 @@ export default function GoogleCalendarConnection() {
       </div>
 
       {status.needsAttention && (
-        <p className="mt-2 px-2 text-xs font-semibold leading-5 text-amber-600" role="status">
+        <p className="mx-4 mt-2 text-[13px] leading-snug text-amber-600" role="status">
           Sincronización pendiente. Reintentaremos automáticamente; si persiste, vuelve a conectar.
         </p>
       )}
       {unavailable && (
-        <p className="mt-2 px-2 text-xs font-semibold leading-5 text-content-muted" role="status">
+        <p className="mx-4 mt-2 text-[13px] leading-snug text-content-muted" role="status">
           Calendario no disponible.
         </p>
       )}
       {feedback && (
-        <p className="mt-2 px-2 text-xs font-semibold leading-5 text-content-muted" role="status" aria-live="polite">
+        <p className="mx-4 mt-2 text-[13px] leading-snug text-content-muted" role="status" aria-live="polite">
           {feedback}
         </p>
       )}

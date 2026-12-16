@@ -254,12 +254,12 @@ export default function BotonNotificaciones({
     return (
       <Tag
         {...(onClick ? { type: 'button', onClick, disabled } : {})}
-        className={`flex min-h-[52px] w-full items-center gap-3 px-4 py-2.5 text-left disabled:cursor-not-allowed ${className}`}
+        className={`flex min-h-[52px] w-full items-center gap-3 px-4 py-2.5 text-left !font-normal disabled:cursor-not-allowed ${className}`}
       >
         <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-slate-200/80 text-content dark:bg-white/10">{bellIcon}</span>
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-medium text-content">Notificaciones</span>
-          {detail ? <span className="block text-xs text-content-muted">{detail}</span> : null}
+          {detail ? <span className="block text-[13px] leading-snug text-content-muted">{detail}</span> : null}
         </span>
         {trailing}
       </Tag>
