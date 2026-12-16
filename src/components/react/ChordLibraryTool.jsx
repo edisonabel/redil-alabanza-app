@@ -4,6 +4,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { buildGuitarShapes, buildPianoShapes, getChordNoteNames, parseChord } from '../../utils/chordShapes.js';
 import { GuitarChordDiagram, PianoChordDiagram } from './ChordDiagrams.jsx';
+import { GuitarNeck, PianoKeys, guitarShapeMidi } from './ChordStage.jsx';
+import { playPianoChord, strumGuitar } from '../../utils/chordSound.js';
+
+const GuitarIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m14 10 6.5-6.5M18.5 2.5l3 3" />
+    <path d="M10.6 9.4a3.6 3.6 0 0 0-5.1.4C4 11.4 4.6 12.8 3.4 14c-1.6 1.6-1.4 4 .4 5.8s4.2 2 5.8.4c1.2-1.2 2.6-.6 4.2-2.1a3.6 3.6 0 0 0 .4-5.1" />
+    <circle cx="9.5" cy="14.5" r="1.4" />
+  </svg>
+);
+const PianoIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+    <path d="M8.5 4v9M12 4v16M15.5 4v9M8.5 13v7M15.5 13v7" />
+  </svg>
+);
 
 const ROOTS = [
   { value: 'C', label: 'C', name: 'Do' },
@@ -82,6 +98,9 @@ export default function ChordLibraryTool() {
   const [chord, setChord] = useState('G');
   const [typed, setTyped] = useState('');
   const [ready, setReady] = useState(false);
+  const [selected, setSelected] = useState(0);
+  const [strumSignal, setStrumSignal] = useState(0);
+  const stageRef = useRef(null);
 
   useEffect(() => {
     const initial = readInitialState();
@@ -118,6 +137,16 @@ export default function ChordLibraryTool() {
     [chord, instrument],
   );
 
+  useEffect(() => { setSelected(0); }, [chord, instrument]);
+  const current = shapes[Math.min(selected, Math.max(shapes.length - 1, 0))];
+  const rootPc = NOTE_PC[root];
+  const listen = () => {
+    if (!current) return;
+    if (instrument === 'guitar') strumGuitar(guitarShapeMidi(current.frets));
+    else playPianoChord(current.midiNotes);
+    setStrumSignal((value) => value + 1);
+  };
+
   const keyName = Object.keys(NOTE_PC).find((name) => name === root) || root;
   const spelling = FLAT_KEYS.has(keyName) ? KEY_SPELLING.flats : KEY_SPELLING.sharps;
   const keyChords = KEY_DEGREES.map(({ offset, suffix: degreeSuffix, degree }) => ({
@@ -150,8 +179,9 @@ export default function ChordLibraryTool() {
               role="radio"
               aria-checked={instrument === option.value}
               onClick={() => setInstrument(option.value)}
-              className={`ui-no-press rounded-lg text-[13px] transition-colors ${instrument === option.value ? '!font-bold bg-white text-content shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-white/[0.16]' : '!font-semibold text-content-muted hover:text-content'}`}
+              className={`ui-no-press inline-flex items-center justify-center gap-1.5 rounded-lg text-[13px] transition-colors ${instrument === option.value ? '!font-bold bg-white text-content shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-white/[0.16]' : '!font-semibold text-content-muted hover:text-content'}`}
             >
+              {option.value === 'guitar' ? <GuitarIcon /> : <PianoIcon />}
               {option.label}
             </button>
           ))}
@@ -177,6 +207,55 @@ export default function ChordLibraryTool() {
         </form>
       </div>
       {!typedValid && <p className="mt-2 px-4 text-[13px] text-rose-500">No reconozco «{typedChord}» como acorde.</p>}
+
+      <style>{`
+        @keyframes chord-stage-vibrate { 0%,100% { transform: translateY(0) } 20% { transform: translateY(-1.2px) } 40% { transform: translateY(1px) } 60% { transform: translateY(-.7px) } 80% { transform: translateY(.4px) } }
+        .chord-stage-vibrate { animation: chord-stage-vibrate .42s ease-out; }
+      `}</style>
+      <section ref={stageRef} className="mt-4 overflow-hidden rounded-[22px] bg-white dark:bg-[#1C1C1E]">
+        <div className="flex items-start justify-between gap-3 px-5 pt-5">
+          <div className="min-w-0">
+            <h2 className={`${chord.length <= 3 ? 'text-[52px]' : chord.length <= 6 ? 'text-[40px]' : 'text-[32px]'} break-words font-extrabold leading-none tracking-[-0.04em] text-content`}>{pretty(chord)}</h2>
+            {parsed && (
+              <p className="mt-2 text-[15px] text-content-muted">
+                {notes.map(pretty).join(' · ')}{bass && !notes.some((note) => NOTE_PC[note] === NOTE_PC[bass]) ? ` · bajo ${pretty(bass)}` : ''}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={listen}
+            disabled={!current}
+            className="ui-no-press mt-1 inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-action pl-4 pr-5 text-[15px] !font-semibold text-white disabled:opacity-40"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
+            Escuchar
+          </button>
+        </div>
+
+        <div className={`px-3 pb-2 pt-4 sm:px-5 mx-auto max-w-xl`}>
+          {current ? (
+            instrument === 'guitar'
+              ? <GuitarNeck frets={current.frets} fingers={current.fingers} rootPc={rootPc} flats={preferFlats} strumSignal={strumSignal} />
+              : <PianoKeys midiNotes={current.midiNotes} rootPc={rootPc} flats={preferFlats} strumSignal={strumSignal} />
+          ) : (
+            <p className="py-10 text-center text-[15px] text-content-muted">No hay una digitación cómoda para este acorde.</p>
+          )}
+        </div>
+
+        {shapes.length > 1 && (
+          <div className="flex gap-1.5 overflow-x-auto px-5 pb-4 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Formas del acorde">
+            {shapes.map((shape, index) => (
+              <button key={`chip-${instrument}-${index}`} type="button" role="radio" aria-checked={index === selected} onClick={() => setSelected(index)} className={pill(index === selected)}>
+                {index === 0 ? 'Recomendado' : shape.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="border-t border-[#E5E8EE] px-5 py-2.5 text-[13px] text-content-muted dark:border-white/10">
+          {instrument === 'guitar' ? 'Toca una cuerda para oírla.' : 'Toca una tecla para oírla.'}
+        </p>
+      </section>
 
       <section ref={pickerRef} className="mt-4 space-y-4 overflow-hidden rounded-2xl bg-white py-4 dark:bg-[#1C1C1E]">
         <div>
@@ -213,15 +292,7 @@ export default function ChordLibraryTool() {
       </section>
 
       <section className="mt-6">
-        <div className="mb-4 flex flex-col gap-3 px-1 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h2 className="text-[56px] font-extrabold leading-none tracking-[-0.04em] text-content">{pretty(chord)}</h2>
-            {parsed && (
-              <p className="mt-1.5 text-[15px] text-content-muted">
-                Notas: {notes.map(pretty).join(' · ')}{bass && !notes.some((note) => NOTE_PC[note] === NOTE_PC[bass]) ? ` · bajo ${pretty(bass)}` : ''}
-              </p>
-            )}
-          </div>
+        <div className="mb-6 px-1">
           <div className="flex flex-wrap items-center gap-1.5" aria-label={`Acordes del tono de ${pretty(root)}`}>
             <span className="mr-1 w-full text-[13px] uppercase tracking-[0.02em] text-content-muted md:w-auto">Tono de {pretty(root)}</span>
             {keyChords.map(({ degree, chord: keyChord }) => (
@@ -232,10 +303,20 @@ export default function ChordLibraryTool() {
           </div>
         </div>
 
+        <h3 className={groupLabel}>Todas las formas</h3>
         {shapes.length ? (
           <div className={`grid gap-3 ${instrument === 'piano' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3'}`}>
             {shapes.map((shape, index) => (
-              <article key={`${instrument}-${index}`} className="flex flex-col rounded-2xl bg-white p-3 dark:bg-[#1C1C1E]">
+              <button
+                type="button"
+                key={`${instrument}-${index}`}
+                aria-pressed={index === selected}
+                onClick={() => {
+                  setSelected(index);
+                  stageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className={`ui-no-press flex flex-col rounded-2xl bg-white p-3 text-left !font-normal ring-2 transition-shadow dark:bg-[#1C1C1E] ${index === selected ? 'ring-action' : 'ring-transparent'}`}
+              >
                 <p className="mb-1 text-[13px] font-semibold text-content">
                   {index === 0 ? 'Recomendado · ' : ''}{shape.label}
                 </p>
@@ -249,7 +330,7 @@ export default function ChordLibraryTool() {
                     {shape.frets.map((fret) => (fret === 'x' ? 'x' : fret)).join(' ')}
                   </p>
                 )}
-              </article>
+              </button>
             ))}
           </div>
         ) : (
