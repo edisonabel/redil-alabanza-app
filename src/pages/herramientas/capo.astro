@@ -1,88 +1,25 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import ToolHeader from '../../components/ToolHeader.astro';
+import CapoTool from '../../components/react/CapoTool.jsx';
 ---
 
-<Layout>
- <div class="max-w-4xl mx-auto px-4">
- <ToolHeader title="Capotraste" subtitle="Posiciones cómodas para guitarra según el tono original." class="!max-w-none !px-0 md:!px-0" />
-
- <p class="mb-2 mt-2 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted">Tono original</p>
- <div class="overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E] md:max-w-md">
- <label for="tono-original" class="flex min-h-[52px] items-center gap-3 px-4">
- <span class="shrink-0 whitespace-nowrap text-[17px] text-content">Tono de la canción</span>
- <select id="tono-original" class="min-w-0 flex-1 cursor-pointer appearance-none bg-transparent pr-1 text-right text-[17px] text-content-muted outline-none focus-visible:text-action">
- <option value="C">Do (C)</option>
- <option value="C#">Do# (C#)</option>
- <option value="D">Re (D)</option>
- <option value="D#">Re# (D#)</option>
- <option value="E">Mi (E)</option>
- <option value="F">Fa (F)</option>
- <option value="F#">Fa# (F#)</option>
- <option value="G" selected>Sol (G)</option>
- <option value="G#">Sol# (G#)</option>
- <option value="A">La (A)</option>
- <option value="A#">La# (A#)</option>
- <option value="B">Si (B)</option>
- </select>
- <svg class="h-4 w-4 shrink-0 text-[#C2C8D2]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M19 9l-7 7-7-7"></path></svg>
- </label>
- </div>
-
- <p class="mb-2 mt-6 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted">Dónde poner el capo</p>
- <div id="resultados-capo" class="divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E] md:max-w-md">
- <!-- Lo llena el script -->
- </div>
- <p class="mb-32 mt-2 px-4 text-[13px] leading-5 text-content-muted md:mb-12 md:max-w-md">Las recomendadas usan formas cómodas de guitarra acústica (C, A, G, E, D).</p>
- </div>
+<Layout title="Capotraste | Redil Alabanza">
+  <main class="mx-auto max-w-5xl px-4 md:px-8">
+    <ToolHeader title="Capotraste" subtitle="Elige el tono y te mostramos dónde poner el capo." class="!max-w-none !px-0 md:!px-0" />
+    <CapoTool client:load />
+  </main>
 </Layout>
 
-<script>
-  import { supabase } from '../../lib/supabase';
-
-  document.addEventListener('DOMContentLoaded', async () => {
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    
-    if (sessionError || !session) {
-      /* window.location.replace('/login'); Movido a Middleware */
-      return;
-    }
-
-    const notas = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
- const formasAmigables = ['C', 'G', 'D', 'A', 'E']; // Sistema CAGED
- const selector = document.getElementById('tono-original') as HTMLSelectElement;
- const contenedor = document.getElementById('resultados-capo');
-
- if(!selector || !contenedor) return;
-
- function calcularCapo() {
- if (!selector || !contenedor) return;
- const tonoBase = selector.value;
- const indiceBase = notas.indexOf(tonoBase);
- contenedor.innerHTML = ''; // Limpiar resultados
-
- // Calcular para los trastes del 1 al 7
- for (let traste = 1; traste <= 7; traste++) {
- // Fórmula: (Índice Base - Traste + 12) % 12 (Baja medio tono por cada traste que pones el capo hacia arriba)
- let indiceForma = (indiceBase - traste + 12) % 12;
- let formaResultante = notas[indiceForma];
- 
- const esAmigable = formasAmigables.includes(formaResultante);
- const forma = esAmigable
- ? `<span class="text-[17px] font-semibold text-action">Forma de ${formaResultante}</span><span class="ml-2 inline-flex h-5 items-center rounded-full bg-[#EEF3FF] px-2 text-[11px] font-bold text-action dark:bg-action/20">Recomendado</span>`
- : `<span class="text-[17px] text-content-muted">Forma de ${formaResultante}</span>`;
- const tarjeta = `
- <div class="flex min-h-[52px] items-center gap-3 px-4">
- <span class="flex-1 text-[17px] text-content">Traste ${traste}</span>
- <span class="flex items-center">${forma}</span>
- </div>
- `;
- contenedor.insertAdjacentHTML('beforeend', tarjeta);
- }
- }
-
- // Ejecutar al inicio y cada vez que cambie el selector
- selector.addEventListener('change', calcularCapo);
- calcularCapo();
- });
-</script>
+<style is:global>
+  .capo-board { background: #F3F0EA; }
+  .capo-nut { background: #E4DED3; }
+  .capo-fret { border-right: 2px solid #CFC6B6; }
+  .capo-inlay { background: #D9CFBE; }
+  .capo-string { border-top-style: solid; border-top-color: #B9AE9C; }
+  html.dark .capo-board { background: #2A2621; }
+  html.dark .capo-nut { background: #3A342C; }
+  html.dark .capo-fret { border-right-color: #4A4238; }
+  html.dark .capo-inlay { background: #4A4238; }
+  html.dark .capo-string { border-top-color: #8A7F6E; }
+</style>
