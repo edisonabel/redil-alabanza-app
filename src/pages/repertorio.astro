@@ -3,6 +3,7 @@ import ScriptureFilter from '../components/ScriptureFilter.astro';
 import { splitThemes, parsePassage } from '../utils/songScripture.js';
 import Layout from '../layouts/Layout.astro';
 import CardCancion from '../components/CardCancion.astro';
+import CardIconSprite from '../components/CardIconSprite.astro';
 import BuscadorPredictivo from '../components/BuscadorPredictivo.astro';
 import RepertorioSongSheet from '../components/RepertorioSongSheet.astro';
 import OnboardingRoot from '../components/onboarding/OnboardingRoot';
@@ -307,6 +308,7 @@ const firstTourResourcesId =
   </div>
  </div>
 
+ <CardIconSprite />
  <!-- Lista compacta de canciones -->
  <div
   id="gridCanciones"

@@ -145,7 +145,7 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
        />
      )}
      <span class="selection-artwork-fallback">
-       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#rc-note"></use></svg>
      </span>
      <span class="shared-setlist-order"></span>
    </div>
@@ -208,7 +208,7 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
      class="list-play-btn btn-open-mp3 hidden absolute top-4 right-16 h-10 w-10 items-center justify-center rounded-2xl border border-zinc-200 bg-white text-zinc-600 shadow-sm hover:bg-zinc-50 hover:text-zinc-900 transition-all dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
      title="Reproducir"
      aria-label={`Reproducir ${titulo}`}>
-     <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"></path></svg>
+     <svg width="15" height="15" fill="currentColor" stroke="none"><use href="#rc-play"></use></svg>
    </button>
    )}
    {!hasMp3 && hasChordpro && (
@@ -220,28 +220,28 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
      data-key={tonalidad}
      data-bpm={bpm}
      data-mp3={linkMp3}
-     data-chordpro={chordpro}
+     data-chordpro={chordpro || undefined}
      data-voces={vocesPayload}
      data-youtube={linkYoutube}
      data-secuencias={linkSecuencias}
      data-has-rehearsal-playback-session={hasMultitrackSession ? 'true' : 'false'}
-     data-section-markers={sectionMarkersPayload}
+     data-section-markers={sectionMarkersPayload === '[]' ? undefined : sectionMarkersPayload}
      class="list-play-btn btn-open-ensayo hidden absolute top-4 right-16 h-10 w-10 items-center justify-center rounded-2xl border border-brand/30 bg-brand/10 text-brand shadow-sm hover:bg-brand/15 transition-all dark:border-brand/25 dark:bg-brand/10 dark:text-brand"
      title="Ensayar"
      aria-label={`Ensayar ${titulo}`}>
-     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+     <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#rc-note"></use></svg>
    </button>
    )}
 
    {/* Abre la hoja con las acciones de la canción (la misma acción que tocar la fila). */}
    <button type="button" class="song-more-btn" aria-label={`Más opciones de ${titulo}`} aria-haspopup="dialog">
-     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+     <svg width="20" height="20" fill="currentColor" aria-hidden="true"><use href="#rc-dots"></use></svg>
    </button>
 
    {/* Botón setlist: queda después de reproducción también en el orden de teclado. */}
    <button type="button" class="btn-add-setlist absolute top-4 right-4 h-10 w-10 flex items-center justify-center rounded-2xl border border-zinc-200 bg-white text-zinc-400 shadow-sm hover:bg-zinc-50 hover:text-zinc-700 transition-all dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200" title="A&ntilde;adir a Setlist" aria-label={`Agregar ${titulo} al setlist`} aria-pressed="false" data-id={String(cancionId || '')} data-cancion={titulo}>
-     <svg class="setlist-icon-plus" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-     <svg class="setlist-icon-check hidden" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+     <svg class="setlist-icon-plus" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><use href="#rc-plus"></use></svg>
+     <svg class="setlist-icon-check hidden" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><use href="#rc-check"></use></svg>
    </button>
 
    <h3 class="text-lg md:text-xl font-black tracking-tight text-zinc-950 mb-0.5 pr-14 transition-all card-title dark:text-zinc-50">
@@ -252,12 +252,12 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
 
    <div class="flex items-center gap-0 overflow-x-auto pb-0.5 card-badges repertorio-meta-row transition-all [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
      <button type="button" class="repertorio-meta-item inline-flex h-7 shrink-0 items-center rounded-lg border border-transparent bg-transparent px-1.5 text-[12px] font-semibold text-zinc-600 badge-tono cursor-pointer transition-colors hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 dark:text-zinc-300 dark:hover:text-white" data-tono={tonalidad || ""}>
-       <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1.5 text-zinc-400 dark:text-zinc-500"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+       <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1.5 text-zinc-400 dark:text-zinc-500"><use href="#rc-note"></use></svg>
        {tonalidad || "-"}
      </button>
 
      <button type="button" class="repertorio-meta-item inline-flex h-7 shrink-0 items-center rounded-lg border border-transparent bg-transparent px-1.5 text-[12px] font-semibold text-zinc-600 badge-bpm cursor-pointer transition-colors hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 dark:text-zinc-300 dark:hover:text-white" data-bpm={bpm || 0}>
-       <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1.5 text-zinc-400 dark:text-zinc-500"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+       <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1.5 text-zinc-400 dark:text-zinc-500"><use href="#rc-pulse"></use></svg>
        {bpm || 0}
        <span class="ml-1 text-[10px] font-bold uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500">BPM</span>
        <span class="w-1.5 h-1.5 rounded-full bg-zinc-300 inline-block ml-1.5 metronomo-dot transition-colors dark:bg-zinc-600"></span>
@@ -265,7 +265,7 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
 
      {voz && (
      <span class="repertorio-meta-item inline-flex h-7 shrink-0 items-center rounded-lg border border-transparent bg-transparent px-1.5 text-[12px] font-semibold text-zinc-500 badge-voz dark:text-zinc-400">
-       <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1.5 text-zinc-400 dark:text-zinc-500"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg>
+       <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1.5 text-zinc-400 dark:text-zinc-500"><use href="#rc-mic"></use></svg>
        {voz}
      </span>
      )}
@@ -283,19 +283,19 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
 
    <div class="compact-expanded-meta" role="list" aria-label="Datos musicales">
      <span class="compact-expanded-meta-item" role="listitem" aria-label={`Tonalidad ${tonalidad || 'sin definir'}`}>
-       <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+       <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#rc-note"></use></svg>
        <strong>{tonalidad || '—'}</strong>
      </span>
      {Number(bpm) > 0 && (
        <span class="compact-expanded-meta-item" role="listitem" aria-label={`${bpm} pulsaciones por minuto`}>
-         <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+         <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#rc-pulse"></use></svg>
          <strong>{bpm}</strong>
          <span class="compact-expanded-meta-unit">BPM</span>
        </span>
      )}
      {voz && (
        <span class="compact-expanded-meta-item" role="listitem" aria-label={`Voz ${voz}`}>
-         <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg>
+         <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#rc-mic"></use></svg>
          <strong>{voz}</strong>
        </span>
      )}
@@ -316,7 +316,7 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
      data-artist={cantante || ''}
      data-tour={tourAudio || undefined}
      class="btn-open-mp3 group/play flex items-center justify-center gap-2 h-11 w-full rounded-2xl bg-zinc-950 text-white font-bold text-sm tracking-wide shadow-md transition-all hover:bg-zinc-800 hover:shadow-lg active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100">
-     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"></path></svg>
+     <svg width="16" height="16" fill="currentColor" stroke="none"><use href="#rc-play"></use></svg>
      Reproducir
    </button>
    )}
@@ -330,14 +330,14 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
      data-key={tonalidad}
      data-bpm={bpm}
      data-mp3={linkMp3}
-     data-chordpro={chordpro}
+     data-chordpro={chordpro || undefined}
      data-voces={vocesPayload}
      data-youtube={linkYoutube}
      data-secuencias={linkSecuencias}
      data-has-rehearsal-playback-session={hasMultitrackSession ? 'true' : 'false'}
-     data-section-markers={sectionMarkersPayload}
+     data-section-markers={sectionMarkersPayload === '[]' ? undefined : sectionMarkersPayload}
      class="btn-open-ensayo group/play flex items-center justify-center gap-2 h-11 w-full rounded-2xl bg-brand text-white font-bold text-sm tracking-wide shadow-md transition-all hover:bg-brand/90 hover:shadow-lg active:scale-[0.98] dark:bg-brand dark:hover:bg-brand/80">
-     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+     <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#rc-note"></use></svg>
      Ensayar
    </button>
    )}
@@ -356,14 +356,14 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
        data-key={tonalidad}
        data-bpm={bpm}
        data-mp3={linkMp3}
-       data-chordpro={chordpro}
+       data-chordpro={chordpro || undefined}
        data-voces={vocesPayload}
        data-youtube={linkYoutube}
        data-secuencias={linkSecuencias}
        data-has-rehearsal-playback-session={hasMultitrackSession ? 'true' : 'false'}
-       data-section-markers={sectionMarkersPayload}
+       data-section-markers={sectionMarkersPayload === '[]' ? undefined : sectionMarkersPayload}
        class="btn-open-ensayo h-9 rounded-xl border border-brand/30 bg-brand/10 shadow-sm inline-flex items-center gap-1.5 px-3 text-[12px] font-bold text-brand hover:bg-brand/15 transition-all active:scale-95 dark:border-brand/25 dark:bg-brand/10 dark:text-brand dark:hover:bg-brand/16">
-       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+       <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#rc-note"></use></svg>
         Ensayar
       </button>
       )}
@@ -373,13 +373,13 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
      <button
        type="button"
        data-id={String(cancionId || '')}
-       data-chordpro={chordpro || ''}
-       data-section-markers={sectionMarkersPayload}
+       data-chordpro={chordpro || undefined}
+       data-section-markers={sectionMarkersPayload === '[]' ? undefined : sectionMarkersPayload}
        data-voces={vocesPayload}
        data-title={titulo}
        data-artist={cantante || ''}
        class="btn-open-voces h-9 rounded-xl border border-violet-300/40 bg-violet-500/10 shadow-sm inline-flex items-center gap-1.5 px-3 text-[12px] font-bold text-violet-700 hover:bg-violet-500/15 hover:text-violet-800 transition-all active:scale-95 dark:border-violet-300/20 dark:bg-violet-400/10 dark:text-violet-200 dark:hover:bg-violet-400/16 dark:hover:text-violet-100">
-       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg>
+       <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#rc-mic"></use></svg>
        Voces
      </button>
      )}
@@ -388,7 +388,7 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
       <a data-resource="imprimir" href={`/herramientas/chordpro-print?song=${encodeURIComponent(String(cancionId || ''))}`}
         data-astro-reload
         class="h-9 rounded-xl border border-amber-300/45 bg-amber-500/10 shadow-sm inline-flex items-center gap-1.5 px-3 text-[12px] font-bold text-amber-800 hover:bg-amber-500/15 hover:text-amber-900 transition-all active:scale-95 dark:border-amber-300/20 dark:bg-amber-300/10 dark:text-amber-200 dark:hover:bg-amber-300/16 dark:hover:text-amber-100">
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect width="12" height="8" x="6" y="14"></rect></svg>
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#rc-print"></use></svg>
         Imprimir
       </a>
       )}
@@ -398,7 +398,7 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
      <a data-resource="youtube" href={linkYoutube}
        target="_blank" rel="noopener noreferrer"
        class="h-9 rounded-xl border border-danger/20 bg-danger/10 shadow-sm inline-flex items-center gap-1.5 px-3 text-[12px] font-bold text-danger hover:bg-danger/15 transition-all active:scale-95 dark:border-danger/20 dark:bg-danger/10 dark:text-danger dark:hover:bg-danger/16">
-       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"></path><polygon fill="white" stroke="none" points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"></polygon></svg>
+       <svg width="14" height="14" fill="currentColor" stroke="none"><use href="#rc-youtube"></use></svg>
        YouTube
      </a>
      )}
@@ -408,7 +408,7 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
      <a data-resource="acordes" href={linkAcordes}
        target="_blank" rel="noopener noreferrer"
        class="h-9 rounded-xl border border-emerald-300/40 bg-emerald-500/10 shadow-sm inline-flex items-center gap-1.5 px-3 text-[12px] font-bold text-emerald-700 hover:bg-emerald-500/15 hover:text-emerald-800 transition-all active:scale-95 dark:border-emerald-300/20 dark:bg-emerald-400/10 dark:text-emerald-200 dark:hover:bg-emerald-400/16 dark:hover:text-emerald-100">
-       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path><path d="M8 7h6"></path><path d="M8 11h8"></path></svg>
+       <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#rc-book"></use></svg>
        Acordes
      </a>
      )}
@@ -426,7 +426,7 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
             : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100",
         ]}
         title={hasMultitrackSession ? 'Abrir sesión multitrack' : 'Preparar sesión multitrack'}>
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M8 9h8"></path><path d="M8 13h5"></path><path d="M17 17v.01"></path></svg>
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#rc-multitrack"></use></svg>
         Multitrack
       </a>
       )}
@@ -441,7 +441,7 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
        data-artist={cantante || ''}
        data-tour={tourAudio || undefined}
        class="btn-open-mp3 h-9 rounded-xl border border-zinc-200 bg-white shadow-sm inline-flex items-center gap-1.5 px-3 text-[12px] font-bold text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition-all active:scale-95 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
-       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"></path></svg>
+       <svg width="14" height="14" fill="currentColor" stroke="none"><use href="#rc-play"></use></svg>
        Reproducir
      </button>
      )}
@@ -451,38 +451,32 @@ const showEnsayarAsPrimary = !hasMp3 && hasChordpro;
      <a data-resource="letra" href={linkLetra}
        target="_blank" rel="noopener noreferrer"
        class="h-9 rounded-xl border border-zinc-200 bg-white shadow-sm inline-flex items-center gap-1.5 px-3 text-[12px] font-bold text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition-all active:scale-95 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
-       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6.1H3"></path><path d="M21 12.1H3"></path><path d="M15.1 18H3"></path></svg>
+       <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#rc-lines"></use></svg>
        Letra
      </a>
      )}
 
    </div>
    <span class="resource-actions-hint" aria-hidden="true">
-     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
-       <path d="m9 18 6-6-6-6"></path>
-     </svg>
+     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><use href="#rc-chev-r"></use></svg>
    </span>
    <button type="button" class="resource-actions-nav resource-actions-nav-prev" data-resource-scroll="prev" aria-label="Mostrar recursos anteriores">
-     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-       <path d="m15 18-6-6 6-6"></path>
-     </svg>
+     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#rc-chev-l"></use></svg>
    </button>
    <button type="button" class="resource-actions-nav resource-actions-nav-next" data-resource-scroll="next" aria-label="Mostrar más recursos">
-     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-       <path d="m9 18 6-6-6-6"></path>
-     </svg>
+     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#rc-chev-r"></use></svg>
    </button>
    </div>
   </div>
  </div>
 </article>
 
-<style>
+<style is:global>
  .navidad-adorno { position: absolute; top: -0.9rem; right: -0.55rem; width: 6.5rem; height: 5.5rem; pointer-events: none; z-index: 30; }
  .navidad-gorro { position: absolute; top: 0; right: 0; transform-origin: 20% 90%; filter: drop-shadow(0 3px 4px rgba(15, 23, 42, 0.25)); animation: navidad-mecer 3.2s ease-in-out infinite; }
  .navidad-estrella { position: absolute; top: 0.2rem; right: 2.6rem; animation: navidad-titilar 2.4s ease-in-out infinite; }
  .navidad-copo { position: absolute; top: 1.4rem; color: rgb(125 211 252); opacity: 0; animation: navidad-nevar 5.5s linear infinite; }
- :global(.dark) .navidad-copo { color: rgb(224 242 254); }
+  .dark .navidad-copo { color: rgb(224 242 254); }
  /* Copos sobre el borde de la tarjeta, sin pasar por el botón de abrir. */
  .navidad-copo-1 { right: 0.95rem; animation-delay: 0s; }
  .navidad-copo-2 { right: 0.2rem; animation-delay: 1.8s; }
