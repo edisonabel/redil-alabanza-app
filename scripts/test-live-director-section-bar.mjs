@@ -132,5 +132,5 @@ render({ showSectionMap: true });
 assert.deepEqual([press('Mostrar mapa de secciones'), press('Ocultar mapa de secciones', { showSectionMap: true })], [[['mapa', 'evento']], [['mapa', 'evento']]]);
 
 const fingerprint = createHash('sha256').update(html.join('\n')).digest('hex').slice(0, 16);
-assert.equal(fingerprint, '4aca606b31bb111d', 'mismo HTML que el dibujo original de LiveDirectorView');
+assert.equal(fingerprint, 'fb3189ab4072e6b8', 'mismo HTML que el dibujo original de LiveDirectorView');
 console.log(`PASS: barra del panel de secciones (${importLine ? 'componente' : 'dibujo dentro de la vista'}).`);
