@@ -200,11 +200,13 @@ const Icon = {
 /**
  * @param {{
  *   exercises?: Array<{ id: string; titulo: string; link: string; orden: number; activo: boolean; categoria: string; objetivo: string; nota: string; segundos: number }>,
+ *   lessons?: Array<{ id: string; titulo: string; link: string; orden: number; activo: boolean; categoria: string; objetivo: string; resumen: string; nota: string; segundos: number }>,
  *   classes?: Array<{ id: string; titulo: string; link: string }>,
  *   inactiveCount?: number,
+ *   inactiveLessonCount?: number,
  * }} props
  */
-export default function WarmupRoutine({ exercises = [], classes = [], inactiveCount = 0 }) {
+export default function WarmupRoutine({ exercises = [], lessons = [], classes = [], inactiveCount = 0, inactiveLessonCount = 0 }) {
   const [voiceId, setVoiceId] = useState('tenor');
   const [lit, setLit] = useState(null);
   const [category, setCategory] = useState('Todos');
@@ -219,7 +221,8 @@ export default function WarmupRoutine({ exercises = [], classes = [], inactiveCo
   const voice = VOICES.find((v) => v.id === voiceId) || VOICES[2];
   const routines = useMemo(() => ROUTINES.map((routine) => buildRoutine(routine, exercises)).filter((routine) => routine.items.length), [exercises]);
   const routine = routines.find((item) => item.id === routineId) || routines[0];
-  const byId = useMemo(() => new Map([...exercises, ...classes].map((item) => [item.id, item])), [exercises, classes]);
+  const byId = useMemo(() => new Map([...exercises, ...lessons, ...classes].map((item) => [item.id, item])), [exercises, lessons, classes]);
+  const [openSummary, setOpenSummary] = useState('');
 
   const focus = byId.get(currentId) || byId.get(focusId) || null;
   const focusNote = focus && 'nota' in focus ? noteForVoice(parseNote(focus.nota), voice) : null;
@@ -361,9 +364,9 @@ export default function WarmupRoutine({ exercises = [], classes = [], inactiveCo
   return (
     <div className="grid grid-cols-1 gap-x-8 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] [&>*]:min-w-0">
       <div className="lg:sticky lg:top-6 lg:self-start">
-        {inactiveCount > 0 && (
+        {(inactiveCount > 0 || inactiveLessonCount > 0) && (
           <p className="mb-3 rounded-2xl bg-[#FFF3E0] px-4 py-3 text-[13px] leading-5 text-[#8A4B00] dark:bg-amber-500/15 dark:text-amber-200">
-            <strong>Vista previa:</strong> {inactiveCount} ejercicios aún están inactivos y solo los administradores los ven.
+            <strong>Vista previa:</strong> {[inactiveCount > 0 && `${inactiveCount} ejercicios`, inactiveLessonCount > 0 && `${inactiveLessonCount} lecciones de Aprende`].filter(Boolean).join(' y ')} aún no se publican y solo los administradores pueden verlos.
           </p>
         )}
 
@@ -500,6 +503,57 @@ export default function WarmupRoutine({ exercises = [], classes = [], inactiveCo
             </div>
           </div>
         ))}
+
+        {lessons.length > 0 && (
+          <>
+            <p className="mb-2 mt-8 flex justify-between gap-3 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted">
+              <span>Aprende</span>
+              <span className="shrink-0 normal-case">{lessons.length} · {totalLabel(lessons.reduce((sum, item) => sum + item.segundos, 0))}</span>
+            </p>
+            <div className="divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E]">
+              {lessons.map((item) => {
+                const current = isCurrent(item.id);
+                const open = openSummary === item.id;
+                const title = item.titulo.replace(/^Aprende:\s*/i, '');
+                return (
+                  <div key={item.id}>
+                    <div className="flex min-h-[64px] items-start gap-3 px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => (current ? togglePlayback() : playList(lessons, item.id))}
+                        aria-label={current && playing ? `Pausar ${title}` : `Escuchar ${title}`}
+                        className="ui-no-press mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EEF3FF] text-action dark:bg-white/[0.08]"
+                      >
+                        {current && playing ? Icon.pause(16) : Icon.play(16)}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOpenSummary(open ? '' : item.id)}
+                        aria-expanded={open}
+                        className="ui-no-press min-w-0 flex-1 text-left"
+                      >
+                        <span className={`block text-[17px] !font-semibold leading-[22px] first-letter:uppercase ${current ? 'text-action' : 'text-content'}`}>{title}</span>
+                        <span className="mt-0.5 block text-[13px] !font-normal leading-[18px] text-content-muted">{item.objetivo}</span>
+                        <span className="mt-1 flex items-center gap-2">
+                          <span className="flex items-center gap-1 text-[13px] !font-semibold text-action">
+                            {open ? 'Ocultar resumen' : 'Ver resumen'}
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                          </span>
+                          {!item.activo && <span className="rounded-md bg-[#FFF3E0] px-1.5 py-0.5 text-[11px] !font-bold text-[#B4610E] dark:bg-amber-500/15 dark:text-amber-200">Inactiva</span>}
+                        </span>
+                      </button>
+                      <span className="mt-0.5 shrink-0 text-[13px] tabular-nums text-content-muted">{formatTime(item.segundos)}</span>
+                    </div>
+                    {open && item.resumen && (
+                      <p className="px-4 pb-3 pl-[60px] text-[15px] leading-[21px] text-content">{item.resumen}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-2 px-4 text-[13px] leading-5 text-content-muted">Explicaciones cortas del profesor. Al terminar una, sigue la siguiente.</p>
+          </>
+        )}
 
         {classes.length > 0 && (
           <>
