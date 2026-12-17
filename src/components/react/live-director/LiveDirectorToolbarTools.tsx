@@ -1,4 +1,4 @@
-// Grupo derecho de la barra del Live Director: LIVE, canciones (solo en teléfono), Editar y Stems. Solo dibuja y
+// Grupo derecho de la barra del Live Director: LIVE, canciones (solo en teléfono), Editar, Stems y ayuda (solo en teléfono). Solo dibuja y
 // avisa; la vista decide qué se puede usar y hace cada acción. La transmisión la maneja quien monta la vista.
 // El dibujo se movió tal cual desde LiveDirectorView.tsx.
 import { ListMusic, Pencil, Radio, SlidersVertical } from 'lucide-react';
@@ -126,6 +126,12 @@ export function LiveDirectorToolbarTools({
         </span>
         <KeyboardHint>S</KeyboardHint>
       </button>
+      {/* En el teléfono la tarjeta de la canción (donde va el «?») queda oculta: la ayuda pasa a la barra.
+          TutorialHelp lo muestra si hay videos o si quien entra es admin. */}
+      {isUltraCompactLandscape && <button type="button" hidden data-live-director-control="tutorials"
+        data-tutorial-help="LIVE" data-tutorial-label="el Live Director" aria-label="Ver tutoriales del Live Director"
+        className={`${CONTROL_CARD} h-11 shrink-0 flex-col px-1.5 font-semibold text-white/75 hover:bg-white/5 [&[hidden]]:!hidden`}
+        style={{ width: scaleRem(3.6, 3.2) }}><span className="text-[0.9rem] leading-none">?</span><span className="mt-0.5 text-[0.46rem] tracking-[0.12em] text-white/52">AYUDA</span></button>}
     </div>
   );
 }
