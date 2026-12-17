@@ -59,13 +59,13 @@ import { buildGuitarShapes, buildPianoShapes } from '../../utils/chordShapes.js'
 import { GuitarChordDiagram, PianoChordDiagram } from './ChordDiagrams.jsx';
 const FONT_PRESETS = {
   grande: {
-    section: 'text-[0.78rem] sm:text-[0.82rem] tracking-[0.3em]',
+    section: 'text-[0.95rem] sm:text-[1rem]',
     chord: 'text-[1rem] sm:text-[1.06rem]',
     lyric: 'text-[1.1rem] sm:text-[1.18rem]',
     lineGap: 'gap-y-1.5',
   },
   enorme: {
-    section: 'text-[0.88rem] sm:text-[0.94rem] tracking-[0.32em]',
+    section: 'text-[1.05rem] sm:text-[1.1rem]',
     chord: 'text-[1.18rem] sm:text-[1.28rem]',
     lyric: 'text-[1.32rem] sm:text-[1.44rem]',
     lineGap: 'gap-y-2',
@@ -77,13 +77,13 @@ const FONT_SCALE_SEQUENCE = ['grande', 'enorme'];
 // leaving half of every box empty.
 const WIDE_FONT_PRESETS = {
   grande: {
-    section: 'text-[clamp(0.9rem,0.85vw,1.1rem)] tracking-[0.3em]',
+    section: 'text-[clamp(1rem,1vw,1.25rem)]',
     chord: 'text-[clamp(1.25rem,1.6vw,2.1rem)]',
     lyric: 'text-[clamp(1.4rem,1.9vw,2.45rem)]',
     lineGap: 'gap-y-2',
   },
   enorme: {
-    section: 'text-[clamp(1rem,0.95vw,1.2rem)] tracking-[0.32em]',
+    section: 'text-[clamp(1.1rem,1.1vw,1.35rem)]',
     chord: 'text-[clamp(1.4rem,1.95vw,2.5rem)]',
     lyric: 'text-[clamp(1.6rem,2.35vw,3rem)]',
     lineGap: 'gap-y-2.5',
@@ -4033,7 +4033,7 @@ export default function ModoEnsayoCompacto({
       )}
       <header
         ref={headerRef}
-        className={`absolute inset-x-0 top-0 z-30 border-b border-zinc-200/70 bg-white/92 backdrop-blur-xl dark:border-white/8 dark:bg-zinc-950/96 transition-transform duration-300 ${headerHidden ? '-translate-y-full' : 'translate-y-0'
+        className={`absolute inset-x-0 top-0 z-30 border-b border-zinc-900/[0.08] bg-white/90 backdrop-blur-xl dark:border-white/[0.08] dark:bg-black/85 transition-transform duration-300 ${headerHidden ? '-translate-y-full' : 'translate-y-0'
           }`}
       >
         <div
@@ -4046,39 +4046,20 @@ export default function ModoEnsayoCompacto({
           <button
             type="button"
             onClick={handleGoBack}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-sm transition-colors hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-900/[0.06] text-zinc-900 transition-colors hover:bg-zinc-900/[0.1] dark:bg-white/[0.1] dark:text-zinc-50 dark:hover:bg-white/[0.16]"
             aria-label="Volver"
           >
-            <ArrowLeft className="h-4.5 w-4.5" />
+            <ChevronLeft className="h-5 w-5" strokeWidth={2.4} />
           </button>
           <div className="min-w-0 flex-1">
-            <div className="ensayo-header-slot overflow-hidden">
-              {shouldRotateHeaderMeta ? (
-                <div className="ensayo-header-mask flex flex-col">
-                  <div className="ensayo-header-line flex items-center">
-                    <p className="ensayo-header-title truncate font-black tracking-tight text-zinc-950 dark:text-zinc-50">
-                      {titleLine}
-                    </p>
-                  </div>
-                  <div className="ensayo-header-line flex items-center">
-                    <p className="ensayo-header-artist truncate font-semibold tracking-tight text-zinc-500 dark:text-zinc-400">
-                      {artistLine}
-                    </p>
-                  </div>
-                  <div className="ensayo-header-line flex items-center" aria-hidden="true">
-                    <p className="ensayo-header-title truncate font-black tracking-tight text-zinc-950 dark:text-zinc-50">
-                      {titleLine}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="ensayo-header-line flex items-center">
-                  <p className="ensayo-header-title truncate font-black tracking-tight text-zinc-950 dark:text-zinc-50">
-                    {titleLine}
-                  </p>
-                </div>
-              )}
-            </div>
+            <p className="ensayo-header-title truncate font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+              {titleLine}
+            </p>
+            {shouldRotateHeaderMeta && (
+              <p className="ensayo-header-artist truncate text-zinc-500 dark:text-zinc-400">
+                {artistLine}
+              </p>
+            )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {/* Sync mode moved to the Opciones sheet; previous/next song to the Ensayo sheet. */}
@@ -4091,21 +4072,21 @@ export default function ModoEnsayoCompacto({
               <button
                 type="button"
                 onClick={() => setShowOptionsMenu(true)}
-                className="ensayo-control-chip flex h-10 min-w-10 shrink-0 flex-col items-center justify-center rounded-2xl border border-zinc-200 bg-white px-2 text-zinc-900 shadow-sm dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-50"
+                className="ensayo-control-chip flex h-10 min-w-10 shrink-0 flex-col items-center justify-center rounded-full px-2.5 bg-zinc-900/[0.06] text-zinc-900 transition-colors hover:bg-zinc-900/[0.1] dark:bg-white/[0.1] dark:text-zinc-50 dark:hover:bg-white/[0.16]"
                 aria-label={`Tono ${showChord(currentSongDisplayKey)}${capoFret ? `, capo ${capoFret}` : ''}`}
               >
                 <span className="text-sm font-black leading-none">{showChord(currentSongDisplayKey)}</span>
-                <span className="mt-0.5 text-[8px] font-bold uppercase leading-none tracking-wider text-zinc-500">{capoFret ? `Capo ${capoFret}` : 'Tono'}</span>
+                <span className="mt-0.5 text-[9px] font-medium leading-none text-zinc-500 dark:text-zinc-400">{capoFret ? `Capo ${capoFret}` : 'Tono'}</span>
               </button>
             )}
             <button
               type="button"
               onClick={handleToggleMetronome}
               disabled={(isFullSequence ? !sequence.clickAvailable : !currentSongBpm) || isPlaybackSeekPending}
-              className={`ensayo-control-chip ensayo-bpm-chip relative inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-white text-zinc-900 shadow-sm transition-colors dark:bg-zinc-900 dark:text-zinc-50 ${currentSongBpm
+              className={`ensayo-control-chip ensayo-bpm-chip relative inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-900/[0.06] text-zinc-900 transition-colors dark:bg-white/[0.1] dark:text-zinc-50 ${currentSongBpm
                 && !isPlaybackSeekPending
-                ? 'border-zinc-200 hover:bg-zinc-100 dark:border-white/10 dark:hover:bg-zinc-800'
-                : 'cursor-not-allowed border-zinc-200/70 text-zinc-400 dark:border-white/10 dark:text-zinc-500'
+                ? 'hover:bg-zinc-900/[0.1] dark:hover:bg-white/[0.16]'
+                : 'cursor-not-allowed text-zinc-400 dark:text-zinc-500'
                 } ${metronomeChipOn && !isPlaybackSeekPending ? 'beat-active' : ''}`}
               style={metronomeChipOn && currentSongBpm && !isPlaybackSeekPending ? { '--bpm-duration': `${60 / currentSongBpm}s` } : undefined}
               aria-label={isFullSequence
@@ -4117,12 +4098,12 @@ export default function ModoEnsayoCompacto({
                 {currentSongBpm || '--'}
               </span>
             </button>
-            <button type="button" hidden data-tutorial-help="CAN" data-tutorial-label="la canción" aria-label="Ver tutoriales de la canción" className="tutorial-help-btn !h-10 !w-10 !rounded-2xl">?</button>
+            <button type="button" hidden data-tutorial-help="CAN" data-tutorial-label="la canción" aria-label="Ver tutoriales de la canción" className="tutorial-help-btn !h-10 !w-10 !rounded-full">?</button>
             <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setShowOptionsMenu((prev) => !prev)}
-                className={`ensayo-control-chip flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-sm transition-colors hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800 ${showOptionsMenu ? 'ring-2 ring-brand/20 border-brand/30' : ''
+                className={`ensayo-control-chip flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-900/[0.06] text-zinc-900 transition-colors hover:bg-zinc-900/[0.1] dark:bg-white/[0.1] dark:text-zinc-50 dark:hover:bg-white/[0.16] ${showOptionsMenu ? 'ring-2 ring-brand/25' : ''
                   }`}
                 aria-label="Opciones de ensayo"
                 aria-expanded={showOptionsMenu}
@@ -4467,14 +4448,13 @@ export default function ModoEnsayoCompacto({
                   type="button"
                   onClick={() => selectSection(index, { seekAudio: true, scrollBehavior: 'smooth' })}
                   disabled={isPlaybackSeekPending}
-                  className="ensayo-section-chip shrink-0 rounded-full border bg-white text-[11px] font-black uppercase tracking-[0.02em] transition-all disabled:cursor-wait disabled:opacity-55 dark:bg-zinc-950"
+                  className="ensayo-section-chip shrink-0 rounded-full px-2 text-[12px] font-semibold transition-all disabled:cursor-wait disabled:opacity-55"
                   style={{
                     minWidth: '2.45rem',
-                    height: '2.45rem',
-                    borderColor: toRgba(visual.rgb, active || upcoming ? 0.92 : 0.5),
-                    borderStyle: upcoming ? 'dashed' : 'solid',
-                    color: toRgba(visual.rgb, active ? 1 : 0.94),
-                    boxShadow: active ? `0 0 0 4px ${toRgba(visual.rgb, 0.16)}` : 'none',
+                    height: '2.2rem',
+                    backgroundColor: active ? toRgba(visual.rgb, 1) : toRgba(visual.rgb, 0.12),
+                    color: active ? '#fff' : toRgba(visual.rgb, 1),
+                    boxShadow: upcoming && !active ? `inset 0 0 0 1.5px ${toRgba(visual.rgb, 0.7)}` : 'none',
                   }}
                   title={section.name}
                   aria-label={`Ir a ${section.name}`}
@@ -4508,9 +4488,6 @@ export default function ModoEnsayoCompacto({
             const isUpcomingSection = sectionIndex === upcomingSectionIndex;
             const isDimmedSection = isPlaying && !isActiveSection && !isUpcomingSection;
             const visual = sectionMapItems[sectionIndex] || SECTION_VISUALS.default;
-            const headerBgStyle = isActiveSection
-              ? { backgroundColor: toRgba(visual.rgb, 0.045) }
-              : undefined;
             return (
               <details
                 key={`${currentSongKey}-${section.name}-${sectionIndex}`}
@@ -4518,19 +4495,10 @@ export default function ModoEnsayoCompacto({
                   sectionRefs.current[sectionIndex] = node;
                 }}
                 open={!isCollapsed}
-                className={`relative inline-block w-full break-inside-avoid-column self-start overflow-visible rounded-[1.02rem] border border-zinc-200/90 px-3.5 pb-3.5 pt-4 shadow-sm transition-all ${sectionIndex === 0 ? 'mt-2 mb-5 xl:mt-3 xl:mb-6' : 'mb-5 xl:mb-6'
-                  } dark:border-white/10 ${isActiveSection
-                    ? 'bg-white/96 dark:bg-zinc-900'
-                    : 'border-zinc-200 bg-white/92 dark:border-white/10 dark:bg-zinc-900/88'
+                className={`ensayo-section-block relative inline-block w-full break-inside-avoid-column self-start overflow-visible rounded-[1.15rem] px-3 pb-3 pt-2.5 transition-all ${sectionIndex === 0 ? 'mt-1 mb-2 xl:mb-3' : 'mb-2 xl:mb-3'
                   } duration-500 ${isDimmedSection ? 'opacity-40' : 'opacity-100'}`}
                 style={isActiveSection ? {
-                  borderColor: toRgba(visual.rgb, 0.58),
-                  backgroundColor: toRgba(visual.rgb, 0.035),
-                  boxShadow: `0 0 0 1.5px ${toRgba(visual.rgb, 0.18)}, 0 18px 34px rgba(24,24,27,0.12)`,
-                } : isUpcomingSection ? {
-                  borderColor: toRgba(visual.rgb, 0.75),
-                  borderStyle: 'dashed',
-                  borderWidth: '1.5px',
+                  backgroundColor: toRgba(visual.rgb, 0.08),
                 } : undefined}
                 onClick={(event) => {
                   if (event.target.closest('summary')) return;
@@ -4544,26 +4512,26 @@ export default function ModoEnsayoCompacto({
                 }}
               >
                 <summary
-                  className="absolute inset-x-3 -top-[0.78rem] z-10 flex cursor-pointer list-none items-center justify-between gap-2 text-left marker:hidden [&::-webkit-details-marker]:hidden"
+                  className="relative z-10 mb-1 flex cursor-pointer list-none items-center justify-between gap-2 text-left marker:hidden [&::-webkit-details-marker]:hidden"
                   aria-expanded={!isCollapsed}
                   onClick={(event) => {
                     event.preventDefault();
                     selectSection(sectionIndex, { seekAudio: true, scrollBehavior: 'smooth' });
                   }}
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full pr-3" style={headerBgStyle}>
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     <span
-                      className="flex h-6 min-w-6 items-center justify-center rounded-full border bg-white px-1.5 text-[10px] font-black uppercase shadow-sm dark:bg-zinc-950"
+                      className="flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold"
                       style={{
-                        borderColor: toRgba(visual.rgb, isActiveSection ? 0.62 : 0.42),
-                        color: toRgba(visual.rgb, 1),
+                        backgroundColor: isActiveSection ? toRgba(visual.rgb, 1) : toRgba(visual.rgb, 0.12),
+                        color: isActiveSection ? '#fff' : toRgba(visual.rgb, 1),
                       }}
                     >
                       {visual.shortLabel}
                     </span>
-                    <div className="flex min-w-0 flex-1 items-center">
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
                       <h2
-                        className={`shrink-0 px-1.5 font-black uppercase bg-white dark:bg-zinc-950 ${fontPreset.section}`}
+                        className={`truncate font-semibold ${fontPreset.section}`}
                         style={{
                           color: toRgba(visual.rgb, 1),
                         }}
@@ -4571,23 +4539,17 @@ export default function ModoEnsayoCompacto({
                         {section.name}
                       </h2>
                       {isUpcomingSection && (
-                        <span className="ml-1 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white" style={{ backgroundColor: toRgba(visual.rgb, 0.95) }}>
+                        <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: toRgba(visual.rgb, 0.14), color: toRgba(visual.rgb, 1) }}>
                           Sigue
                         </span>
                       )}
                     </div>
                   </div>
-                  <div className="flex min-w-0 items-center gap-2 rounded-full pl-2" style={headerBgStyle}>
-                    {section.note && (
-                      <span
-                        className={`max-w-[10rem] truncate rounded-full bg-white px-2 py-[0.18rem] text-[13px] font-medium tracking-[0.08em] dark:bg-zinc-950 ${isActiveSection ? '' : 'text-zinc-400 dark:text-zinc-500'
-                          }`}
-                        style={isActiveSection ? { color: toRgba(visual.rgb, 0.92) } : undefined}
-                      >
-                        {section.note}
-                      </span>
-                    )}
-                  </div>
+                  {section.note && (
+                    <span className="min-w-0 max-w-[12rem] truncate text-[13px] text-zinc-500 dark:text-zinc-400">
+                      {section.note}
+                    </span>
+                  )}
                 </summary>
                 {!isCollapsed && (
                   <div className="space-y-1.5 pt-2">
@@ -5363,44 +5325,31 @@ export default function ModoEnsayoCompacto({
           color: rgb(var(--color-brand));
           text-shadow: 0 0 12px rgba(var(--color-brand), 0.15);
         }
-        .ensayo-header-slot {
-          --header-mask-step: 2.25rem;
-          height: var(--header-mask-step);
-        }
-        .ensayo-header-line {
-          height: var(--header-mask-step);
-        }
         .ensayo-header-title {
-          font-size: 1.55rem;
-          line-height: 1;
+          font-size: 1.2rem;
+          line-height: 1.2;
+          letter-spacing: -0.015em;
         }
         .ensayo-header-artist {
-          font-size: 1.1rem;
-          line-height: 1;
+          margin-top: 1px;
+          font-size: 0.82rem;
+          line-height: 1.2;
         }
         @keyframes ensayo-bpm-pulse {
           0% {
             transform: scale(1);
-            background-color: rgba(255, 255, 255, 0.98);
-            box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
           }
           45% {
             transform: scale(1.04);
             background-color: rgba(16, 185, 129, 0.16);
-            border-color: rgba(16, 185, 129, 0.55);
-            box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.12), 0 0 14px rgba(16, 185, 129, 0.14);
+            box-shadow: 0 0 0 1.5px rgba(52, 199, 89, 0.5);
           }
           100% {
             transform: scale(1);
-            background-color: rgba(255, 255, 255, 0.98);
-            box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
           }
         }
         .ensayo-bpm-chip.beat-active {
           animation: ensayo-bpm-pulse var(--bpm-duration, 1s) infinite;
-        }
-        .dark .ensayo-bpm-chip.beat-active {
-          background-color: rgba(24, 24, 27, 0.98);
         }
         .ensayo-header-mask {
           animation: ensayo-header-rotate 8.4s infinite ease-in-out;
@@ -5426,9 +5375,6 @@ export default function ModoEnsayoCompacto({
             padding-top: calc(env(safe-area-inset-top) + 0.3rem);
             padding-bottom: 0.1rem;
           }
-          .ensayo-header-slot {
-            --header-mask-step: 1.75rem;
-          }
           .ensayo-header-title {
             font-size: 1.05rem;
           }
@@ -5439,7 +5385,7 @@ export default function ModoEnsayoCompacto({
           .ensayo-header-top > button {
             width: 2.35rem;
             height: 2.35rem;
-            border-radius: 0.95rem;
+            border-radius: 999px;
           }
           .ensayo-control-chip {
             font-size: 0.88rem;
@@ -5449,8 +5395,8 @@ export default function ModoEnsayoCompacto({
           }
           .ensayo-section-chip {
             min-width: 2rem !important;
-            height: 2rem !important;
-            font-size: 0.64rem !important;
+            height: 1.9rem !important;
+            font-size: 0.7rem !important;
           }
           .ensayo-sections-layout:not(.ensayo-atril) {
             max-width: 48rem;
