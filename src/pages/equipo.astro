@@ -13,7 +13,7 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
 ---
 
 <Layout title="Gestion de Equipo - Redil">
- <header class="mx-auto flex w-full max-w-6xl items-end justify-between gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:px-6 md:pt-6 lg:px-8">
+ <header class="app-page-width mx-auto flex w-full max-w-6xl items-end justify-between gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:px-6 md:pt-6 lg:px-8">
  <div class="min-w-0 pr-14 md:pr-0">
  <h1 class="flex items-center gap-3 text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">Equipo <HelpButton screens="EQ" label="Equipo" /></h1>
  <span id="equipos-counter-top" class="hidden text-[15px] text-content-muted">0 de 10 equipos</span>
@@ -37,7 +37,7 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  <span class="hidden md:block font-bold text-base">A&#241;adir M&#250;sico</span>
  </button>
 
- <main id="equipo-page-root" data-can-manage-operations={canManageOperations ? 'true' : 'false'} data-can-manage-ministries={canManageMinistries ? 'true' : 'false'} data-is-global-admin={isGlobalAdmin ? 'true' : 'false'} class="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-32">
+ <main id="equipo-page-root" data-can-manage-operations={canManageOperations ? 'true' : 'false'} data-can-manage-ministries={canManageMinistries ? 'true' : 'false'} data-is-global-admin={isGlobalAdmin ? 'true' : 'false'} class="app-page-width w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-32">
  <!-- SECCIÃ“N MIS EQUIPOS -->
  <div class="mb-8 hidden" id="seccion-plantillas">
  <div class="flex items-center justify-between mb-4">

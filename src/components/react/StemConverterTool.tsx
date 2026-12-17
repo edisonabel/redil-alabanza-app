@@ -1050,7 +1050,7 @@ export default function StemConverterTool() {
 
   return (
     <section
-      className="mx-auto w-full max-w-6xl px-4 pb-32 md:px-8 md:pb-16"
+      className="app-page-width mx-auto w-full max-w-6xl px-4 pb-32 md:px-8 md:pb-16"
       aria-busy={isConverting || isLoadingEngine}
     >
       <input

@@ -618,3 +618,16 @@ select {
   --color-rol-ban: rgb(var(--color-rol-ban));
   --color-rol-voc: rgb(var(--color-rol-voc));
 }
+
+/* Ancho de página en PC: todas las pantallas igual que Inicio (1180 px de contenido, mismo margen).
+   Solo desde 1024 px; en el teléfono cada pantalla conserva su relleno. Live Director y Modo ensayo no la usan. */
+@media (min-width: 1024px) {
+  .app-page-width {
+    width: 100%;
+    max-width: calc(1180px + 4rem);
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}

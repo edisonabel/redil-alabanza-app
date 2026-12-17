@@ -2331,6 +2331,10 @@ const userId = Astro.locals.user?.id ?? null;
   --pa-fill: #f2f2f7;
   --pa-inline: max(1rem, calc((100% - 680px) / 2));
  }
+ /* En PC el contenido va al mismo ancho que Inicio. */
+ @media (min-width: 1024px) {
+  .perfil-apple { --pa-inline: max(2rem, calc((100% - 1180px) / 2)); }
+ }
 
  html.dark .perfil-apple {
   --pa-group: #1c1c1e;

@@ -137,7 +137,7 @@ const firstTourResourcesId =
 
 <Layout>
  <h1 class="sr-only">Repertorio</h1>
- <header id="repertorioHeader" class="hidden mb-1.5 mt-2 md:mb-10 md:mt-6 px-2 md:px-4 max-w-7xl mx-auto anim-fade-in-up anim-stagger" style="--delay: 60ms">
+ <header id="repertorioHeader" class="hidden mb-1.5 mt-2 md:mb-10 md:mt-6 px-2 md:px-4 max-w-7xl mx-auto app-page-width anim-fade-in-up anim-stagger" style="--delay: 60ms">
  <div class="text-left flex flex-col justify-center">
  <div class="page-title-row mb-1.5">
   <span class="page-title-icon" aria-hidden="true">
@@ -150,7 +150,7 @@ const firstTourResourcesId =
   </header>
 
  <!-- UI Controles -->
- <section id="searchControls" data-tour="repertorio-search" class="repertoire-search-bar sticky z-40 max-w-7xl mx-auto mb-2 md:mt-4 md:mb-4 bg-background/95 backdrop-blur-xl -mx-4 px-4 py-2 md:mx-auto md:px-0" style="top: env(safe-area-inset-top);">
+ <section id="searchControls" data-tour="repertorio-search" class="repertoire-search-bar sticky z-40 max-w-7xl mx-auto app-page-width mb-2 md:mt-4 md:mb-4 bg-background/95 backdrop-blur-xl -mx-4 px-4 py-2 md:mx-auto md:px-0" style="top: env(safe-area-inset-top);">
  <div class="rep-search-field flex h-12 items-center gap-2.5 rounded-[14px] bg-surface pl-3.5 pr-1.5 text-content-muted">
   <svg xmlns="http://www.w3.org/2000/svg" class="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
   <div class="min-w-0 flex-1">
@@ -298,7 +298,7 @@ const firstTourResourcesId =
   </div>
  </dialog>
 
- <div id="repPlayAllBar" class="rep-play-all max-w-7xl mx-auto">
+ <div id="repPlayAllBar" class="rep-play-all max-w-7xl mx-auto app-page-width">
   <span id="repSongCount" class="rep-song-count"></span>
   <div class="rep-play-all-actions">
    <button id="btnRepShuffle" type="button" class="rep-shuffle-btn" aria-label="Reproducir en aleatorio" title="Aleatorio">
@@ -314,7 +314,7 @@ const firstTourResourcesId =
  <!-- Lista compacta de canciones -->
  <div
   id="gridCanciones"
-  class="compact-song-list repertorio-compact-list flex flex-col gap-0 max-w-7xl mx-auto"
+  class="compact-song-list repertorio-compact-list flex flex-col gap-0 max-w-7xl mx-auto app-page-width"
   data-initial-playlist-song-ids={JSON.stringify(initialPlaylistSongIds)}
  >
  {canciones.map((cancion: any, index: number) => (
@@ -363,7 +363,7 @@ const firstTourResourcesId =
  </script>
 
  <!-- Estado vacío — sin resultados de filtros -->
-<div id="emptyFilterState" class="hidden max-w-7xl mx-auto px-6 py-12 text-center">
+<div id="emptyFilterState" class="hidden max-w-7xl mx-auto app-page-width px-6 py-12 text-center">
   <p class="text-[17px] font-bold text-content">Ninguna canción con estos filtros</p>
   <button id="btnResetFilters" type="button" class="mt-3 inline-flex h-10 items-center rounded-full bg-action/10 px-5 text-[15px] font-bold text-action transition-colors hover:bg-action/15">Limpiar filtros</button>
 </div>
@@ -893,7 +893,7 @@ if (sessionError) {
  function activateCompactListView() {
   if (!gridCanciones) return;
   document.body.classList.add('repertorio-compact-list-mode');
-  gridCanciones.className = 'compact-song-list repertorio-compact-list flex flex-col gap-0 max-w-7xl mx-auto';
+  gridCanciones.className = 'compact-song-list repertorio-compact-list flex flex-col gap-0 max-w-7xl mx-auto app-page-width';
   cards.forEach(card => card.classList.add('modo-lista'));
   initializeSelectionArtwork();
   scheduleSelectionMarqueeMeasurement();
@@ -1681,7 +1681,7 @@ function applySongOrder(songCards: Iterable<HTMLElement>) {
  if (gridCanciones) {
   for (const card of [...orderedSetlistCards, ...hiddenCards]) gridCanciones.appendChild(card);
   activateCompactListView();
-  gridCanciones.className = 'compact-song-list repertorio-shared-setlist flex flex-col gap-0 max-w-5xl mx-auto';
+  gridCanciones.className = 'compact-song-list repertorio-shared-setlist flex flex-col gap-0 max-w-5xl mx-auto app-page-width';
  }
  scheduleResourceActionHints();
  scheduleSelectionMarqueeMeasurement();
@@ -1704,7 +1704,7 @@ function applySongOrder(songCards: Iterable<HTMLElement>) {
  if (pageSubtitle) pageSubtitle.textContent = 'Elige las canciones para este servicio.';
  document.body.classList.add('repertorio-selection-mode');
  if (gridCanciones) {
-  gridCanciones.className = 'compact-song-list repertorio-selection-list flex flex-col gap-0 max-w-5xl mx-auto';
+  gridCanciones.className = 'compact-song-list repertorio-selection-list flex flex-col gap-0 max-w-5xl mx-auto app-page-width';
  }
  if (setlistPanel) setlistPanel.style.display = 'none';
  if (playlistBar) playlistBar.classList.remove('hidden');
@@ -3735,6 +3735,9 @@ function filterCards() {
    gap: 0.75rem;
    margin-bottom: 0.25rem;
    padding: 0 0.125rem;
+ }
+ @media (min-width: 1024px) {
+   .rep-play-all { padding: 0 2rem; }
  }
  .rep-song-count {
    font-size: 13px;

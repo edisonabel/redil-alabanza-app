@@ -526,7 +526,7 @@ export default function PanelControl({ data }) {
   const periods = (data?.periods || []).map((p) => ({ id: p.id, label: PERIOD_SHORT[p.id] || p.label }));
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="app-page-width mx-auto max-w-6xl">
       <header>
         <div className="mt-2 flex items-center justify-between gap-3">
           <h1 className="text-[34px] font-extrabold leading-tight tracking-[-0.03em] text-content">Estadísticas</h1>

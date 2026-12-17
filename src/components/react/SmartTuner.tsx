@@ -438,7 +438,7 @@ export default function SmartTuner() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-32 md:px-8 md:pb-16">
+    <div className="app-page-width mx-auto w-full max-w-5xl px-4 pb-32 md:px-8 md:pb-16">
       <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(20rem,0.7fr)]">
         <div>
           <div role="tablist" aria-label="Respuesta del afinador" className="grid h-9 grid-cols-2 gap-0.5 rounded-[10px] bg-[#E3E7EE] p-0.5 dark:bg-white/[0.08]">
