@@ -5829,6 +5829,13 @@ export default function ModoEnsayoCompacto({
             transform: translateY(calc(var(--header-mask-step, 2.25rem) * -2));
           }
         }
+        /* App instalada en el teléfono: el sistema difumina la franja de la hora y un poco más;
+           bajamos la barra para que el título y los botones queden fuera de ese desenfoque. */
+        @media (orientation: portrait) {
+          html[data-standalone-app='true'] .ensayo-header-top {
+            padding-top: calc(env(safe-area-inset-top) + 1.15rem);
+          }
+        }
         @media (orientation: landscape) and (max-height: 540px) {
           .ensayo-header-top {
             gap: 0.55rem;
