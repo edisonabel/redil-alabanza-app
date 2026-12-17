@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { passageUrl } from '../../utils/songScripture.js';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Disc3, MoreHorizontal, SkipBack, SkipForward, Headphones, LoaderCircle, Mic, Mic2, MicOff, Pause, Play, Radio, RadioReceiver, Repeat, Repeat1, SlidersHorizontal, TrendingUp, User, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Disc3, MoreHorizontal, SkipBack, SkipForward, Headphones, LoaderCircle, Mic, Mic2, MicOff, Pause, Play, Radio, RadioReceiver, Repeat, Repeat1, SlidersHorizontal, TrendingUp, User, Volume2, VolumeX, X, Pencil, Eraser, Highlighter, Undo2, Trash2, Check } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { audioSessionService } from '../../services/AudioSessionService';
 import { metronomeService } from '../../services/MetronomeEngine';
@@ -19,6 +19,7 @@ import { isLikelyAudioSourceUrl, resolvePreferredAudioUrl } from '../../lib/audi
 import { buildWordGroups, parseChordProLine } from '../../utils/chordProLineUtils';
 import { CHORD_SPELLINGS, spellChord, spellChordProLine } from '../../utils/chordSpelling';
 import { useChordSpelling } from '../../hooks/useChordSpelling';
+import { CHORD_NOTATIONS, chordToNotation } from '../../utils/chordNotation.js';
 import { normalizePersistedLiveDirectorSession } from '../../utils/liveDirectorSongSession';
 import { getPadUrlForSongKey } from '../../utils/padAudio';
 import { buildLiveDirectorSyncChannelName } from '../../utils/liveDirectorSync';
@@ -58,6 +59,12 @@ import {
 import { buildGuitarShapes, buildPianoShapes } from '../../utils/chordShapes.js';
 import { GuitarChordDiagram, PianoChordDiagram } from './ChordDiagrams.jsx';
 const FONT_PRESETS = {
+  normal: {
+    section: 'text-[0.88rem] sm:text-[0.92rem]',
+    chord: 'text-[0.88rem] sm:text-[0.94rem]',
+    lyric: 'text-[0.98rem] sm:text-[1.04rem]',
+    lineGap: 'gap-y-1',
+  },
   grande: {
     section: 'text-[0.95rem] sm:text-[1rem]',
     chord: 'text-[1rem] sm:text-[1.06rem]',
@@ -71,11 +78,17 @@ const FONT_PRESETS = {
     lineGap: 'gap-y-2',
   },
 };
-const FONT_SCALE_SEQUENCE = ['grande', 'enorme'];
+const FONT_SCALE_SEQUENCE = ['normal', 'grande', 'enorme'];
 // Computers: one column, bigger, to read from the music stand.
 // Sizes grow with the screen so the lines fill the column instead of
 // leaving half of every box empty.
 const WIDE_FONT_PRESETS = {
+  normal: {
+    section: 'text-[clamp(0.95rem,0.9vw,1.15rem)]',
+    chord: 'text-[clamp(1.1rem,1.3vw,1.7rem)]',
+    lyric: 'text-[clamp(1.2rem,1.5vw,2rem)]',
+    lineGap: 'gap-y-1.5',
+  },
   grande: {
     section: 'text-[clamp(1rem,1vw,1.25rem)]',
     chord: 'text-[clamp(1.25rem,1.6vw,2.1rem)]',
@@ -90,6 +103,30 @@ const WIDE_FONT_PRESETS = {
   },
 };
 const STAGE_LAYOUT_KEY = 'redil:ensayo:layout';
+const CHORD_NOTATION_KEY = 'redil:ensayo:notation';
+const CHART_MODE_KEY = 'redil:ensayo:chart';
+const INK_KEY_PREFIX = 'redil:ensayo:ink:';
+// Tipo de cifrado: qué se ve de cada canción.
+const CHART_MODES = [
+  { id: 'full', label: 'Acordes y letra' },
+  { id: 'lyrics', label: 'Solo letra' },
+  { id: 'map', label: 'Mapa' },
+  { id: 'chordsOnly', label: 'Solo acordes' },
+];
+const INK_COLORS = [
+  { id: 'red', value: '#ef4444', label: 'Rojo' },
+  { id: 'blue', value: '#3b82f6', label: 'Azul' },
+  { id: 'green', value: '#22c55e', label: 'Verde' },
+];
+const INK_HIGHLIGHT = '#facc15';
+const readStoredChoice = (key, allowed, fallback) => {
+  try {
+    const value = window.localStorage.getItem(key);
+    return allowed.includes(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
+};
 const SHARP_NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT_TO_SHARP = { Db: 'C#', Eb: 'D#', Gb: 'F#', Ab: 'G#', Bb: 'A#' };
 // 12 keys once: -6 and +6 are the same key.
@@ -432,7 +469,20 @@ const splitChordDisplayParts = (value = '') => {
       : null,
   };
 };
+// Solo la hoja de la canción lo usa: el resto (diagramas, biblioteca) sigue con acordes.
+const ChordNotationContext = React.createContext(null);
 function ChordDisplay({ chord, sizeClass = '' }) {
+  const notate = React.useContext(ChordNotationContext);
+  if (notate) {
+    const label = notate(chord);
+    if (label && label !== chord) {
+      return (
+        <span className={`ensayo-chord-token font-black leading-none ${sizeClass}`.trim()}>
+          <span className="ensayo-chord-root">{formatChordAccidentals(label)}</span>
+        </span>
+      );
+    }
+  }
   const parts = splitChordDisplayParts(chord);
   if (!parts) return null;
   const fallbackLabel = formatChordAccidentals(chord);
@@ -674,6 +724,106 @@ const buildChordOverlayLine = (line) => {
   const wordGroups = buildWordGroups(segments);
   return { mode: 'overlay', wordGroups };
 };
+
+// Anotaciones a mano sobre una sección. Los puntos se guardan en fracciones (0–1000)
+// del ancho y alto de la sección, así siguen al texto aunque cambie el tamaño de la pantalla.
+const inkPath = (points = []) => points.map(([x, y], index) => `${index ? 'L' : 'M'}${x} ${y}`).join(' ');
+function SectionInkLayer({ strokes = [], active = false, tool = 'pen', color = '#ef4444', onAddStroke, onRemoveStrokes }) {
+  const [draft, setDraft] = useState(null);
+  const rectRef = useRef(null);
+  if (!active && strokes.length === 0) return null;
+  const toPoint = (event) => {
+    const rect = rectRef.current || event.currentTarget.getBoundingClientRect();
+    const x = Math.round(((event.clientX - rect.left) / Math.max(rect.width, 1)) * 1000);
+    const y = Math.round(((event.clientY - rect.top) / Math.max(rect.height, 1)) * 1000);
+    return [Math.max(0, Math.min(1000, x)), Math.max(0, Math.min(1000, y))];
+  };
+  const eraseAt = (event) => {
+    const rect = rectRef.current;
+    if (!rect) return;
+    const [px, py] = toPoint(event);
+    // Distancia en píxeles de pantalla desde el dedo a cada tramo del trazo.
+    const sx = rect.width / 1000;
+    const sy = rect.height / 1000;
+    const nearSegment = ([ax, ay], [bx, by]) => {
+      const ux = (bx - ax) * sx; const uy = (by - ay) * sy;
+      const wx = (px - ax) * sx; const wy = (py - ay) * sy;
+      const lengthSq = ux * ux + uy * uy;
+      const t = lengthSq ? Math.max(0, Math.min(1, (wx * ux + wy * uy) / lengthSq)) : 0;
+      return Math.hypot(wx - t * ux, wy - t * uy) < 18;
+    };
+    const hits = strokes
+      .map((stroke, index) => (stroke.p.some((point, i) => nearSegment(point, stroke.p[Math.min(i + 1, stroke.p.length - 1)])) ? index : -1))
+      .filter((index) => index >= 0);
+    if (hits.length) onRemoveStrokes?.(hits);
+  };
+  const stop = (event) => event.stopPropagation();
+  return (
+    <svg
+      className="absolute inset-0 z-20 h-full w-full overflow-visible"
+      viewBox="0 0 1000 1000"
+      preserveAspectRatio="none"
+      aria-hidden={active ? undefined : 'true'}
+      role={active ? 'img' : undefined}
+      aria-label={active ? 'Zona para anotar' : undefined}
+      style={{ pointerEvents: active ? 'auto' : 'none', touchAction: active ? 'none' : 'auto', cursor: active ? (tool === 'eraser' ? 'cell' : 'crosshair') : undefined }}
+      onClick={stop}
+      onPointerDown={(event) => {
+        if (!active) return;
+        stop(event);
+        event.preventDefault();
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        rectRef.current = event.currentTarget.getBoundingClientRect();
+        if (tool === 'eraser') { eraseAt(event); setDraft({ erasing: true }); return; }
+        const point = toPoint(event);
+        setDraft({ p: [point, point] });
+      }}
+      onPointerMove={(event) => {
+        if (!active || !draft) return;
+        if (draft.erasing) { eraseAt(event); return; }
+        const point = toPoint(event);
+        setDraft((previous) => {
+          if (!previous?.p) return previous;
+          const last = previous.p[previous.p.length - 1];
+          if (Math.abs(last[0] - point[0]) + Math.abs(last[1] - point[1]) < 3) return previous;
+          return { p: [...previous.p, point] };
+        });
+      }}
+      onPointerUp={() => {
+        if (draft?.p) onAddStroke?.({ c: tool === 'highlight' ? INK_HIGHLIGHT : color, h: tool === 'highlight' ? 1 : 0, p: draft.p });
+        setDraft(null);
+        rectRef.current = null;
+      }}
+      onPointerCancel={() => { setDraft(null); rectRef.current = null; }}
+    >
+      {strokes.map((stroke, index) => (
+        <path
+          key={`ink-${index}`}
+          d={inkPath(stroke.p)}
+          fill="none"
+          stroke={stroke.c}
+          strokeWidth={stroke.h ? 16 : 3.5}
+          strokeOpacity={stroke.h ? 0.38 : 1}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+      {draft?.p && (
+        <path
+          d={inkPath(draft.p)}
+          fill="none"
+          stroke={tool === 'highlight' ? INK_HIGHLIGHT : color}
+          strokeWidth={tool === 'highlight' ? 16 : 3.5}
+          strokeOpacity={tool === 'highlight' ? 0.38 : 1}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
+    </svg>
+  );
+}
 
 function ChordOverlayLine({
   renderedLine,
@@ -1116,6 +1266,17 @@ export default function ModoEnsayoCompacto({
   if (!song) return null;
   const [headerHidden, setHeaderHidden] = useState(false);
   const [fontScale, setFontScale] = useState('enorme');
+  const [chordNotation, setChordNotation] = useState(() => readStoredChoice(CHORD_NOTATION_KEY, CHORD_NOTATIONS.map((option) => option.id), 'chords'));
+  const [chartMode, setChartMode] = useState(() => readStoredChoice(CHART_MODE_KEY, CHART_MODES.map((option) => option.id), 'full'));
+  useEffect(() => { try { window.localStorage.setItem(CHORD_NOTATION_KEY, chordNotation); } catch { /* this session only */ } }, [chordNotation]);
+  useEffect(() => { try { window.localStorage.setItem(CHART_MODE_KEY, chartMode); } catch { /* this session only */ } }, [chartMode]);
+  // Anotaciones a mano: se guardan en este dispositivo, por canción y por tipo de cifrado.
+  const [inkMode, setInkMode] = useState(false);
+  const [inkTool, setInkTool] = useState('pen');
+  const [inkColor, setInkColor] = useState(INK_COLORS[0].value);
+  const [inkNotes, setInkNotes] = useState({});
+  const [inkHistory, setInkHistory] = useState([]);
+  const [inkConfirmClear, setInkConfirmClear] = useState(false);
   // Big screens: "columna" = one column in song order plus the "Sigue" rail;
   // "atril" = two full-height pages side by side that turn ahead of the music.
   const [stageLayout, setStageLayout] = useState(() => {
@@ -1486,6 +1647,66 @@ export default function ModoEnsayoCompacto({
   }, [currentSections]);
   const fontPreset = (wideColumnActive ? WIDE_FONT_PRESETS[fontScale] : FONT_PRESETS[fontScale]) || FONT_PRESETS.grande;
   const currentSongKey = String(currentSong?.id || 'demo');
+  // Por canción, tipo de cifrado y tamaño de letra: si la letra se reacomoda, los trazos no caerían en su sitio.
+  const inkStorageKey = `${INK_KEY_PREFIX}${currentSongKey}:${chartMode}:${fontScale}`;
+  const inkLoadedKeyRef = useRef('');
+  useEffect(() => {
+    let stored = {};
+    try { stored = JSON.parse(window.localStorage.getItem(inkStorageKey) || '{}') || {}; } catch { stored = {}; }
+    inkLoadedKeyRef.current = inkStorageKey;
+    setInkNotes(stored && typeof stored === 'object' ? stored : {});
+    setInkHistory([]);
+    setInkConfirmClear(false);
+  }, [inkStorageKey]);
+  useEffect(() => {
+    if (inkLoadedKeyRef.current !== inkStorageKey) return;
+    try {
+      const hasStrokes = Object.values(inkNotes).some((strokes) => Array.isArray(strokes) && strokes.length > 0);
+      if (hasStrokes) window.localStorage.setItem(inkStorageKey, JSON.stringify(inkNotes));
+      else window.localStorage.removeItem(inkStorageKey);
+    } catch { /* almacenamiento lleno o bloqueado: quedan solo en esta sesión */ }
+  }, [inkNotes, inkStorageKey]);
+  useEffect(() => {
+    if (!inkConfirmClear) return undefined;
+    const timer = window.setTimeout(() => setInkConfirmClear(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [inkConfirmClear]);
+  const updateInkNotes = (updater) => {
+    setInkNotes((previous) => {
+      const next = updater(previous);
+      if (next !== previous) setInkHistory((history) => [...history.slice(-39), previous]);
+      return next;
+    });
+  };
+  const addInkStroke = (sectionIndex, stroke) => updateInkNotes((previous) => ({
+    ...previous,
+    [sectionIndex]: [...(previous[sectionIndex] || []), stroke],
+  }));
+  const removeInkStrokes = (sectionIndex, indexes) => updateInkNotes((previous) => {
+    const current = previous[sectionIndex] || [];
+    const drop = new Set(indexes);
+    const kept = current.filter((_, index) => !drop.has(index));
+    if (kept.length === current.length) return previous;
+    return { ...previous, [sectionIndex]: kept };
+  });
+  const undoInk = () => {
+    setInkHistory((history) => {
+      if (!history.length) return history;
+      setInkNotes(history[history.length - 1]);
+      return history.slice(0, -1);
+    });
+  };
+  const clearInk = () => {
+    if (!inkConfirmClear) { setInkConfirmClear(true); return; }
+    updateInkNotes((previous) => (Object.keys(previous).length ? {} : previous));
+    setInkConfirmClear(false);
+  };
+  const inkStrokeCount = Object.values(inkNotes).reduce((total, strokes) => total + (Array.isArray(strokes) ? strokes.length : 0), 0);
+  const notationNeedsKey = chordNotation === 'degrees' || chordNotation === 'numbers';
+  const notationKeyMissing = notationNeedsKey && (!capoShapeKey || capoShapeKey === '-');
+  const notateChord = useMemo(() => (
+    chordNotation === 'chords' ? null : (chord) => chordToNotation(chord, chordNotation, capoShapeKey)
+  ), [capoShapeKey, chordNotation]);
   useEffect(() => {
     voiceLyricWordsRef.current = voiceLyricWords;
   }, [voiceLyricWords]);
@@ -4161,6 +4382,92 @@ export default function ModoEnsayoCompacto({
                       La secuencia todavía suena en el tono original: el tono del evento no está listo para estas pistas.
                     </p>
                   )}
+                  {/* Visualización de acordes */}
+                  <div>
+                    <p className="mb-2 px-1 text-[0.72rem] font-black uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">
+                      Visualización de acordes
+                    </p>
+                    <div role="radiogroup" aria-label="Visualización de acordes" className="grid grid-cols-4 gap-1.5">
+                      {CHORD_NOTATIONS.map((option) => {
+                        const active = chordNotation === option.id;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            data-chord-notation={option.id}
+                            onClick={() => setChordNotation(option.id)}
+                            className={`flex min-h-[3.6rem] flex-col items-center justify-center gap-1 rounded-[0.85rem] border px-1 transition-colors ${active
+                              ? 'border-brand bg-brand text-white'
+                              : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-300 hover:bg-zinc-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-100 dark:hover:bg-white/[0.08]'
+                              }`}
+                          >
+                            <span className="font-mono text-[0.95rem] font-black leading-none" aria-hidden="true">
+                              {option.id === 'chords' ? formatChordAccidentals(chordToNotation('F#m', 'chords'))
+                                : option.id === 'degrees' ? 'vi'
+                                  : option.id === 'numbers' ? '6m'
+                                    : 'Re'}
+                            </span>
+                            <span className="text-[0.66rem] font-bold leading-none">{option.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {notationKeyMissing && (
+                      <p className="mt-1.5 px-1 text-xs font-semibold text-amber-600 dark:text-amber-300">
+                        Esta canción no tiene tono: los acordes se ven como están.
+                      </p>
+                    )}
+                  </div>
+                  {/* Tipo de cifrado */}
+                  <div>
+                    <p className="mb-2 px-1 text-[0.72rem] font-black uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">
+                      Tipo de cifrado
+                    </p>
+                    <div role="radiogroup" aria-label="Tipo de cifrado" className="grid grid-cols-2 gap-1.5">
+                      {CHART_MODES.map((option) => {
+                        const active = chartMode === option.id;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            data-chart-mode={option.id}
+                            onClick={() => setChartMode(option.id)}
+                            className={`min-h-11 rounded-[0.85rem] border px-2 text-[0.82rem] font-black transition-colors ${active
+                              ? 'border-brand bg-brand text-white'
+                              : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-300 hover:bg-zinc-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-100 dark:hover:bg-white/[0.08]'
+                              }`}
+                          >
+                            {option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  {/* Anotaciones */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowOptionsMenu(false);
+                      setInkTool('pen');
+                      setInkMode(true);
+                    }}
+                    className="flex w-full items-center justify-between gap-3 rounded-[1rem] border border-zinc-200 bg-white px-4 py-3.5 text-left text-zinc-900 transition-all hover:border-brand/35 hover:bg-zinc-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Pencil className="h-5 w-5 shrink-0 text-brand" />
+                      <span className="min-w-0">
+                        <span className="block text-base font-black leading-tight">Anotar en la hoja</span>
+                        <span className="mt-0.5 block text-[0.7rem] font-semibold text-zinc-500 dark:text-zinc-400">
+                          {inkStrokeCount > 0 ? `${inkStrokeCount} ${inkStrokeCount === 1 ? 'trazo guardado' : 'trazos guardados'} en este dispositivo` : 'Raya con el dedo, lápiz o ratón. Se guarda en este dispositivo'}
+                        </span>
+                      </span>
+                    </span>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500" />
+                  </button>
                   {/* Alteraciones */}
                   <div>
                     <p className="mb-2 px-1 text-[0.72rem] font-black uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">
@@ -4379,7 +4686,7 @@ export default function ModoEnsayoCompacto({
                     <p className="mb-2 px-1 text-[0.72rem] font-black uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">
                       Tamaño de texto
                     </p>
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="grid grid-cols-3 gap-1.5">
                       {FONT_SCALE_SEQUENCE.map((size) => {
                         const active = fontScale === size;
                         return (
@@ -4387,14 +4694,14 @@ export default function ModoEnsayoCompacto({
                             key={size}
                             type="button"
                             onClick={() => setFontScale(size)}
-                            className={`rounded-[0.9rem] border px-3 py-2.5 text-center font-black leading-none transition-all ${size === 'grande' ? 'text-sm' : 'text-base'
+                            className={`rounded-[0.9rem] border px-3 py-2.5 text-center font-black leading-none transition-all ${size === 'normal' ? 'text-[0.8rem]' : size === 'grande' ? 'text-sm' : 'text-base'
                               } ${active
                                 ? 'border-brand bg-brand text-white shadow-[0_8px_20px_rgba(59,130,246,0.32)]'
                                 : 'border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800'
                               }`}
                             aria-pressed={active}
                           >
-                            {size === 'grande' ? 'Grande' : 'Enorme'}
+                            {size === 'normal' ? 'Normal' : size === 'grande' ? 'Grande' : 'Enorme'}
                           </button>
                         );
                       })}
@@ -4482,6 +4789,7 @@ export default function ModoEnsayoCompacto({
           className={atrilActive ? 'ensayo-sections-layout ensayo-atril relative mx-auto max-w-[110rem] overflow-hidden' : `ensayo-sections-layout mx-auto ${wideColumnActive ? 'max-w-[66rem] 2xl:max-w-[78rem]' : 'max-w-3xl'}`}
           style={atrilActive ? { height: atrilHeight || undefined, columnCount: 2, columnGap: '3rem', columnFill: 'auto', paddingTop: '1rem' } : undefined}
         >
+          <ChordNotationContext.Provider value={notateChord}>
           {currentSections.map((section, sectionIndex) => {
             const isCollapsed = false;
             const isActiveSection = sectionIndex === activeSectionIndex;
@@ -4551,10 +4859,26 @@ export default function ModoEnsayoCompacto({
                     </span>
                   )}
                 </summary>
-                {!isCollapsed && (
+                {!isCollapsed && chartMode !== 'map' && (
                   <div className="space-y-1.5 pt-2">
                     {section.lines.map((line, lineIndex) => {
-                      const renderedLine = buildChordOverlayLine(line);
+                      let renderedLine = buildChordOverlayLine(line);
+                      if (chartMode === 'lyrics') {
+                        if (renderedLine.mode === 'instrumental') return null;
+                        if (renderedLine.mode === 'overlay') {
+                          renderedLine = { mode: 'plain', text: String(line || '').replace(/\{[^}]+\}/g, '').replace(/\[[^\]]*\]/g, '').replace(/\s{2,}/g, ' ').trim() };
+                        }
+                      } else if (chartMode === 'chordsOnly') {
+                        if (renderedLine.mode === 'plain') return null;
+                        if (renderedLine.mode === 'overlay') {
+                          renderedLine = {
+                            mode: 'instrumental',
+                            chords: renderedLine.wordGroups.flatMap((token) => (
+                              token.type === 'chord-only' ? [token.name] : (token.chords || []).map((chord) => chord.name)
+                            )).filter(Boolean),
+                          };
+                        }
+                      }
                       const isVoiceLine = Boolean(
                         voiceFollowerEnabled &&
                         voiceMatch?.sectionIndex === sectionIndex &&
@@ -4617,9 +4941,18 @@ export default function ModoEnsayoCompacto({
                     })}
                   </div>
                 )}
+                <SectionInkLayer
+                  strokes={inkNotes[sectionIndex] || []}
+                  active={inkMode}
+                  tool={inkTool}
+                  color={inkColor}
+                  onAddStroke={(stroke) => addInkStroke(sectionIndex, stroke)}
+                  onRemoveStrokes={(indexes) => removeInkStrokes(sectionIndex, indexes)}
+                />
               </details>
             );
           })}
+          </ChordNotationContext.Provider>
         </div>
         {currentSong?.references?.length > 0 && (
           <aside aria-label="Pasajes relacionados" className="mx-auto mt-6 flex max-w-3xl flex-wrap items-center justify-center gap-x-3 px-2 pb-2 text-[13px] leading-5 text-content-muted">
@@ -4634,6 +4967,77 @@ export default function ModoEnsayoCompacto({
           </aside>
         )}
       </main>
+      {inkMode && (
+        <div
+          role="toolbar"
+          aria-label="Herramientas para anotar"
+          className="fixed left-1/2 z-[70] flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-full sm:gap-1 border border-zinc-200 bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.18)] backdrop-blur-xl [scrollbar-width:none] dark:border-white/10 dark:bg-zinc-900/95"
+          style={{ top: currentHeaderOffset + 8 }}
+        >
+          {INK_COLORS.map((option) => {
+            const active = inkTool === 'pen' && inkColor === option.value;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => { setInkTool('pen'); setInkColor(option.value); }}
+                aria-label={`Lápiz ${option.label.toLowerCase()}`}
+                aria-pressed={active}
+                className={`flex h-9 w-9 shrink-0 sm:h-10 sm:w-10 items-center justify-center rounded-full transition-colors ${active ? 'bg-zinc-900/[0.08] dark:bg-white/[0.12]' : 'hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06]'}`}
+              >
+                <span className="h-5 w-5 rounded-full" style={{ backgroundColor: option.value, boxShadow: active ? `0 0 0 2px #fff, 0 0 0 4px ${option.value}` : 'none' }} />
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setInkTool('highlight')}
+            aria-label="Resaltador"
+            aria-pressed={inkTool === 'highlight'}
+            className={`flex h-9 w-9 shrink-0 sm:h-10 sm:w-10 items-center justify-center rounded-full transition-colors ${inkTool === 'highlight' ? 'bg-amber-300/40 text-amber-700 dark:text-amber-200' : 'text-zinc-600 hover:bg-zinc-900/[0.05] dark:text-zinc-300 dark:hover:bg-white/[0.06]'}`}
+          >
+            <Highlighter className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setInkTool('eraser')}
+            aria-label="Borrador"
+            aria-pressed={inkTool === 'eraser'}
+            className={`flex h-9 w-9 shrink-0 sm:h-10 sm:w-10 items-center justify-center rounded-full transition-colors ${inkTool === 'eraser' ? 'bg-brand/15 text-brand' : 'text-zinc-600 hover:bg-zinc-900/[0.05] dark:text-zinc-300 dark:hover:bg-white/[0.06]'}`}
+          >
+            <Eraser className="h-5 w-5" />
+          </button>
+          <span className="mx-0.5 h-6 w-px shrink-0 bg-zinc-200 dark:bg-white/10" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={undoInk}
+            disabled={inkHistory.length === 0}
+            aria-label="Deshacer"
+            className="flex h-9 w-9 shrink-0 sm:h-10 sm:w-10 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-zinc-900/[0.05] disabled:opacity-30 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+          >
+            <Undo2 className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={clearInk}
+            disabled={inkStrokeCount === 0}
+            aria-label={inkConfirmClear ? 'Toca otra vez para borrar todo' : 'Borrar todas las anotaciones'}
+            className={`flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-full text-[0.78rem] sm:h-10 sm:min-w-10 ${inkConfirmClear ? 'px-2.5' : ''} font-black transition-colors disabled:opacity-30 ${inkConfirmClear ? 'bg-red-600 text-white' : 'text-zinc-600 hover:bg-zinc-900/[0.05] dark:text-zinc-300 dark:hover:bg-white/[0.06]'}`}
+          >
+            <Trash2 className="h-5 w-5" />
+            {inkConfirmClear && <span>¿Borrar todo?</span>}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setInkMode(false); setInkConfirmClear(false); }}
+            aria-label="Listo, dejar de anotar"
+            className="ml-0.5 flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-brand text-[0.85rem] font-black text-white transition-colors hover:bg-brand/90 sm:h-10 sm:w-auto sm:px-4"
+          >
+            <Check className="h-4 w-4" />
+            <span className="hidden sm:inline">Listo</span>
+          </button>
+        </div>
+      )}
       {setlistSidebarActive && (
         <nav
           aria-label="Canciones del ensayo"
