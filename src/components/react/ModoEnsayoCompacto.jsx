@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { passageUrl } from '../../utils/songScripture.js';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Disc3, MoreHorizontal, SkipBack, SkipForward, Headphones, LoaderCircle, Mic, Mic2, MicOff, Pause, Play, Radio, RadioReceiver, Repeat, Repeat1, SlidersHorizontal, TrendingUp, User, Volume2, VolumeX, X, Pencil, Eraser, Highlighter, Undo2, Trash2, Check } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Disc3, MoreHorizontal, SkipBack, SkipForward, Headphones, LoaderCircle, Mic, Mic2, MicOff, Pause, Play, Radio, RadioReceiver, Repeat, Repeat1, SlidersHorizontal, TrendingUp, User, Volume2, VolumeX, X, PenLine, Eraser, Highlighter, Undo2, Trash2, Check } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { audioSessionService } from '../../services/AudioSessionService';
 import { metronomeService } from '../../services/MetronomeEngine';
@@ -469,6 +469,105 @@ const splitChordDisplayParts = (value = '') => {
       : null,
   };
 };
+// Iconos pequeños para el tipo de cifrado (dibujan lo que se verá).
+function ChartModeIcon({ mode }) {
+  const chord = 'fill-brand';
+  const line = 'fill-current opacity-80';
+  return (
+    <svg viewBox="0 0 28 22" className="h-6 w-8" aria-hidden="true">
+      {mode === 'full' && (
+        <>
+          <text x="3" y="7" className={chord} fontSize="8.5" fontWeight="900">C</text>
+          <text x="16" y="7" className={chord} fontSize="8.5" fontWeight="900">G</text>
+          <rect x="2" y="9.5" width="24" height="2.2" rx="1.1" className={line} />
+          <text x="3" y="19" className={chord} fontSize="8.5" fontWeight="900">E</text>
+          <text x="16" y="19" className={chord} fontSize="8.5" fontWeight="900">G</text>
+          <rect x="2" y="20" width="24" height="2" rx="1" className={line} />
+        </>
+      )}
+      {mode === 'lyrics' && (
+        <>
+          <rect x="2" y="3" width="24" height="2.4" rx="1.2" className={line} />
+          <rect x="2" y="9.8" width="19" height="2.4" rx="1.2" className={line} />
+          <rect x="2" y="16.6" width="22" height="2.4" rx="1.2" className={line} />
+        </>
+      )}
+      {mode === 'map' && (
+        <>
+          <rect x="2.5" y="2" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="15.5" y="2" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="2.5" y="12" width="10" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="15.5" y="12" width="10" height="3.2" rx="1" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          <rect x="15.5" y="17" width="10" height="3.2" rx="1" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        </>
+      )}
+      {mode === 'chordsOnly' && (
+        <>
+          <text x="3" y="9" className={chord} fontSize="10" fontWeight="900">C</text>
+          <text x="16" y="9" className={chord} fontSize="10" fontWeight="900">G</text>
+          <text x="3" y="20" className={chord} fontSize="10" fontWeight="900">E</text>
+          <text x="16" y="20" className={chord} fontSize="10" fontWeight="900">G</text>
+        </>
+      )}
+    </svg>
+  );
+}
+const NOTATION_ICON_TEXT = { chords: 'F\u266Fm', degrees: 'vi', numbers: '6m', solfege: 'Do' };
+function NotationIcon({ id }) {
+  return <span className="w-8 text-center font-mono text-[1rem] font-black leading-none text-brand" aria-hidden="true">{NOTATION_ICON_TEXT[id]}</span>;
+}
+
+// Desplegable del panel de opciones: muestra la elección actual y abre la lista en el mismo sitio.
+function EnsayoDropdown({ label, value, options, onChange, renderIcon, note = null }) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const current = options.find((option) => option.id === value) || options[0];
+  return (
+    <div>
+      <p className="mb-2 px-1 text-[0.72rem] font-black uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">{label}</p>
+      <div className="overflow-hidden rounded-[1.1rem] bg-zinc-100 ring-1 ring-inset ring-zinc-200/70 transition-shadow dark:bg-white/[0.06] dark:ring-white/[0.06]">
+        <button
+          type="button"
+          onClick={() => setOpen((previous) => !previous)}
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-label={`${label}: ${current.label}`}
+          className="flex min-h-[3.5rem] w-full items-center gap-3.5 px-4 text-left text-zinc-900 transition-colors hover:bg-zinc-900/[0.03] dark:text-zinc-50 dark:hover:bg-white/[0.04]"
+        >
+          <span className="flex w-8 shrink-0 justify-center">{renderIcon(current.id)}</span>
+          <span className="min-w-0 flex-1 truncate text-[1.02rem] font-black">{current.label}</span>
+          <ChevronDown className={`h-5 w-5 shrink-0 text-zinc-400 transition-transform duration-200 dark:text-zinc-500 ${open ? 'rotate-180' : ''}`} />
+        </button>
+        {open && (
+          <div id={listId} role="listbox" aria-label={label} className="border-t border-zinc-200/80 px-1.5 py-1.5 dark:border-white/[0.06]">
+            {options.map((option) => {
+              const active = option.id === value;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  data-option={option.id}
+                  onClick={() => { onChange(option.id); setOpen(false); }}
+                  className={`flex min-h-12 w-full items-center gap-3.5 rounded-[0.8rem] px-2.5 text-left transition-colors ${active
+                    ? 'bg-white text-zinc-950 shadow-[0_1px_3px_rgba(15,23,42,0.08)] dark:bg-white/[0.1] dark:text-white'
+                    : 'text-zinc-700 hover:bg-white/70 dark:text-zinc-300 dark:hover:bg-white/[0.05]'}`}
+                >
+                  <span className="flex w-8 shrink-0 justify-center">{renderIcon(option.id)}</span>
+                  <span className="min-w-0 flex-1 truncate text-[0.95rem] font-bold">{option.label}</span>
+                  {active && <Check className="h-4.5 w-4.5 shrink-0 text-brand" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      {note}
+    </div>
+  );
+}
+
 // Solo la hoja de la canción lo usa: el resto (diagramas, biblioteca) sigue con acordes.
 const ChordNotationContext = React.createContext(null);
 function ChordDisplay({ chord, sizeClass = '' }) {
@@ -4319,6 +4418,25 @@ export default function ModoEnsayoCompacto({
                 {currentSongBpm || '--'}
               </span>
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setInkConfirmClear(false);
+                if (!inkMode) setInkTool('pen');
+                setInkMode((previous) => !previous);
+              }}
+              className={`ensayo-control-chip relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${inkMode
+                ? 'bg-brand text-white shadow-[0_6px_16px_rgba(59,130,246,0.35)]'
+                : 'bg-zinc-900/[0.06] text-zinc-900 hover:bg-zinc-900/[0.1] dark:bg-white/[0.1] dark:text-zinc-50 dark:hover:bg-white/[0.16]'}`}
+              aria-label={inkMode ? 'Dejar de anotar' : 'Anotar en la hoja'}
+              aria-pressed={inkMode}
+              title={inkMode ? 'Dejar de anotar' : 'Anotar'}
+            >
+              <PenLine className="h-4.5 w-4.5" />
+              {!inkMode && inkStrokeCount > 0 && (
+                <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-brand ring-2 ring-white dark:ring-zinc-950" aria-hidden="true" />
+              )}
+            </button>
             <button type="button" hidden data-tutorial-help="CAN" data-tutorial-label="la canción" aria-label="Ver tutoriales de la canción" className="tutorial-help-btn !h-10 !w-10 !rounded-full">?</button>
             <div className="relative shrink-0">
               <button
@@ -4382,92 +4500,27 @@ export default function ModoEnsayoCompacto({
                       La secuencia todavía suena en el tono original: el tono del evento no está listo para estas pistas.
                     </p>
                   )}
+                  {/* Tipo de cifrado */}
+                  <EnsayoDropdown
+                    label="Tipo de cifrado"
+                    value={chartMode}
+                    options={CHART_MODES}
+                    onChange={setChartMode}
+                    renderIcon={(id) => <ChartModeIcon mode={id} />}
+                  />
                   {/* Visualización de acordes */}
-                  <div>
-                    <p className="mb-2 px-1 text-[0.72rem] font-black uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">
-                      Visualización de acordes
-                    </p>
-                    <div role="radiogroup" aria-label="Visualización de acordes" className="grid grid-cols-4 gap-1.5">
-                      {CHORD_NOTATIONS.map((option) => {
-                        const active = chordNotation === option.id;
-                        return (
-                          <button
-                            key={option.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            data-chord-notation={option.id}
-                            onClick={() => setChordNotation(option.id)}
-                            className={`flex min-h-[3.6rem] flex-col items-center justify-center gap-1 rounded-[0.85rem] border px-1 transition-colors ${active
-                              ? 'border-brand bg-brand text-white'
-                              : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-300 hover:bg-zinc-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-100 dark:hover:bg-white/[0.08]'
-                              }`}
-                          >
-                            <span className="font-mono text-[0.95rem] font-black leading-none" aria-hidden="true">
-                              {option.id === 'chords' ? formatChordAccidentals(chordToNotation('F#m', 'chords'))
-                                : option.id === 'degrees' ? 'vi'
-                                  : option.id === 'numbers' ? '6m'
-                                    : 'Re'}
-                            </span>
-                            <span className="text-[0.66rem] font-bold leading-none">{option.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {notationKeyMissing && (
+                  <EnsayoDropdown
+                    label="Visualización de acordes"
+                    value={chordNotation}
+                    options={CHORD_NOTATIONS}
+                    onChange={setChordNotation}
+                    renderIcon={(id) => <NotationIcon id={id} />}
+                    note={notationKeyMissing ? (
                       <p className="mt-1.5 px-1 text-xs font-semibold text-amber-600 dark:text-amber-300">
                         Esta canción no tiene tono: los acordes se ven como están.
                       </p>
-                    )}
-                  </div>
-                  {/* Tipo de cifrado */}
-                  <div>
-                    <p className="mb-2 px-1 text-[0.72rem] font-black uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">
-                      Tipo de cifrado
-                    </p>
-                    <div role="radiogroup" aria-label="Tipo de cifrado" className="grid grid-cols-2 gap-1.5">
-                      {CHART_MODES.map((option) => {
-                        const active = chartMode === option.id;
-                        return (
-                          <button
-                            key={option.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            data-chart-mode={option.id}
-                            onClick={() => setChartMode(option.id)}
-                            className={`min-h-11 rounded-[0.85rem] border px-2 text-[0.82rem] font-black transition-colors ${active
-                              ? 'border-brand bg-brand text-white'
-                              : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-300 hover:bg-zinc-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-100 dark:hover:bg-white/[0.08]'
-                              }`}
-                          >
-                            {option.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  {/* Anotaciones */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowOptionsMenu(false);
-                      setInkTool('pen');
-                      setInkMode(true);
-                    }}
-                    className="flex w-full items-center justify-between gap-3 rounded-[1rem] border border-zinc-200 bg-white px-4 py-3.5 text-left text-zinc-900 transition-all hover:border-brand/35 hover:bg-zinc-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800"
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <Pencil className="h-5 w-5 shrink-0 text-brand" />
-                      <span className="min-w-0">
-                        <span className="block text-base font-black leading-tight">Anotar en la hoja</span>
-                        <span className="mt-0.5 block text-[0.7rem] font-semibold text-zinc-500 dark:text-zinc-400">
-                          {inkStrokeCount > 0 ? `${inkStrokeCount} ${inkStrokeCount === 1 ? 'trazo guardado' : 'trazos guardados'} en este dispositivo` : 'Raya con el dedo, lápiz o ratón. Se guarda en este dispositivo'}
-                        </span>
-                      </span>
-                    </span>
-                    <ChevronRight className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500" />
-                  </button>
+                    ) : null}
+                  />
                   {/* Alteraciones */}
                   <div>
                     <p className="mb-2 px-1 text-[0.72rem] font-black uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">
@@ -4686,7 +4739,7 @@ export default function ModoEnsayoCompacto({
                     <p className="mb-2 px-1 text-[0.72rem] font-black uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">
                       Tamaño de texto
                     </p>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Tamaño de texto">
                       {FONT_SCALE_SEQUENCE.map((size) => {
                         const active = fontScale === size;
                         return (
@@ -4694,14 +4747,17 @@ export default function ModoEnsayoCompacto({
                             key={size}
                             type="button"
                             onClick={() => setFontScale(size)}
-                            className={`rounded-[0.9rem] border px-3 py-2.5 text-center font-black leading-none transition-all ${size === 'normal' ? 'text-[0.8rem]' : size === 'grande' ? 'text-sm' : 'text-base'
+                            className={`flex h-14 items-center justify-center rounded-[1rem] font-black leading-none transition-all ${size === 'normal' ? 'text-base' : size === 'grande' ? 'text-xl' : 'text-[1.75rem]'
                               } ${active
-                                ? 'border-brand bg-brand text-white shadow-[0_8px_20px_rgba(59,130,246,0.32)]'
-                                : 'border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800'
+                                ? 'bg-brand text-white shadow-[0_8px_20px_rgba(59,130,246,0.32)]'
+                                : 'bg-zinc-100 text-zinc-900 ring-1 ring-inset ring-zinc-200/70 hover:bg-zinc-200/60 dark:bg-white/[0.06] dark:text-zinc-50 dark:ring-white/[0.06] dark:hover:bg-white/[0.1]'
                               }`}
-                            aria-pressed={active}
+                            role="radio"
+                            aria-checked={active}
+                            aria-label={size === 'normal' ? 'Normal' : size === 'grande' ? 'Grande' : 'Enorme'}
+                            title={size === 'normal' ? 'Normal' : size === 'grande' ? 'Grande' : 'Enorme'}
                           >
-                            {size === 'normal' ? 'Normal' : size === 'grande' ? 'Grande' : 'Enorme'}
+                            A
                           </button>
                         );
                       })}
