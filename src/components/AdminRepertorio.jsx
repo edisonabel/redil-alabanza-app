@@ -28,6 +28,7 @@ import {
   Save,
   Search,
   Sparkles,
+  Trash2,
   UploadCloud,
   X,
 } from 'lucide-react';
@@ -1197,6 +1198,11 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
   const [songWizardFeedback, setSongWizardFeedback] = useState('');
   const [songWizardDirty, setSongWizardDirty] = useState(false);
   const [songWizardMp3File, setSongWizardMp3File] = useState(null);
+  // Borrar canción: dos pasos (confirmar y escribir BORRAR). 0 = cerrado.
+  const [deleteSongStep, setDeleteSongStep] = useState(0);
+  const [deleteSongText, setDeleteSongText] = useState('');
+  const [deleteSongBusy, setDeleteSongBusy] = useState(false);
+  const [deleteSongError, setDeleteSongError] = useState('');
   const [activeAdminArea, setActiveAdminArea] = useState(isAdmin && libraryScope === 'general' && ['reaper', 'chordpro'].includes(initialArea) ? initialArea : 'songs');
   const [warmupCreateSignal, setWarmupCreateSignal] = useState(0);
   const [warmupCount, setWarmupCount] = useState(0);
@@ -1665,14 +1671,71 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
     setSongWizardFeedback('');
     setSongWizardDirty(false);
     setSongWizardMp3File(null);
+    cerrarBorrarCancion();
     setSongWizardOpen(true);
   };
 
   const cerrarSongWizard = () => {
-    if (songWizardSaving) return;
+    if (songWizardSaving || deleteSongBusy) return;
     setSongWizardOpen(false);
     setSongWizardFeedback('');
     setSongWizardMp3File(null);
+    cerrarBorrarCancion();
+  };
+
+  // Desde la tabla de PC: abre el editor de la canción con la confirmación encima.
+  const abrirBorrarCancion = (song) => {
+    if (!isAdmin || !song?.id) return;
+    abrirWizardEditarCancion(song);
+    setDeleteSongStep(1);
+  };
+
+  function cerrarBorrarCancion() {
+    setDeleteSongStep(0);
+    setDeleteSongText('');
+    setDeleteSongError('');
+  }
+
+  const deleteSongWordReady = deleteSongText.trim().toUpperCase() === 'BORRAR';
+
+  // Solo para canciones creadas por error: si ya está en algún setlist no se borra,
+  // porque quitarla también la sacaría de servicios pasados.
+  const borrarCancionDefinitivo = async () => {
+    const songId = songWizardSongId;
+    if (!isAdmin || !songId || !deleteSongWordReady || deleteSongBusy) return;
+    setDeleteSongBusy(true);
+    setDeleteSongError('');
+    try {
+      const { count, error: usageError } = await supabase
+        .from('playlist_canciones')
+        .select('id', { count: 'exact', head: true })
+        .eq('cancion_id', songId);
+      if (usageError) throw usageError;
+      if ((count || 0) > 0) {
+        setDeleteSongError(`No se puede borrar: está en ${count} ${count === 1 ? 'setlist' : 'setlists'}. Quítala de ahí primero.`);
+        return;
+      }
+      const { data, error } = await supabase
+        .from('canciones')
+        .delete()
+        .eq('id', songId)
+        .select('id');
+      if (error) throw error;
+      if (!data?.length) {
+        setDeleteSongError('No se borró. Solo un administrador general puede borrar canciones.');
+        return;
+      }
+      setCanciones((previous) => previous.filter((song) => song.id !== songId));
+      setDeleteSongBusy(false);
+      cerrarBorrarCancion();
+      setSongWizardOpen(false);
+      setSongWizardFeedback('');
+      setSongWizardMp3File(null);
+    } catch (error) {
+      setDeleteSongError(`No se pudo borrar: ${error?.message || 'error desconocido'}`);
+    } finally {
+      setDeleteSongBusy(false);
+    }
   };
 
   const actualizarSongWizardDraft = (field, value) => {
@@ -3509,6 +3572,7 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
                     <th className="admin-head-cell px-4 py-3 text-center min-w-[8rem]">Secuencias</th>
                     <th className="admin-head-cell px-4 py-3 text-center min-w-[9rem]">Live Director</th>
                     <th className="admin-head-cell px-4 py-3 text-center min-w-[17rem]">ChordPro</th>
+                    {isAdmin && <th className="admin-head-cell px-4 py-3 text-center min-w-[6rem]">Borrar</th>}
                   </tr>
                 </thead>
                 <tbody className="text-sm">
@@ -3585,6 +3649,21 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
                         </div>
                       </td>
                       <td className="p-0.5 align-middle">{renderizarCeldaArchivo(cancion, 'chordpro')}</td>
+                      {isAdmin && (
+                        <td className="p-0.5 align-middle">
+                          <div className="flex h-full items-center justify-center px-2 py-1.5">
+                            <button
+                              type="button"
+                              onClick={() => abrirBorrarCancion(cancion)}
+                              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg text-content-muted transition-colors hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
+                              aria-label={`Borrar ${cancion?.titulo || 'canción'}`}
+                              title="Borrar canción"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -3661,7 +3740,7 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
         >
           <div
             ref={songWizardDialogRef}
-            className="flex w-full flex-col overflow-hidden rounded-t-[1.65rem] border border-border bg-surface shadow-2xl sm:max-w-3xl sm:rounded-[1.65rem]"
+            className="relative flex w-full flex-col overflow-hidden rounded-t-[1.65rem] border border-border bg-surface shadow-2xl sm:max-w-3xl sm:rounded-[1.65rem]"
             style={{ maxHeight: 'min(52rem, calc(var(--app-modal-viewport-height, 100dvh) - 0.75rem))' }}
             role="dialog"
             aria-modal="true"
@@ -4036,6 +4115,18 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
 
             <div className="shrink-0 border-t border-border bg-surface/95 px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-xl sm:px-6 sm:pb-4">
               <div className="flex items-center gap-2 sm:justify-end">
+                {isAdmin && songWizardMode === 'edit' && songWizardSongId && (
+                  <button
+                    type="button"
+                    onClick={() => { setDeleteSongError(''); setDeleteSongText(''); setDeleteSongStep(1); }}
+                    disabled={songWizardSaving}
+                    className="mr-auto inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold text-red-600 transition-colors hover:bg-red-500/10 disabled:opacity-50 dark:text-red-400"
+                    aria-label="Borrar canción"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span className="hidden sm:inline">Borrar</span>
+                  </button>
+                )}
                 {songWizardStep > 0 ? (
                   <button
                     type="button"
@@ -4085,6 +4176,76 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
                 </button>
               </div>
             </div>
+
+            {deleteSongStep > 0 && (
+              <div className="absolute inset-0 z-20 flex items-center justify-center bg-surface/80 p-4 backdrop-blur-md" role="alertdialog" aria-modal="true" aria-labelledby="admin-delete-song-title">
+                <div className="w-full max-w-sm rounded-[1.4rem] border border-border bg-surface p-5 shadow-2xl">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-500/12 text-red-600 dark:text-red-400">
+                    <Trash2 className="h-6 w-6" />
+                  </div>
+                  <h3 id="admin-delete-song-title" className="mt-3 text-center text-lg font-black text-content">
+                    {deleteSongStep === 1 ? '¿Borrar esta canción?' : 'Confirma el borrado'}
+                  </h3>
+                  <p className="mt-1 text-center text-sm font-semibold text-content">«{songWizardDraft.titulo || 'Sin título'}»</p>
+                  {deleteSongStep === 1 ? (
+                    <p className="mt-2 text-center text-sm text-content-muted">
+                      Se quita del repertorio para siempre y no se puede deshacer. Úsalo solo para canciones creadas por error.
+                    </p>
+                  ) : (
+                    <>
+                      <label htmlFor="admin-delete-song-word" className="mt-3 block text-center text-sm text-content-muted">
+                        Escribe <span className="font-black text-red-600 dark:text-red-400">BORRAR</span> para confirmar.
+                      </label>
+                      <input
+                        id="admin-delete-song-word"
+                        type="text"
+                        autoFocus
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        value={deleteSongText}
+                        onChange={(event) => { setDeleteSongText(event.target.value); setDeleteSongError(''); }}
+                        onKeyDown={(event) => { if (event.key === 'Enter') borrarCancionDefinitivo(); }}
+                        className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-center text-base font-bold tracking-[0.2em] text-content outline-none focus:border-red-500"
+                        placeholder="BORRAR"
+                      />
+                    </>
+                  )}
+                  {deleteSongError && (
+                    <p className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-center text-sm font-semibold text-red-600 dark:text-red-400" role="alert">{deleteSongError}</p>
+                  )}
+                  <div className="mt-4 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={cerrarBorrarCancion}
+                      disabled={deleteSongBusy}
+                      className="inline-flex min-h-[46px] flex-1 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-bold text-content transition-colors hover:bg-surface disabled:opacity-50"
+                    >
+                      Cancelar
+                    </button>
+                    {deleteSongStep === 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteSongStep(2)}
+                        className="inline-flex min-h-[46px] flex-1 items-center justify-center rounded-xl bg-red-600 px-4 text-sm font-black text-white transition-colors hover:bg-red-700"
+                      >
+                        Sí, continuar
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={borrarCancionDefinitivo}
+                        disabled={!deleteSongWordReady || deleteSongBusy}
+                        className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-black text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {deleteSongBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                        Borrar canción
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

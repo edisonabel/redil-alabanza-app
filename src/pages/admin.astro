@@ -19,11 +19,13 @@ const adminInitialArea = ['reaper', 'chordpro'].includes(requestedAdminArea) ? r
           </svg>
           Repertorio
         </a>
-        <div id="admin-header-actions" class="flex min-w-0 items-center gap-2"></div>
+        <div class="flex min-w-0 items-center gap-2">
+          <div id="admin-header-actions" class="flex min-w-0 items-center gap-2"></div>
+          <HelpButton screens="CONF" label="Administración" />
+        </div>
       </div>
-      <div class="mt-1 flex items-center justify-between gap-3">
+      <div class="mt-1">
         <h1 class="text-[30px] font-extrabold leading-tight tracking-[-0.03em] text-content lg:text-[34px]">Administraci&oacute;n</h1>
-        <HelpButton screens="CONF" label="Administración" />
       </div>
     </header>
 
