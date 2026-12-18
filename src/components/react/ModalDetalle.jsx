@@ -166,6 +166,13 @@ export default function ModalDetalle({ initialRoles, sessionUser, isAdmin = fals
         };
     }, []);
 
+    const closeRef = useRef(null);
+    useEffect(() => {
+        const onDeleted = () => closeRef.current?.();
+        window.addEventListener('redil:event-deleted', onDeleted);
+        return () => window.removeEventListener('redil:event-deleted', onDeleted);
+    }, []);
+
     useEffect(() => {
         const resetOpeningRehearsal = () => {
             setOpeningRehearsal(false);
@@ -303,6 +310,8 @@ export default function ModalDetalle({ initialRoles, sessionUser, isAdmin = fals
             setFlashPlaylistSection(false);
         }, 300);
     };
+
+    closeRef.current = isOpen ? handleClose : null;
 
     if ((!isOpen && !eventData) || typeof document === 'undefined') return null;
 
@@ -578,6 +587,15 @@ export default function ModalDetalle({ initialRoles, sessionUser, isAdmin = fals
                             null,
                             null,
                         )
+                    )}
+                    {isAdmin && eventoId && !eventData?.isVirtual && typeof window.requestEventDelete === 'function' && (
+                        <button
+                            type="button"
+                            onClick={() => window.requestEventDelete(eventData.dbData)}
+                            className="mt-5 flex min-h-12 w-full items-center justify-center rounded-2xl text-[15px] font-semibold text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-300"
+                        >
+                            Eliminar evento…
+                        </button>
                     )}
                 </div>
             </div>

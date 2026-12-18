@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
     AlertTriangle,
     CalendarDays,
@@ -388,6 +388,14 @@ export default function ModalEvento({ initialMinistries = [] }) {
             setIsOpen(false);
         }
     };
+
+    const closeRef = useRef(null);
+    closeRef.current = isOpen ? handleClose : null;
+    useEffect(() => {
+        const onDeleted = () => closeRef.current?.();
+        window.addEventListener('redil:event-deleted', onDeleted);
+        return () => window.removeEventListener('redil:event-deleted', onDeleted);
+    }, []);
 
     const handleSave = async (e) => {
         e.preventDefault();
@@ -1115,6 +1123,18 @@ export default function ModalEvento({ initialMinistries = [] }) {
                                             />
                                         </label>
                                     </div>
+
+                                    {mode === 'edit' && !isStrictModerator && dbData?.id && typeof window.requestEventDelete === 'function' && (
+                                        <button
+                                            type="button"
+                                            onClick={() => window.requestEventDelete(dbData)}
+                                            disabled={isSaving}
+                                            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-red-500/25 bg-surface px-4 text-sm font-bold text-red-600 transition-colors hover:bg-red-500/10 disabled:opacity-50 dark:text-red-300"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                            Eliminar este evento…
+                                        </button>
+                                    )}
 
                                     {isSerie && !isStrictModerator && !sinServicio && (
                                         <section id="serie-update-section" className="overflow-hidden rounded-2xl border border-border bg-surface">

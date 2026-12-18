@@ -29,6 +29,7 @@ const MONTH_CHUNK_SIZE = 2;
 import { isLeaderForEventMinistry } from '../../lib/event-management-permissions.js';
 import { EVENT_CARD_CLASS_NAME } from '../../lib/event-card-layout.js';
 import SinFiltrosNotice from './SinFiltrosNotice.jsx';
+import EventDeleteDialog from './EventDeleteDialog.jsx';
 import { getSinFiltrosNotice } from '../../lib/service-status.js';
 
 const EVENT_SELECT = 'id, titulo, fecha_hora, hora_fin, estado, es_acustico, sin_servicio_motivo, notas_especiales, tema_predicacion, serie_id, ministerio_id, ensayo_dia_semana, ensayo_fecha_hora, ensayo_hora_fin, ministerios(id, codigo, nombre), asignaciones(id, rol_id, perfiles(id, nombre, avatar_url, tonalidad_voz))';
@@ -200,8 +201,7 @@ export default function CalendarioGrid({
     const suppressCardClickUntilRef = useRef(0);
 
     // UI Modals
-    const [deleteConfirmTarget, setDeleteConfirmTarget] = useState(null);
-    const [isDeleting, setIsDeleting] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null); // evento que se quiere borrar
 
     // Mini-modal: editar tema de predicación (pastor / audiovisuales)
     const [temaModal, setTemaModal] = useState(null); // { eventoId, tema, predicador }
@@ -789,48 +789,29 @@ export default function CalendarioGrid({
 
     // La funciÃƒÂ³n renderSetlist fue removida a peticiÃƒÂ³n del Arquitecto (reservada para la vista "VER MAS").
 
-    const handleDeleteEventClick = (e, evId, isVirtual) => {
+    const handleDeleteEventClick = (e, eventData, isVirtual) => {
         e.stopPropagation();
         if (isVirtual) {
             alert("Este es un evento virtual, no pertenece a la base de datos aún.");
             return;
         }
-        setDeleteConfirmTarget(evId);
+        setDeleteTarget(eventData);
     };
 
-    const confirmDeleteEvent = async () => {
-        if (!deleteConfirmTarget) return;
-        setIsDeleting(true);
-        try {
-            const calendarResponse = await fetch('/api/calendar/google/sync', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                    evento_id: deleteConfirmTarget,
-                    remove_event: true
-                })
-            });
-            const calendarPayload = await calendarResponse.json().catch(() => ({}));
-            if (calendarResponse.ok && Number(calendarPayload?.failed || 0) > 0) {
-                throw new Error('No se pudieron retirar todas las copias de Google Calendar. Intenta otra vez.');
-            }
-            if (!calendarResponse.ok && calendarResponse.status !== 503) {
-                throw new Error(calendarPayload?.error || 'No se pudo limpiar Google Calendar.');
-            }
+    const closeDeleteDialog = useCallback(() => setDeleteTarget(null), []);
 
-            const { error } = await supabase.from('eventos').delete().eq('id', deleteConfirmTarget);
-            if (error) throw error;
+    // «Ver más» y «Gestionar» piden borrar con esta función; solo existe para administradores.
+    useEffect(() => {
+        if (!isAdmin) return undefined;
+        const requestEventDelete = (eventData) => { if (eventData?.id) setDeleteTarget(eventData); };
+        window.requestEventDelete = requestEventDelete;
+        return () => { if (window.requestEventDelete === requestEventDelete) delete window.requestEventDelete; };
+    }, [isAdmin]);
 
-            // Reflejar cambios visuales en vivo filtrando solo el origin map
-            setEventos(prev => prev.filter(ev => ev.id !== deleteConfirmTarget));
-            setDeleteConfirmTarget(null);
-        } catch (err) {
-            console.error(err);
-            alert('No se pudo eliminar el evento: ' + err.message);
-        } finally {
-            setIsDeleting(false);
-        }
+    const handleEventDeleted = (eventId) => {
+        setEventos((prev) => prev.filter((item) => item.id !== eventId));
+        setDeleteTarget(null);
+        window.dispatchEvent(new CustomEvent('redil:event-deleted', { detail: { eventId } }));
     };
 
     const dismissMonthHint = (monthIndex) => {
@@ -986,7 +967,7 @@ export default function CalendarioGrid({
                                         </button>
                                     )}
                                     {canDeleteRow && (
-                                        <button type="button" role="menuitem" className="prog-fab-item prog-fab-item-danger" onClick={(e) => { setRowMenuId(null); handleDeleteEventClick(e, cardData.dbData.id, cardData.isVirtual); }}>
+                                        <button type="button" role="menuitem" className="prog-fab-item prog-fab-item-danger" onClick={(e) => { setRowMenuId(null); handleDeleteEventClick(e, cardData.dbData, cardData.isVirtual); }}>
                                             <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></svg>
                                             Eliminar
                                         </button>
@@ -1080,9 +1061,10 @@ export default function CalendarioGrid({
                 {/* --- BOTON ELIMINAR --- */}
                 {isAdmin && !cardData.isVirtual && (
                     <button
-                        onClick={(e) => handleDeleteEventClick(e, cardData.dbData.id, cardData.isVirtual)}
+                        onClick={(e) => handleDeleteEventClick(e, cardData.dbData, cardData.isVirtual)}
                         className="absolute -top-2.5 -right-2.5 z-[60] w-8 h-8 flex items-center justify-center bg-red-500 hover:bg-red-600 text-white rounded-full transition-all duration-200 md:opacity-0 group-hover:opacity-100 shadow-xl transform hover:scale-110 border-[3px] border-white"
-                        title="Eliminar Evento"
+                        title="Eliminar evento"
+                        aria-label="Eliminar evento"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
                     </button>
@@ -1588,40 +1570,7 @@ export default function CalendarioGrid({
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform duration-200 ${fabMenuOpen ? 'rotate-45' : ''}`}><path d="M5 12h14" /><path d="M12 5v14" /></svg>
                 </button>
             </div>
-            {/* DELETE CONFIRMATION MODAL PRO */}
-            {deleteConfirmTarget && (
-                <div className="fixed inset-0 z-[200] bg-overlay/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-                    <div className="bg-surface rounded-[2rem] shadow-2xl max-w-sm w-full p-8 text-center animate-in zoom-in-95 duration-200 border border-border relative overflow-hidden">
-                        <div className="w-16 h-16 rounded-full flex items-center justify-center bg-red-50 text-red-500 mx-auto mb-5 relative shrink-0 shadow-[0_0_0_4px_rgba(254,226,226,0.5)]">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></svg>
-                        </div>
-                        <h3 className="text-xl font-extrabold text-content mb-2 tracking-tight">Eliminar Evento</h3>
-                        <p className="text-sm text-content-muted mb-6 leading-relaxed">
-                            ¿Estás seguro de que deseas borrar este evento permanentemente? <br /> <strong className="text-red-500">Esta acción es irreversible</strong> y liberará la fecha en tu calendario.
-                        </p>
-                        <div className="flex gap-3">
-                            <button
-                                onClick={() => setDeleteConfirmTarget(null)}
-                                disabled={isDeleting}
-                                className="flex-1 py-3 px-4 bg-background hover:bg-neutral/20 text-neutral text-sm font-bold rounded-xl transition-colors shadow-sm"
-                            >
-                                Cancelar
-                            </button>
-                            <button
-                                onClick={confirmDeleteEvent}
-                                disabled={isDeleting}
-                                className="flex-1 py-3 px-4 bg-red-500 hover:bg-red-600 text-white text-sm font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-sm shadow-red-500/20 active:scale-[0.98]"
-                            >
-                                {isDeleting ? (
-                                    <div className="w-5 h-5 border-[3px] border-white/30 border-t-white rounded-full animate-spin"></div>
-                                ) : (
-                                    "Sí, Eliminar"
-                                )}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            {deleteTarget && <EventDeleteDialog key={deleteTarget.id} event={deleteTarget} onClose={closeDeleteDialog} onDeleted={handleEventDeleted} />}
             <style>{`
                 @keyframes deslizaHintLoop {
                     0% { opacity: 0; transform: translateX(0); }
