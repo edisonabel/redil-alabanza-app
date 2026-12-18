@@ -61,6 +61,10 @@ for (const overrides of [{ isPortrait: true }, { hasPersistedSongContext: false 
 }
 for (const html of [portrait, songRequired]) assert.ok(html.includes('style="padding-top:11px;padding-right:12px;padding-bottom:13px;padding-left:14px"'));
 
-const fingerprint = createHash('sha256').update(`${portrait}\n${songRequired}`).digest('hex').slice(0, 16);
+// El botón de tutoriales («?») se añadió después: nace oculto y solo sale en el aviso de teléfono en vertical.
+// Quitándolo, el dibujo tiene que seguir siendo idéntico al original.
+const helpButton = /<button type="button" hidden="" data-tutorial-help="LIVE"[^>]*>.*?<\/button>/g;
+assert.deepEqual([portrait, songRequired].map(html => (html.match(helpButton) || []).length), [1, 0]);
+const fingerprint = createHash('sha256').update(`${portrait.replace(helpButton, '')}\n${songRequired}`).digest('hex').slice(0, 16);
 assert.equal(fingerprint, '8f023752b3221429', 'mismo HTML que el dibujo original de LiveDirectorView');
 console.log(`PASS: avisos de pantalla completa (${importLine ? 'componente' : 'dibujo dentro de la vista'}).`);

@@ -60,7 +60,8 @@ const walk = (node) => {
   return [node, ...walk(node.props?.children)];
 };
 const one = (test, overrides) => { const found = walk(Block({ ...base, ...overrides })).filter(test); assert.equal(found.length, 1); return found[0]; };
-const cover = (overrides) => one(node => node.type === 'button', overrides).props;
+const isHelp = (node) => node.props['data-tutorial-help'] !== undefined;
+const cover = (overrides) => one(node => node.type === 'button' && !isHelp(node), overrides).props;
 const press = (overrides) => { log.length = 0; cover(overrides).onClick({ type: 'click' }); return structuredClone(log); };
 
 // Todos los estados del dibujo, en pantalla grande, teléfono horizontal y teléfono pequeño.
@@ -96,6 +97,11 @@ const map = (overrides) => walk(Block({ ...base, ...overrides })).filter(node =>
 assert.deepEqual(map(), [['Intro', '15%'], ['Coro', '75%'], ['Audio sin seccion marcada', '10%']]);
 assert.deepEqual(map({ resolvedSections: [], sectionTimelineTailDuration: 0 }), []);
 
-const fingerprint = createHash('sha256').update(html.join('\n')).digest('hex').slice(0, 16);
+// El botón de tutoriales («?») se añadió después, oculto y junto al tiempo: quitándolo (con el <div> que los agrupa),
+// el dibujo sigue siendo idéntico al original.
+assert.deepEqual([one(isHelp).props.hidden, one(isHelp).props['data-tutorial-help']], [true, 'LIVE']);
+const helpGroup = /<div class="flex shrink-0 items-center gap-2\.5"><button type="button" hidden="" data-tutorial-help="LIVE"[^>]*>\?<\/button>(<span [^>]*>[^<]*<\/span>)<\/div>/g;
+const original = html.map((out) => { assert.equal(out.match(helpGroup)?.length, 1); return out.replace(helpGroup, '$1'); });
+const fingerprint = createHash('sha256').update(original.join('\n')).digest('hex').slice(0, 16);
 assert.equal(fingerprint, '0bb30cc04bb5ac52', 'mismo HTML que el dibujo original de LiveDirectorView');
 console.log(`PASS: tarjeta de una canción (${importLine ? 'componente' : 'dibujo dentro de la vista'}).`);
