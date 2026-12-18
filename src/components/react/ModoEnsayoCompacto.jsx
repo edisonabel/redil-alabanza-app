@@ -38,7 +38,7 @@ import {
   SECTION_VISUALS,
   toRgba,
 } from '../../utils/sectionVisuals';
-import { alignMarkersToSheetSections } from '../../utils/sheetSectionAlignment';
+import { alignMarkersToSheetSections, readMarkerSeconds } from '../../utils/sheetSectionAlignment';
 import { readLiveBrowserCapabilities } from '../../utils/liveDiagnostics';
 import { LIVE_SECTION_LEAD_SEC, liveAnnouncedSectionIndex, liveSectionSwitchDelayMs } from '../../utils/liveSectionLead.js';
 import {
@@ -2077,12 +2077,12 @@ export default function ModoEnsayoCompacto({
     Array.isArray(activeSongSectionMarkers)
       ? (() => {
         const mappedMarkers = activeSongSectionMarkers
-          .filter((marker) => Number.isFinite(Number(marker?.startSec)))
+          .filter((marker) => readMarkerSeconds(marker?.startSec) !== null)
           .map((marker, index) => ({
             id: marker?.id || `${currentSongKey}-marker-${index}`,
             sectionName: String(marker?.sectionName || '').trim(),
             startSec: Math.max(0, (Number(marker?.startSec) || 0) + playbackSectionOffsetSeconds),
-            endSec: Number.isFinite(Number(marker?.endSec)) ? Math.max(0, Number(marker.endSec) + playbackSectionOffsetSeconds) : null,
+            endSec: readMarkerSeconds(marker?.endSec) !== null ? Math.max(0, Number(marker.endSec) + playbackSectionOffsetSeconds) : null,
             originalOrder: index,
             rawSectionIndex: marker?.sectionIndex != null && Number.isInteger(Number(marker.sectionIndex)) ? Number(marker.sectionIndex) : null,
             rawSectionOccurrence: marker?.sectionOccurrence != null && Number.isInteger(Number(marker.sectionOccurrence)) ? Number(marker.sectionOccurrence) : null,
@@ -2117,7 +2117,7 @@ export default function ModoEnsayoCompacto({
     id: String(marker.id || `marker-${index}`),
     name: marker.sectionName || currentSections[marker.sectionIndex]?.name || `Sección ${index + 1}`,
     startTime: marker.startSec,
-    // A marker's end is the next start (empty ends come through as 0).
+    // A marker's end is the next start when it has none of its own.
     endTime: Number.isFinite(marker.endSec) && marker.endSec > marker.startSec
       ? marker.endSec
       : (currentSongMarkers[index + 1]?.startSec ?? null),
@@ -2405,16 +2405,11 @@ export default function ModoEnsayoCompacto({
       return segments.map((segment) => ({ ...segment, duration: segment.end - segment.start }));
     }
     if (!currentSections.length) return [];
-    const step = timelineDuration / currentSections.length;
-    return currentSections.map((section, index) => ({
-      key: `section-${index}`,
-      sectionIndex: index,
-      start: index * step,
-      end: (index + 1) * step,
-      duration: step,
-      rgb: rgbOf(index),
-      name: section?.name || '',
-    }));
+    // Sin tiempos marcados solo se ve el avance: repartir las secciones en partes iguales mostraba inicios falsos.
+    return [{
+      key: 'sin-tiempos', sectionIndex: -1, start: 0, end: timelineDuration, duration: timelineDuration,
+      rgb: SECTION_VISUALS.default.rgb, name: '',
+    }];
   }, [currentSections, currentSongMarkers, sectionMapItems, timelineDuration]);
   const currentHeaderOffset = headerHidden
     ? (isLandscapeCompact ? 8 : 18)

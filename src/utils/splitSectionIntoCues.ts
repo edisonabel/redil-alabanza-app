@@ -2,6 +2,7 @@ import type { DisplayCue, DisplaySection, DisplayTrack } from '../types/confiden
 import { parseChordProLine } from './chordProLineUtils';
 import { buildSectionShortLabel, getSectionKind, SECTION_VISUALS } from './sectionVisuals';
 import { resolveSectionMarkersByIdentity } from './sectionMarkerIdentity';
+import { readMarkerSeconds } from './sheetSectionAlignment';
 
 const MAX_LINES_PER_CUE = 2;
 const PREFERRED_LINES = 2;
@@ -379,12 +380,8 @@ export function buildDisplayTrack(song: {
 
     const marker = resolvedMarkers[idx];
     const nextMarker = resolvedMarkers[idx + 1];
-    const startSec = Number.isFinite(Number(marker?.startSec)) ? Number(marker?.startSec) : null;
-    const explicitEndSec = Number.isFinite(Number(marker?.endSec))
-      ? Number(marker?.endSec)
-      : Number.isFinite(Number(nextMarker?.startSec))
-        ? Number(nextMarker?.startSec)
-        : null;
+    const startSec = readMarkerSeconds(marker?.startSec);
+    const explicitEndSec = readMarkerSeconds(marker?.endSec) ?? readMarkerSeconds(nextMarker?.startSec);
     const trustedEndSec =
       explicitEndSec != null
         ? explicitEndSec

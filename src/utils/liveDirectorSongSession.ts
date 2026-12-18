@@ -71,6 +71,8 @@ type RawSongMarker = {
 };
 
 const clampTime = (value: unknown) => {
+  // Number(null) is 0: a section without a time must stay out, not land on 0:00.
+  if (value == null || value === '') return null;
   const numericValue = Number(value);
   if (!Number.isFinite(numericValue)) {
     return null;

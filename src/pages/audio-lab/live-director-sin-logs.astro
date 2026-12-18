@@ -129,7 +129,7 @@ if (requestedSong) {
       title={songRecord?.cantante ? `Audio Lab - ${songRecord.cantante}` : 'Audio Lab'}
       subtitle={songRecord?.titulo || `No se encontró "${requestedSong}"`}
       bpm={songRecord?.bpm || 81}
-      sections={songRecord?.sections || undefined}
+      sections={songRecord ? songRecord.sections || [] : undefined}
       initialSession={songRecord?.session || undefined}
       requiresSongContext={true}
     />

@@ -1,4 +1,4 @@
-import { alignMarkersToSheetSections, markersLackSheetIdentity } from './sheetSectionAlignment.ts';
+import { alignMarkersToSheetSections, markersLackSheetIdentity, readMarkerSeconds } from './sheetSectionAlignment.ts';
 
 export type SectionIdentityInput = { name?: string };
 
@@ -29,7 +29,7 @@ export const resolveSectionMarkersByIdentity = <T extends MarkerIdentityInput>(
   // Each sheet section takes the first marker that falls on it.
   if (safeMarkers.length > 0 && safeSections.length > 0 && markersLackSheetIdentity(safeMarkers)) {
     const order = safeMarkers
-      .map((marker, index) => ({ index, start: Number(marker?.startSec) }))
+      .map((marker, index) => ({ index, start: readMarkerSeconds(marker?.startSec) ?? Infinity }))
       .sort((left, right) => (
         (Number.isFinite(left.start) ? left.start : Infinity) - (Number.isFinite(right.start) ? right.start : Infinity)
         || left.index - right.index
