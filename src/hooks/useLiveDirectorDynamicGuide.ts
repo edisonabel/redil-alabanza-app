@@ -12,6 +12,8 @@ type Options = {
   muteRecorded?: boolean;
   /** Pista Guide grabada: de ahí salen los tiempos en que cuenta antes de cada sección. */
   guideUrl?: string | null;
+  /** Mapa de tempo del REAPER (medley): el conteo va al tempo y compás de la sección que entra. */
+  getTempoAt?: (time: number) => { bpm: number; meter: { numerator: number; denominator: number }; start: number; end: number } | null;
 };
 export function useLiveDirectorDynamicGuide(options: Options) {
   const latest = useRef(options); latest.current = options;
@@ -56,7 +58,8 @@ export function useLiveDirectorDynamicGuide(options: Options) {
         const wall = performance.now() / 1000, last = previousTick;
         previousTick = { time, wall };
         if (!last || Math.abs((time - last.time) - (wall - last.wall)) > .15) return;
-        player.update(current.getPlan(time), time, current.bpm,current.meter);
+        const plan = current.getPlan(time), tempo = plan ? current.getTempoAt?.(plan.boundary) ?? null : null;
+        player.update(plan, time, tempo?.bpm ?? current.bpm, tempo?.meter ?? current.meter, tempo ? { start: tempo.start, end: tempo.end } : null);
         player.updateInstructions(cues, time, current.bpm);
       }, 25);
     }).catch(reason => {

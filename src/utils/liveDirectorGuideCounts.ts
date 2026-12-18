@@ -59,8 +59,12 @@ export function guideCountForBoundary(series: readonly GuideCountSeries[], bound
   return best;
 }
 
-/** Pulso con que cuenta la guía grabada (la mediana de sus conteos), para contar igual donde ella no cuenta. */
-export function guideCountPulse(series: readonly GuideCountSeries[]): number | null {
+/**
+ * Pulso con que cuenta la guía grabada (la mediana de sus conteos), para contar igual donde ella no cuenta.
+ * Con cambios de tempo (medley) solo cuentan los conteos de ese tramo: el pulso del 6/8 no vale en el 4/4.
+ */
+export function guideCountPulse(series: readonly GuideCountSeries[], range?: { start: number; end: number } | null): number | null {
+  if (range) series = series.filter(item => item.entry >= range.start - .5 && item.entry <= range.end + .5);
   if (!series.length) return null;
   const spacings = series.map(item => item.spacing).sort((a, b) => a - b);
   return spacings[Math.floor(spacings.length / 2)];

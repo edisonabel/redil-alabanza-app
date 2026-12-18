@@ -47,6 +47,7 @@
     "test:live-guide-instructions": "node scripts/test-live-director-guide-instructions.mjs",
     "test:live-guide-instructions-ui": "node scripts/test-live-director-guide-instructions-browser.mjs",
     "test:live-reaper-map": "node scripts/test-live-director-reaper-map.mjs",
+    "test:live-tempo-map-count": "node scripts/test-live-director-tempo-map-count.mjs",
     "test:guide-markers": "node --experimental-strip-types scripts/test-guide-section-markers.mjs",
     "test:chordpro-authoring": "node scripts/test-chordpro-authoring.mjs",
     "test:monitor-cues-from-section-start": "node scripts/test-monitor-cues-from-section-start.mjs",
