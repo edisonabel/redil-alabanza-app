@@ -1,4 +1,5 @@
 ---
+import HelpButton from '../components/HelpButton.astro';
 import Layout from '../layouts/Layout.astro';
 import { VOCAL_RANGE_OPTIONS } from '../lib/ministry-config.js';
 
@@ -12,36 +13,31 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
 ---
 
 <Layout title="Gestion de Equipo - Redil">
- <h1 class="sr-only">Gesti&oacute;n de equipo</h1>
- <header class="w-full flex items-center justify-between gap-3 py-2 md:py-4 px-4 md:px-8 mb-2 border-b border-border">
- <div class="flex min-w-0 items-center gap-3">
- <a href="/programacion" aria-label="Volver a programaci&oacute;n" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-content-muted hover:text-content hover:bg-background dark:text-white transition-colors">
- <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
- <path d="m15 18-6-6 6-6"/>
- </svg>
- </a>
- <span id="equipos-counter-top" class="hidden text-xs font-bold text-content-muted bg-background px-2 py-1 rounded-full">0/10 Equipos</span>
+ <header class="app-page-width mx-auto flex w-full max-w-6xl items-end justify-between gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:px-6 md:pt-6 lg:px-8">
+ <div class="min-w-0 pr-14 md:pr-0">
+ <h1 class="flex items-center gap-3 text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">Equipo <HelpButton screens="EQ" label="Equipo" /></h1>
+ <span id="equipos-counter-top" class="hidden text-[15px] text-content-muted">0 de 10 equipos</span>
  </div>
  <div class="flex items-center gap-3">
- <button id="btn-open-team-builder" data-admin-only class="hidden md:flex items-center gap-2 bg-neutral-900 text-white px-4 py-2.5 rounded-xl font-bold hover:bg-neutral-800 dark:bg-background transition-colors shadow-sm text-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-neutral-900 dark:disabled:bg-surface">
- <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" class="opacity-80" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
- Crear Equipo
+ <button id="btn-open-team-builder" data-admin-only class="hidden h-10 items-center gap-2 rounded-full bg-[#E9EEF6] px-4 text-[14px] !font-semibold text-content transition-colors hover:bg-[#DFE5EF] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white/10 dark:hover:bg-white/15 md:flex">
+ <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+ Crear equipo
  </button>
  </div>
  </header>
  
  <!-- BotÃ³n Flotante Mobile para Plantillas -->
- <button id="fab-team-builder" data-admin-only class="md:hidden fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-r from-neutral-900 to-neutral-800 text-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all z-40">
- <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+ <button id="fab-team-builder" data-admin-only aria-label="Crear equipo" class="equipo-fab-secundario md:hidden fixed right-5 w-12 h-12 bg-white text-content rounded-full flex items-center justify-center shadow-[0_6px_18px_rgba(15,23,42,0.16)] active:scale-95 transition-transform z-40 dark:bg-[#2C2C2E]">
+ <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
  </button>
 
  <!-- Botón Flotante para Añadir Músico -->
- <button id="fab-add-musico" data-admin-only class="fixed bottom-32 right-4 md:bottom-32 md:right-8 bg-action hover:bg-action/80 text-white w-14 h-14 md:w-auto md:px-6 rounded-full shadow-2xl flex items-center justify-center gap-2 transition-transform hover:scale-105 z-40 group">
+ <button id="fab-add-musico" data-admin-only aria-label="Añadir músico" class="equipo-fab fixed right-4 md:right-8 bg-action hover:bg-action/80 text-white w-14 h-14 md:w-auto md:px-6 rounded-full shadow-2xl flex items-center justify-center gap-2 transition-transform hover:scale-105 z-40 group">
  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="group-hover:rotate-90 transition-transform duration-300"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
  <span class="hidden md:block font-bold text-base">A&#241;adir M&#250;sico</span>
  </button>
 
- <main id="equipo-page-root" data-can-manage-operations={canManageOperations ? 'true' : 'false'} data-can-manage-ministries={canManageMinistries ? 'true' : 'false'} data-is-global-admin={isGlobalAdmin ? 'true' : 'false'} class="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-32">
+ <main id="equipo-page-root" data-can-manage-operations={canManageOperations ? 'true' : 'false'} data-can-manage-ministries={canManageMinistries ? 'true' : 'false'} data-is-global-admin={isGlobalAdmin ? 'true' : 'false'} class="app-page-width w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-32">
  <!-- SECCIÃ“N MIS EQUIPOS -->
  <div class="mb-8 hidden" id="seccion-plantillas">
  <div class="flex items-center justify-between mb-4">
@@ -60,24 +56,13 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  </div>
  </div>
 
- <div id="loading-state" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse mt-4">
- <!-- Skeleton Cards -->
- {Array(6).fill('').map(() => (
- <div class="bg-surface border border-border rounded-2xl p-6 shadow-sm">
- <div class="flex items-center gap-4 mb-4">
- <div class="w-12 h-12 bg-neutral/20 rounded-full"></div>
- <div class="space-y-2 flex-1">
- <div class="h-4 bg-neutral/20 rounded w-3/4"></div>
- <div class="h-3 bg-neutral/20 rounded w-1/2"></div>
- </div>
- </div>
- <div class="h-10 bg-neutral/20 rounded w-full mb-2"></div>
- <div class="h-10 bg-neutral/20 rounded w-full"></div>
- </div>
+ <div id="loading-state" class="mt-1 grid grid-cols-2 gap-3 animate-pulse sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+ {Array(8).fill('').map(() => (
+ <div class="aspect-[4/5] rounded-[20px] bg-neutral/15"></div>
  ))}
  </div>
 
- <div id="equipo-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 hidden">
+ <div id="equipo-grid" class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 hidden">
  <!-- Los perfiles se inyectarÃ¡n aquÃ­ -->
  </div>
 
@@ -309,35 +294,20 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  </div>
 
  <!-- MODAL CONSTRUCTOR DE PLANTILLAS (Team Builder) -->
- <div id="modal-team-builder" class="fixed inset-0 z-[80] hidden items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="team-builder-title" data-ui-modal="true" data-ui-bottom-sheet="true">
- <!-- Backdrop -->
- <div class="absolute inset-0 bg-neutral-900/40 backdrop-blur-sm transition-opacity opacity-0" id="tb-backdrop"></div>
- 
- <!-- Panel -->
- <div class="relative bg-surface w-full sm:w-[90vw] md:w-[600px] shrink-0 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(var(--app-modal-viewport-height,100dvh)-0.5rem)] sm:max-h-[85vh] transition-transform translate-y-full sm:translate-y-4 sm:scale-95 sm:opacity-0" id="tb-panel" data-ui-bottom-sheet-panel="true">
- <!-- Header -->
- <div class="px-5 sm:px-6 py-4 sm:py-5 border-b border-neutral-100 flex justify-between items-center bg-surface/50 backdrop-blur-md sticky top-0 z-10">
- <div>
- <h3 id="team-builder-title" class="text-xl sm:text-2xl font-bold text-content tracking-tight">Constructor de Equipo</h3>
- <p class="text-xs text-content-muted mt-1">Crea moldes de equipo para cargarlos rÃ¡pidamente.</p>
- </div>
- <div class="flex gap-2">
- <button type="button" id="btn-tb-cancelar" class="p-2 sm:px-4 sm:py-2 text-content-muted hover:text-neutral dark:text-neutral-200 hover:bg-background dark:bg-neutral-800 rounded-xl transition-colors font-bold text-sm hidden sm:block">Cancelar</button>
- <button type="button" id="btn-tb-close" class="p-2 -mr-2 text-content-muted hover:text-neutral-700 dark:text-neutral-200 hover:bg-background dark:bg-neutral-800 rounded-full transition-colors sm:hidden">
- <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
- </button>
- </div>
- </div>
- 
- <!-- Body Formulario -->
+ <div id="modal-team-builder" class="eqs fixed inset-0 z-[80] hidden items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="team-builder-title" data-ui-modal="true" data-ui-bottom-sheet="true">
+ <div class="absolute inset-0 bg-black/40 transition-opacity opacity-0" id="tb-backdrop"></div>
+ <div class="eqs-panel relative w-full sm:w-[560px] shrink-0 overflow-hidden flex flex-col max-h-[calc(var(--app-modal-viewport-height,100dvh)-0.5rem)] sm:max-h-[85vh] transition-transform translate-y-full sm:translate-y-4 sm:scale-95 sm:opacity-0" id="tb-panel" data-ui-bottom-sheet-panel="true">
+ <header class="eqs-header">
+ <h3 id="team-builder-title">Nuevo equipo</h3>
+ <button type="button" id="btn-tb-cancelar" class="hidden">Cancelar</button>
+ <button type="button" id="btn-tb-close" class="eqs-close" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+ </header>
  <form id="form-team-builder" class="min-h-0 flex flex-1 flex-col overflow-hidden">
- <div class="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-6">
- <!-- Letra y Nombre de Equipo -->
- <div class="flex flex-col sm:flex-row gap-4">
- <div class="w-full sm:w-28 space-y-2 shrink-0">
- <label for="tb-letra" class="block text-xs uppercase tracking-wider font-bold text-content-muted ">Letra</label>
- <div class="relative">
- <select id="tb-letra" required class="appearance-none w-full bg-background border border-border text-content text-lg rounded-xl focus:ring-2 focus:ring-action focus:border-transparent outline-none transition-all px-4 py-3 cursor-pointer font-bold font-mono text-center">
+ <div class="eqs-body custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
+ <div class="eqs-group">
+ <label class="eqs-row" for="tb-letra">
+ <span>Letra</span>
+ <select id="tb-letra" required>
  <option value="A" selected>A</option>
  <option value="B">B</option>
  <option value="C">C</option>
@@ -349,176 +319,111 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  <option value="I">I</option>
  <option value="J">J</option>
  </select>
- <svg class="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-content-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+ </label>
+ <label class="eqs-row" for="tb-nombre">
+ <span>Nombre</span>
+ <input type="text" id="tb-nombre" required placeholder="Ej: Banda Dominical" autocomplete="off" />
+ </label>
  </div>
- </div>
- <div class="space-y-2 flex-1 min-w-0">
- <label for="tb-nombre" class="block text-xs uppercase tracking-wider font-bold text-content-muted ">Nombre del Equipo</label>
- <input type="text" id="tb-nombre" required class="w-full bg-background border border-border text-content text-lg rounded-xl focus:ring-2 focus:ring-action focus:border-transparent outline-none transition-all px-4 py-3 placeholder:text-content-muted" placeholder="Ej: Banda Dominical" autocomplete="off">
- </div>
- </div>
+ <p class="eqs-foot">Arma un molde de equipo para cargarlo r&aacute;pido en la programaci&oacute;n. <span id="tb-counter-label">0 Asignados</span></p>
 
- <hr class="border-neutral-100 ">
+ <p class="eqs-label">Direcci&oacute;n</p>
+ <div class="eqs-slots grid grid-cols-1 sm:grid-cols-2 gap-2" id="tb-n1-slots"></div>
 
- <!-- Grilla Similar a Programacion.astro -->
- <div class="space-y-4">
- <h4 class="text-sm font-bold text-content flex justify-between items-center">
- Definición de Integrantes
- <span class="text-xs font-normal text-content-muted bg-background px-2 py-0.5 rounded-full" id="tb-counter-label">0 Asignados</span>
- </h4>
- 
- <div class="bg-background rounded-2xl p-4 sm:p-5 border border-neutral-100 ">
- <!-- L1 -->
- <div class="mb-5">
-            <div class="flex items-center justify-between mb-3"><span class="text-[10px] font-bold text-violet-600 uppercase tracking-widest">Dirección</span><div class="h-px flex-1 bg-violet-200 ml-2"></div></div>
- <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" id="tb-n1-slots"></div>
+ <p class="eqs-label">Banda y voces</p>
+ <div class="eqs-slots grid grid-cols-2 sm:grid-cols-3 gap-2" id="tb-n3-slots"></div>
  </div>
- <!-- L3 -->
- <div>
- <div class="flex items-center justify-between mb-3"><span class="text-[10px] font-bold text-brand uppercase tracking-widest">Banda y Voces</span><div class="h-px flex-1 bg-brand/20 ml-3"></div></div>
- <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="tb-n3-slots"></div>
- </div>
- </div>
- </div>
- </div>
- 
- <!-- Footer Form -->
- <div class="px-5 sm:px-6 pt-4 bg-background/95 backdrop-blur-xl border-t border-neutral-100 dark:border-neutral-700 z-10 flex gap-3 shrink-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
- <button type="submit" id="btn-tb-submit" class="flex-1 bg-neutral-900 text-white py-3 rounded-xl font-bold hover:bg-neutral-800 dark:bg-background transition-colors shadow-sm relative overflow-hidden flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
- <svg id="tb-spinner" class="animate-spin -ml-1 mr-2 h-4 w-4 hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
- <span id="tb-submit-text">Guardar Equipo</span>
+ <div class="eqs-footer">
+ <button type="submit" id="btn-tb-submit" class="eqs-primary">
+ <svg id="tb-spinner" class="animate-spin h-4 w-4 hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+ <span id="tb-submit-text">Guardar equipo</span>
  </button>
  </div>
  </form>
  </div>
  </div>
- 
+
  <!-- MODAL DETALLES DEL EQUIPO -->
- <div id="modal-detalles-equipo" class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="detalle-nombre" data-ui-modal="true" data-ui-bottom-sheet="true">
+ <div id="modal-detalles-equipo" class="eqs fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/40 hidden sm:p-4" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="detalle-nombre" data-ui-modal="true" data-ui-bottom-sheet="true">
  <div class="absolute inset-0" id="backdrop-detalles-equipo"></div>
- <div class="relative w-full max-w-2xl bg-background rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden transition-transform translate-y-full flex flex-col max-h-[calc(var(--app-modal-viewport-height,100dvh)-0.5rem)] sm:max-h-[90vh] sm:m-auto" id="panel-detalles-equipo" data-ui-bottom-sheet-panel="true">
- <!-- Header -->
- <div class="px-6 py-5 border-b border-border bg-surface flex justify-between items-center z-10 sticky top-0">
- <div class="flex items-center gap-3">
- <div id="detalle-letra-circle" class="w-10 h-10 rounded-full bg-neutral/20 text-content-muted flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
- -
- </div>
- <div>
- <h3 class="text-xl font-black text-content leading-none tracking-tight" id="detalle-nombre">Nombre Equipo</h3>
- <p class="text-xs text-content-muted font-bold uppercase tracking-widest mt-1">ConfiguraciÃ³n Base</p>
- </div>
- </div>
- <button type="button" id="btn-close-detalles" class="p-2 -mr-2 bg-background text-content-muted hover:text-content dark:text-white rounded-full transition-colors">
- <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
- </button>
- </div>
- 
- <!-- Body estructurado -->
- <div class="p-6 overflow-y-auto custom-scrollbar flex-1 flex flex-col gap-6">
- <!-- DirecciÃ³n -->
- <div>
- <div class="flex items-center justify-between mb-3">
-                    <span class="text-xs font-bold text-violet-600 uppercase tracking-widest flex items-center gap-1.5"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="M12 2v2"/><path d="M12 22v-2"/><path d="m17 20.66-1-1.73"/><path d="M11 10.27 7 3.34"/><path d="m20.66 17-1.73-1"/><path d="m3.34 7 1.73 1"/><path d="M14 12h8"/><path d="M2 12h2"/><path d="m20.66 7-1.73 1"/><path d="m3.34 17 1.73-1"/><path d="m17 3.34-1 1.73"/><path d="m11 13.73-4 6.93"/></svg> Dirección</span>
- <div class="h-px flex-1 bg-violet-200 ml-3"></div>
- </div>
- <div class="grid grid-cols-2 gap-2" id="detalle-direccion">
- <!-- Slots Inyectados -->
- </div>
- </div>
- 
- <!-- Banda y Voces -->
- <div>
- <div class="flex items-center justify-between mb-3">
- <span class="text-xs font-bold text-brand uppercase tracking-widest flex items-center gap-1.5"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> Banda y Voces</span>
- <div class="h-px flex-1 bg-brand/20 ml-3"></div>
- </div>
- <div class="grid grid-cols-2 gap-2" id="detalle-banda">
- <!-- Slots Inyectados -->
+ <div class="eqs-panel relative w-full sm:max-w-[560px] overflow-hidden transition-transform translate-y-full flex flex-col max-h-[calc(var(--app-modal-viewport-height,100dvh)-0.5rem)] sm:max-h-[90vh]" id="panel-detalles-equipo" data-ui-bottom-sheet-panel="true">
+ <header class="eqs-header eqs-header--team">
+ <div id="detalle-letra-circle" class="w-10 h-10 rounded-full bg-neutral/20 text-content-muted flex items-center justify-center font-bold text-lg shrink-0">-</div>
+ <h3 id="detalle-nombre">Nombre Equipo</h3>
+ <button type="button" id="btn-close-detalles" class="eqs-close" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+ </header>
+ <div class="eqs-body overflow-y-auto custom-scrollbar flex-1">
+ <p class="eqs-label">Direcci&oacute;n</p>
+ <div class="eqs-slots grid grid-cols-2 gap-2" id="detalle-direccion"></div>
+ <p class="eqs-label">Banda y voces</p>
+ <div class="eqs-slots grid grid-cols-2 gap-2" id="detalle-banda"></div>
  </div>
  </div>
  </div>
+
+ <!-- MODAL CONFIRMACIÓN BORRAR EQUIPO -->
+ <div id="modal-confirm-delete" class="eqs fixed inset-0 z-[200] flex items-center justify-center bg-black/40 hidden p-6" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="confirm-delete-title" data-ui-modal="true">
+ <div class="eqs-alert">
+ <div class="eqs-alert-copy">
+ <h3 id="confirm-delete-title">Eliminar equipo</h3>
+ <p id="confirm-delete-msg">&iquest;Seguro que deseas eliminar este equipo?</p>
+ <p>Se pierde el molde del equipo. Los domingos que ya pasaron no cambian.</p>
  </div>
- </div>
- 
- <!-- MODAL CONFIRMACIÃ“N BORRAR EQUIPO -->
- <div id="modal-confirm-delete" class="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="confirm-delete-title" data-ui-modal="true">
- <div class="relative bg-surface rounded-2xl shadow-2xl max-w-sm w-full mx-4 p-6 flex flex-col gap-4">
- <div class="flex items-center gap-3">
- <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0">
- <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-red-500"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
- </div>
- <div>
- <h3 id="confirm-delete-title" class="font-bold text-content text-base">Eliminar Equipo</h3>
- <p class="text-xs text-content-muted" id="confirm-delete-msg">&iquest;Seguro que deseas eliminar este equipo?</p>
- </div>
- </div>
- <p class="text-xs text-content-muted bg-background rounded-lg p-3 border border-border ">Los integrantes del equipo se perder&aacute;n. Los eventos de domingos anteriores NO se afectan.</p>
- <div class="flex gap-3">
- <button id="confirm-delete-cancel" type="button" class="flex-1 py-2.5 px-4 rounded-xl border border-border text-neutral-700 font-semibold text-sm hover:bg-background dark:bg-neutral-800 transition-colors">Cancelar</button>
- <button id="confirm-delete-ok" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-sm transition-colors flex items-center justify-center gap-2">
- <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
- Eliminar
- </button>
+ <div class="eqs-alert-actions">
+ <button id="confirm-delete-cancel" type="button">Cancelar</button>
+ <button id="confirm-delete-ok" type="button" class="is-danger">Eliminar</button>
  </div>
  </div>
  </div>
 
  <!-- MODAL PICKER REUTILIZADO PARA EVENTOS Y BUILDER -->
- <div id="picker-modal" class="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-neutral-900/40 backdrop-blur-sm" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="picker-title" data-ui-modal="true" data-ui-bottom-sheet="true" style="display:none">
+ <div id="picker-modal" class="eqs fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/40 sm:p-4" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="picker-title" data-ui-modal="true" data-ui-bottom-sheet="true" style="display:none">
  <div class="absolute inset-0" id="picker-backdrop"></div>
- <!-- Picker Panel -->
- <div class="relative bg-background w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[calc(var(--app-modal-viewport-height,100dvh)-0.5rem)] sm:max-h-[85vh] sm:mx-4" id="picker-panel" data-ui-bottom-sheet-panel="true">
- <div class="px-5 py-4 border-b border-border flex justify-between items-center bg-surface rounded-t-3xl sm:rounded-t-3xl shadow-sm z-10">
- <div>
- <h3 id="picker-title" class="text-lg font-bold text-content ">Seleccionar M&uacute;sico</h3>
-<p class="text-[10px] font-bold uppercase tracking-widest text-action mt-1 flex items-center gap-1.5"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span id="picker-role-name">Buscando...</span></p>
- </div>
- <button type="button" id="picker-close" class="p-2 -mr-2 bg-background text-content-muted hover:text-content dark:text-white rounded-full transition-colors"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
- </div>
- <div class="p-4 overflow-y-auto flex-1 custom-scrollbar">
+ <div class="eqs-panel relative w-full sm:max-w-md flex flex-col max-h-[calc(var(--app-modal-viewport-height,100dvh)-0.5rem)] sm:max-h-[85vh] overflow-hidden" id="picker-panel" data-ui-bottom-sheet-panel="true">
+ <header class="eqs-header eqs-header--stack">
+ <h3 id="picker-title">Elegir m&uacute;sico</h3>
+ <p><span id="picker-role-name">Buscando...</span></p>
+ <button type="button" id="picker-close" class="eqs-close" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+ </header>
+ <div class="eqs-body overflow-y-auto flex-1 custom-scrollbar">
  <div id="picker-spinner" class="flex justify-center items-center py-10 hidden">
- <svg class="animate-spin h-8 w-8 text-action " xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+ <svg class="animate-spin h-7 w-7 text-content-muted" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
  </div>
- <div class="flex flex-col gap-2" id="picker-list">
- <!-- Opciones cargadas por DB -->
- </div>
+ <div class="eqs-group eqs-picker" id="picker-list"></div>
  </div>
  </div>
  </div>
 
- 
  <!-- MODAL AÑADIR MÚSICO -->
- <div id="modal-add-musico" class="fixed inset-0 z-[100] hidden items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="add-musico-title" data-ui-modal="true" data-ui-bottom-sheet="true">
- <div class="absolute inset-0 bg-neutral-900/40 backdrop-blur-sm transition-opacity opacity-0" id="add-musico-backdrop"></div>
- <div class="relative bg-surface w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(var(--app-modal-viewport-height,100dvh)-0.5rem)] sm:max-h-[85vh] sm:mx-4 transition-all translate-y-full sm:translate-y-4 sm:scale-95 sm:opacity-0" id="add-musico-panel" data-ui-bottom-sheet-panel="true">
- <div class="px-6 py-5 border-b border-neutral-100 flex justify-between items-center">
- <div>
- <h3 id="add-musico-title" class="text-lg font-bold text-content ">A&#241;adir M&#250;sico</h3>
- <p class="text-xs text-content-muted mt-0.5">Registra un nuevo integrante del equipo.</p>
+ <div id="modal-add-musico" class="eqs fixed inset-0 z-[100] hidden items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="add-musico-title" data-ui-modal="true" data-ui-bottom-sheet="true">
+ <div class="absolute inset-0 bg-black/40 transition-opacity opacity-0" id="add-musico-backdrop"></div>
+ <div class="eqs-panel relative w-full sm:max-w-md overflow-hidden flex flex-col max-h-[calc(var(--app-modal-viewport-height,100dvh)-0.5rem)] sm:max-h-[85vh] transition-all translate-y-full sm:translate-y-4 sm:scale-95 sm:opacity-0" id="add-musico-panel" data-ui-bottom-sheet-panel="true">
+ <header class="eqs-header">
+ <h3 id="add-musico-title">A&ntilde;adir m&uacute;sico</h3>
+ <button type="button" id="btn-close-add-musico" class="eqs-close" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+ </header>
+ <div class="eqs-body custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
+ <div class="eqs-group">
+ <label class="eqs-row eqs-row--stack" for="add-musico-nombre">
+ <span>Nombre</span>
+ <input type="text" id="add-musico-nombre" placeholder="Ej: Carlos (Pianista)" autocomplete="off" />
+ </label>
+ <label class="eqs-row eqs-row--stack" for="add-musico-email">
+ <span>Correo</span>
+ <input type="email" id="add-musico-email" placeholder="correo@ejemplo.com" autocomplete="off" />
+ </label>
+ <label class="eqs-row eqs-row--stack" for="add-musico-telefono">
+ <span>Celular</span>
+ <input type="tel" id="add-musico-telefono" placeholder="Ej: +57 300 123 4567" autocomplete="off" />
+ </label>
  </div>
- <button type="button" id="btn-close-add-musico" class="p-2 -mr-2 bg-background text-content-muted hover:text-content dark:text-white rounded-full transition-colors">
- <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
- </button>
+ <p class="eqs-foot">Con este correo la persona entra a la app. Despu&eacute;s le asignas ministerio y roles desde su tarjeta.</p>
  </div>
- <div class="custom-scrollbar min-h-0 flex-1 p-6 flex flex-col gap-4 overflow-y-auto overscroll-contain">
- <div>
- <label class="text-xs font-bold text-content-muted uppercase tracking-widest mb-1.5 block">Nombre completo</label>
- <input type="text" id="add-musico-nombre" class="w-full px-4 py-3 rounded-xl border border-border bg-background text-content text-sm font-medium focus:ring-2 focus:ring-brand focus:border-transparent outline-none transition-all" placeholder="Ej: Carlos (Pianista)">
- </div>
- <div>
- <label class="text-xs font-bold text-content-muted uppercase tracking-widest mb-1.5 block">Correo electr&oacute;nico</label>
- <input type="email" id="add-musico-email" class="w-full px-4 py-3 rounded-xl border border-border bg-background text-content text-sm font-medium focus:ring-2 focus:ring-brand focus:border-transparent outline-none transition-all" placeholder="correo@ejemplo.com">
- </div>
- <div>
- <label class="text-xs font-bold text-content-muted uppercase tracking-widest mb-1.5 block">Celular</label>
- <input type="tel" id="add-musico-telefono" class="w-full px-4 py-3 rounded-xl border border-border bg-background text-content text-sm font-medium focus:ring-2 focus:ring-brand focus:border-transparent outline-none transition-all" placeholder="Ej: +57 300 123 4567">
- </div>
- </div>
- <div class="shrink-0 bg-surface/95 px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex gap-3 border-t border-border backdrop-blur-xl">
- <button type="button" id="btn-cancel-add-musico" class="flex-1 py-3 rounded-xl border border-border text-content-muted font-bold text-sm hover:bg-background dark:bg-neutral-800 transition-colors">Cancelar</button>
- <button type="button" id="btn-submit-add-musico" class="flex-1 py-3 rounded-xl bg-action text-white font-bold text-sm hover:bg-action/80 transition-all shadow-md">
+ <div class="eqs-footer eqs-footer--split">
+ <button type="button" id="btn-cancel-add-musico" class="eqs-secondary">Cancelar</button>
+ <button type="button" id="btn-submit-add-musico" class="eqs-primary">
  <span id="add-musico-text">Registrar</span>
- <svg id="add-musico-spinner" class="animate-spin h-5 w-5 text-white mx-auto hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+ <svg id="add-musico-spinner" class="animate-spin h-5 w-5 text-white mx-auto hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
  </button>
  </div>
  </div>
@@ -527,52 +432,36 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
 </main>
 
 <style is:global>
+ /* Equipo · tarjetas tipo póster (la cara llena la tarjeta, el nombre va sobre la foto) */
  .equipo-card {
   position: relative;
-  min-height: 340px;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
   isolation: isolate;
-  border: 1px solid rgb(var(--border-base));
-  border-radius: 1.75rem;
-  background: rgb(var(--bg-surface));
-  box-shadow: 0 10px 30px -22px rgb(15 23 42 / 0.42);
+  border-radius: 20px;
+  background: #1c1c1e;
+  box-shadow: 0 12px 28px -20px rgb(0 0 0 / 0.55);
   transition:
    opacity 0.5s ease,
    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-   border-color 0.3s ease,
    box-shadow 0.3s ease;
- }
-
- .equipo-card:focus-visible {
-  outline: 3px solid rgb(var(--color-brand) / 0.42);
-  outline-offset: 3px;
  }
 
  .equipo-card-media {
   position: absolute;
   z-index: 0;
-  top: 12px;
-  right: 12px;
-  left: 12px;
-  height: 150px;
+  inset: 0;
   overflow: hidden;
-  border: 1px solid rgb(var(--border-base) / 0.82);
-  border-radius: 1.25rem;
   background:
-   radial-gradient(circle at 30% 20%, rgb(var(--color-brand) / 0.22), transparent 52%),
-   linear-gradient(145deg, rgb(var(--bg-base)), rgb(var(--border-base) / 0.5));
-  transition:
-   inset 0.52s cubic-bezier(0.22, 1, 0.36, 1),
-   height 0.52s cubic-bezier(0.22, 1, 0.36, 1),
-   border-radius 0.52s cubic-bezier(0.22, 1, 0.36, 1),
-   transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+   radial-gradient(circle at 30% 20%, rgb(var(--color-action) / 0.55), transparent 60%),
+   linear-gradient(160deg, #3a3a3c, #1c1c1e);
  }
 
  .equipo-card-media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 28%;
+  object-position: center 22%;
   transform: scale(1.01);
   transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
  }
@@ -583,370 +472,282 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
   height: 100%;
   align-items: center;
   justify-content: center;
-  color: rgb(var(--color-brand));
-  font-size: 2.25rem;
-  font-weight: 900;
-  letter-spacing: -0.06em;
+  padding-bottom: 18%;
+  color: rgb(255 255 255 / 0.92);
+  font-size: clamp(2.2rem, 9vw, 3.4rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
  }
 
  .equipo-card-scrim {
   position: absolute;
   z-index: 1;
   inset: 0;
-  opacity: 0;
   pointer-events: none;
   background:
-   linear-gradient(180deg, rgb(2 6 23 / 0.02) 12%, rgb(2 6 23 / 0.24) 48%, rgb(2 6 23 / 0.92) 100%);
-  transition: opacity 0.38s ease;
+   linear-gradient(180deg, rgb(0 0 0 / 0.28) 0%, transparent 22%, transparent 48%, rgb(0 0 0 / 0.55) 72%, rgb(0 0 0 / 0.86) 100%);
  }
 
- .equipo-card-content {
+ /* Toda la tarjeta abre "Gestionar" */
+ .equipo-card-manage {
   position: absolute;
   z-index: 2;
-  top: 174px;
-  right: 18px;
-  bottom: 66px;
-  left: 18px;
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  transition:
-   top 0.48s cubic-bezier(0.22, 1, 0.36, 1),
-   bottom 0.48s cubic-bezier(0.22, 1, 0.36, 1),
-   transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  inset: 0;
+  width: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
  }
 
- .equipo-card-name {
-  overflow: hidden;
-  color: rgb(var(--text-base));
-  font-size: 1.08rem;
-  font-weight: 900;
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color 0.25s ease;
+ .equipo-card-manage:focus-visible {
+  outline: 3px solid rgb(var(--color-action));
+  outline-offset: -3px;
  }
 
- .equipo-card-contact {
+ .equipo-card-top {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  left: 10px;
   display: flex;
-  min-width: 0;
   align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.34rem;
-  color: rgb(var(--text-muted));
-  font-size: 0.74rem;
-  font-weight: 600;
-  transition: color 0.25s ease;
- }
-
- .equipo-card-email {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
- }
-
- .equipo-card-phone {
-  display: inline-flex;
-  width: 26px;
-  height: 26px;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgb(var(--border-base));
-  border-radius: 999px;
-  color: rgb(var(--color-action));
-  background: rgb(var(--bg-base) / 0.72);
-  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
- }
-
- .equipo-card-phone:hover {
-  transform: scale(1.06);
-  background: rgb(var(--color-action) / 0.12);
- }
-
- .equipo-card-meta {
-  display: flex;
-  min-width: 0;
-  align-items: flex-end;
   justify-content: space-between;
-  gap: 0.65rem;
-  margin-top: auto;
+  gap: 6px;
+  pointer-events: none;
  }
 
- .equipo-capabilities,
+ .equipo-card-top > * {
+  pointer-events: auto;
+ }
+
  .equipo-ministries {
   display: flex;
   min-width: 0;
-  align-items: center;
-  gap: 0.34rem;
  }
 
- .equipo-ministries {
-  flex: 1 1 auto;
-  justify-content: flex-end;
- }
-
- .equipo-capability {
+ .equipo-ministry-tag,
+ .equipo-ministry-empty {
   display: inline-flex;
-  width: 31px;
-  height: 31px;
-  flex: 0 0 auto;
+  max-width: 100%;
+  min-height: 22px;
   align-items: center;
-  justify-content: center;
-  border: 1px solid rgb(var(--border-base));
-  border-radius: 0.72rem;
-  color: rgb(var(--text-muted));
-  background: rgb(var(--bg-base) / 0.72);
-  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
- }
-
- .equipo-capability svg {
-  width: 15px;
-  height: 15px;
- }
-
- .equipo-capability--vocal {
-  width: auto;
-  max-width: 96px;
-  gap: 0.32rem;
-  padding: 0 0.48rem;
-  color: rgb(190 24 93);
-  border-color: rgb(244 114 182 / 0.28);
-  background: rgb(244 114 182 / 0.1);
- }
-
- .equipo-capability--vocal span {
+  gap: 5px;
+  padding: 0 8px;
   overflow: hidden;
-  font-size: 0.62rem;
-  font-weight: 900;
-  line-height: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
- }
-
- .equipo-capability--more {
-  color: rgb(var(--text-base));
-  font-size: 0.66rem;
-  font-weight: 900;
- }
-
- .equipo-capability-empty {
-  color: rgb(var(--text-muted));
-  font-size: 0.68rem;
-  font-weight: 700;
- }
-
- .equipo-ministry-tag {
-  display: inline-flex;
-  max-width: 88px;
-  min-height: 24px;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.2rem 0.5rem;
-  overflow: hidden;
-  border: 1px solid currentColor;
+  color: #fff;
   border-radius: 999px;
-  font-size: 0.59rem;
-  font-weight: 900;
+  background: rgb(0 0 0 / 0.32);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  font-size: 11px;
+  font-weight: 600;
   line-height: 1;
   text-overflow: ellipsis;
-  text-transform: uppercase;
   white-space: nowrap;
  }
 
  .equipo-ministry-tag::before {
-  content: '';
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   flex: 0 0 auto;
+  content: '';
   border-radius: 999px;
   background: currentColor;
  }
 
- .equipo-ministry-tag--general {
-  color: rgb(5 150 105);
-  background: rgb(16 185 129 / 0.08);
+ .equipo-ministry-tag--general::before {
+  background: #34c759;
  }
 
- .equipo-ministry-tag--youth {
-  color: rgb(2 132 199);
-  background: rgb(14 165 233 / 0.08);
+ .equipo-ministry-tag--youth::before {
+  background: #64d2ff;
  }
 
  .equipo-ministry-empty {
-  color: rgb(var(--text-muted));
-  font-size: 0.64rem;
-  font-weight: 700;
+  color: rgb(255 255 255 / 0.8);
  }
 
- .equipo-card-actions {
+ .equipo-card-delete {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.32);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transition: background-color 0.2s ease;
+ }
+
+ .equipo-card-delete:hover {
+  background: rgb(255 59 48 / 0.85);
+ }
+
+ .equipo-card-content {
   position: absolute;
   z-index: 3;
   right: 12px;
   bottom: 12px;
   left: 12px;
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  min-width: 0;
+  flex-direction: column;
+  pointer-events: none;
  }
 
- .equipo-card-manage,
- .equipo-card-delete {
+ .equipo-card-name {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.35);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+ }
+
+ .equipo-card-email {
+  display: none;
+  min-width: 0;
+  margin-top: 2px;
+  overflow: hidden;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+ }
+
+ .equipo-card-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 8px;
+ }
+
+ .equipo-capabilities {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+ }
+
+ .equipo-capability {
   display: inline-flex;
-  min-height: 43px;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgb(var(--border-base));
-  border-radius: 0.9rem;
-  font-size: 0.74rem;
-  font-weight: 900;
-  transition: transform 0.2s ease, background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+  color: #fff;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
  }
 
- .equipo-card-manage {
-  flex: 1 1 auto;
-  gap: 0.45rem;
-  color: rgb(var(--text-base));
-  background: rgb(var(--bg-base) / 0.78);
+ .equipo-capability svg {
+  width: 13px;
+  height: 13px;
  }
 
- .equipo-card-delete {
-  width: 43px;
-  flex: 0 0 43px;
-  color: rgb(225 29 72);
-  border-color: rgb(244 63 94 / 0.18);
-  background: rgb(244 63 94 / 0.07);
+ .equipo-capability--vocal {
+  width: auto;
+  max-width: 92px;
+  gap: 4px;
+  padding: 0 8px 0 7px;
  }
 
- .equipo-card-manage:hover,
- .equipo-card-delete:hover {
-  transform: translateY(-1px);
+ .equipo-capability--vocal span {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
  }
 
- .equipo-card-manage:focus-visible,
- .equipo-card-delete:focus-visible,
- .equipo-card-phone:focus-visible {
-  outline: 2px solid rgb(var(--color-brand));
+ .equipo-capability--more {
+  font-size: 11px;
+  font-weight: 700;
+ }
+
+ .equipo-capability-empty {
+  display: none;
+ }
+
+ .equipo-card-phone {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border-radius: 999px;
+  background: #34c759;
+  box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.5);
+  pointer-events: auto;
+  transition: transform 0.2s ease;
+ }
+
+ .equipo-card-phone:active {
+  transform: scale(0.94);
+ }
+
+ .equipo-card-phone:focus-visible,
+ .equipo-card-delete:focus-visible {
+  outline: 2px solid #fff;
   outline-offset: 2px;
  }
 
- html.dark .equipo-capability--vocal {
-  color: rgb(251 207 232);
- }
-
- html.dark .equipo-ministry-tag--general {
-  color: rgb(110 231 183);
- }
-
- html.dark .equipo-ministry-tag--youth {
-  color: rgb(125 211 252);
- }
-
- @media (hover: hover) and (pointer: fine) and (min-width: 768px) {
-  .equipo-card:hover,
-  .equipo-card:focus-visible {
-   transform: translateY(-5px);
-   border-color: rgb(255 255 255 / 0.8);
-   box-shadow: 0 24px 52px -24px rgb(15 23 42 / 0.72);
+ @media (min-width: 768px) {
+  .equipo-card-name {
+   font-size: 19px;
   }
 
-  .equipo-card:hover .equipo-card-media,
-  .equipo-card:focus-visible .equipo-card-media {
-   inset: 0;
-   height: 100%;
-   border-color: transparent;
-   border-radius: inherit;
-  }
-
-  .equipo-card:hover .equipo-card-media img,
-  .equipo-card:focus-visible .equipo-card-media img {
-   transform: scale(1.075);
-  }
-
-  .equipo-card:hover .equipo-card-scrim,
-  .equipo-card:focus-visible .equipo-card-scrim {
-   opacity: 1;
-  }
-
-  .equipo-card:hover .equipo-card-content,
-  .equipo-card:focus-visible .equipo-card-content {
-   top: auto;
-   bottom: 68px;
-   transform: translateY(0);
-  }
-
-  .equipo-card:hover .equipo-card-name,
-  .equipo-card:focus-visible .equipo-card-name {
-   color: white;
-   text-shadow: 0 1px 12px rgb(0 0 0 / 0.34);
-  }
-
-  .equipo-card:hover .equipo-card-contact,
-  .equipo-card:focus-visible .equipo-card-contact {
-   color: rgb(255 255 255 / 0.78);
-  }
-
-  .equipo-card:hover .equipo-card-phone,
-  .equipo-card:focus-visible .equipo-card-phone,
-  .equipo-card:hover .equipo-capability,
-  .equipo-card:focus-visible .equipo-capability {
-   color: white;
-   border-color: rgb(255 255 255 / 0.25);
-   background: rgb(255 255 255 / 0.14);
-   backdrop-filter: blur(14px);
-  }
-
-  .equipo-card:hover .equipo-capability--vocal,
-  .equipo-card:focus-visible .equipo-capability--vocal {
-   color: rgb(255 228 240);
-  }
-
-  .equipo-card:hover .equipo-ministry-tag,
-  .equipo-card:focus-visible .equipo-ministry-tag {
-   color: white;
-   border-color: rgb(255 255 255 / 0.3);
-   background: rgb(15 23 42 / 0.34);
-   backdrop-filter: blur(14px);
-  }
-
-  .equipo-card:hover .equipo-ministry-empty,
-  .equipo-card:focus-visible .equipo-ministry-empty,
-  .equipo-card:hover .equipo-capability-empty,
-  .equipo-card:focus-visible .equipo-capability-empty {
-   color: rgb(255 255 255 / 0.7);
-  }
-
-  .equipo-card:hover .equipo-card-manage,
-  .equipo-card:focus-visible .equipo-card-manage {
-   color: rgb(15 23 42);
-   border-color: rgb(255 255 255 / 0.7);
-   background: rgb(255 255 255 / 0.9);
-   box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.8);
-   backdrop-filter: blur(12px);
-  }
-
-  .equipo-card:hover .equipo-card-delete,
-  .equipo-card:focus-visible .equipo-card-delete {
-   color: rgb(255 228 230);
-   border-color: rgb(255 255 255 / 0.24);
-   background: rgb(127 29 29 / 0.52);
-   backdrop-filter: blur(12px);
-  }
- }
-
- @media (max-width: 767px) {
-  .equipo-card {
-   min-height: 311px;
-  }
-
-  .equipo-card-media {
-   height: 129px;
+  .equipo-card-email {
+   display: block;
   }
 
   .equipo-card-content {
-   top: 153px;
+   right: 14px;
+   bottom: 14px;
+   left: 14px;
+  }
+ }
+
+ @media (hover: hover) and (pointer: fine) {
+  .equipo-card:hover,
+  .equipo-card:focus-within {
+   transform: translateY(-4px);
+   box-shadow: 0 24px 48px -24px rgb(0 0 0 / 0.7);
+  }
+
+  .equipo-card:hover .equipo-card-media img,
+  .equipo-card:focus-within .equipo-card-media img {
+   transform: scale(1.06);
+  }
+ }
+
+ @media (max-width: 379px) {
+  .equipo-capability--vocal span {
+   display: none;
+  }
+
+  .equipo-capability--vocal {
+   width: 26px;
+   padding: 0;
   }
  }
 
@@ -1889,6 +1690,1095 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
    transition-duration: 0.01ms !important;
   }
  }
+
+ /* ===== Gestionar integrante · estilo iPhone (solo apariencia) ===== */
+ .team-wizard-modal {
+  --tw-bg: #f2f2f7;
+  --tw-group: #ffffff;
+  --tw-sep: #e5e8ee;
+  --tw-track: rgb(118 118 128 / 0.12);
+  --tw-thumb: #ffffff;
+ }
+
+ html.dark .team-wizard-modal {
+  --tw-bg: #1c1c1e;
+  --tw-group: #2c2c2e;
+  --tw-sep: rgb(255 255 255 / 0.1);
+  --tw-track: rgb(118 118 128 / 0.24);
+  --tw-thumb: #636366;
+ }
+
+ .team-wizard-backdrop {
+  background: rgb(0 0 0 / 0.4);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+ }
+
+ .team-wizard-panel {
+  background: var(--tw-bg);
+ }
+
+ .team-wizard-hero {
+  height: 168px;
+  flex-basis: 168px;
+ }
+
+ .team-wizard-profile-initials {
+  color: rgb(255 255 255 / 0.92);
+  font-size: 3.4rem;
+  font-weight: 800;
+  background:
+   radial-gradient(circle at 30% 20%, rgb(var(--color-action) / 0.6), transparent 60%),
+   linear-gradient(160deg, #3a3a3c, #1c1c1e);
+ }
+
+ .team-wizard-hero-scrim {
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.3), transparent 36%, rgb(0 0 0 / 0.78) 100%);
+ }
+
+ .team-wizard-close {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: rgb(0 0 0 / 0.32);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+ }
+
+ .team-wizard-close svg {
+  width: 18px;
+  height: 18px;
+ }
+
+ .team-wizard-close:hover {
+  transform: none;
+ }
+
+ .team-wizard-eyebrow {
+  display: none;
+ }
+
+ .team-wizard-identity {
+  right: 16px;
+  bottom: 14px;
+  left: 16px;
+ }
+
+ .team-wizard-identity h3 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+ }
+
+ .team-wizard-identity > p:last-child {
+  margin-top: 2px;
+  color: rgb(255 255 255 / 0.75);
+  font-size: 13px;
+  font-weight: 400;
+ }
+
+ /* Pestañas como control segmentado */
+ .team-wizard-nav {
+  display: flex;
+  gap: 2px;
+  margin: 12px 16px 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--tw-track);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+ }
+
+ .team-wizard-nav-item {
+  min-height: 32px;
+  flex: 1 1 0;
+  flex-direction: row;
+  gap: 0;
+  padding: 0 6px;
+  color: rgb(var(--text-base));
+  border: 0;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500 !important;
+ }
+
+ .team-wizard-nav-item svg {
+  display: none;
+ }
+
+ .team-wizard-nav-item:hover {
+  transform: none;
+ }
+
+ .team-wizard-nav-item[aria-selected='true'] {
+  border: 0;
+  background: var(--tw-thumb);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04);
+  font-weight: 600 !important;
+ }
+
+ .team-wizard-stage {
+  background: transparent;
+ }
+
+ .team-wizard-step {
+  padding: 20px 16px 28px;
+ }
+
+ .team-wizard-step-heading {
+  margin: 0 4px 14px;
+ }
+
+ .team-wizard-step-heading p {
+  display: none;
+ }
+
+ .team-wizard-step-heading h4 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+ }
+
+ .team-wizard-step-heading span {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.35;
+ }
+
+ .team-wizard-subsection-heading {
+  margin: 0 16px 6px;
+ }
+
+ .team-wizard-subsection-heading strong {
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+ }
+
+ .team-wizard-subsection-heading span {
+  display: none;
+ }
+
+ #modal-leadership-role-section,
+ .team-wizard-role-section + .team-wizard-role-section {
+  margin-top: 24px;
+  padding-top: 0;
+  border-top: 0;
+ }
+
+ /* Opciones como lista agrupada */
+ .team-wizard-options,
+ .team-wizard-role-grid {
+  display: block;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--tw-group);
+ }
+
+ .team-wizard-modal .team-wizard-voice-option,
+ .team-wizard-modal .team-wizard-voice-option:has(.team-wizard-toggle-input:checked) {
+  border-radius: 12px;
+  background: var(--tw-group);
+ }
+
+ .team-wizard-option,
+ .team-wizard-role-option {
+  position: relative;
+  min-height: 52px;
+  gap: 12px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+ }
+
+ .team-wizard-permission-option {
+  min-height: 60px;
+ }
+
+ .team-wizard-option + .team-wizard-option::before,
+ .team-wizard-role-option + .team-wizard-role-option::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 58px;
+  height: 1px;
+  content: '';
+  background: var(--tw-sep);
+ }
+
+ .team-wizard-option:hover,
+ .team-wizard-role-option:hover {
+  transform: none;
+  box-shadow: none;
+ }
+
+ .team-wizard-option:has(.team-wizard-toggle-input:checked),
+ .team-wizard-role-option:has(input:checked) {
+  border: 0;
+  background: transparent;
+ }
+
+ .team-wizard-option-icon,
+ .team-wizard-role-icon {
+  width: 30px;
+  height: 30px;
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(var(--color-action));
+ }
+
+ .team-wizard-option-icon svg,
+ .team-wizard-role-icon svg {
+  width: 17px;
+  height: 17px;
+ }
+
+ .team-wizard-option-icon--general,
+ html.dark .team-wizard-option-icon--general {
+  color: #fff;
+  background: #34c759;
+ }
+
+ .team-wizard-option-icon--youth,
+ html.dark .team-wizard-option-icon--youth {
+  color: #fff;
+  background: #32ade6;
+ }
+
+ .team-wizard-option-icon--voice,
+ .team-wizard-option-icon--leadership,
+ html.dark .team-wizard-option-icon--voice,
+ html.dark .team-wizard-option-icon--leadership {
+  color: #fff;
+  background: #af52de;
+ }
+
+ .team-wizard-option-icon--operational,
+ html.dark .team-wizard-option-icon--operational {
+  color: #fff;
+  background: #ff9500;
+ }
+
+ .team-wizard-option-copy strong,
+ .team-wizard-role-name {
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+ }
+
+ .team-wizard-option-copy small {
+  margin-top: 1px;
+  font-size: 13px;
+  font-weight: 400;
+ }
+
+ /* Interruptor de iPhone */
+ .team-wizard-toggle {
+  width: 51px;
+  height: 31px;
+  border: 0;
+  background: rgb(120 120 128 / 0.16);
+ }
+
+ html.dark .team-wizard-toggle {
+  background: rgb(120 120 128 / 0.32);
+ }
+
+ .team-wizard-toggle > span {
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.15), 0 3px 1px rgb(0 0 0 / 0.06);
+ }
+
+ .team-wizard-toggle-input:checked + .team-wizard-toggle {
+  border: 0;
+  background: #34c759;
+ }
+
+ .team-wizard-toggle-input:checked + .team-wizard-toggle > span {
+  transform: translateX(20px);
+ }
+
+ /* Roles musicales con marca a la derecha */
+ .team-wizard-role-check {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  background: transparent;
+ }
+
+ .team-wizard-role-check svg {
+  width: 18px;
+  height: 18px;
+ }
+
+ .team-wizard-role-option:has(input:checked) .team-wizard-role-check {
+  color: rgb(var(--color-action));
+  border: 0;
+  background: transparent;
+  transform: none;
+ }
+
+ .team-wizard-role-empty {
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--tw-group);
+  font-size: 15px;
+  font-weight: 400;
+  text-align: left;
+ }
+
+ .team-wizard-locked-state {
+  min-height: 0;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 16px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+ }
+
+ .team-wizard-locked-state svg {
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+ }
+
+ .team-wizard-locked-state span {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.38;
+ }
+
+ .team-wizard-locked-state strong {
+  margin-bottom: 1px;
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  font-weight: 600;
+ }
+
+ /* Voz */
+ .team-wizard-vocal-card {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--tw-group);
+ }
+
+ .team-wizard-vocal-card:not(.is-disabled) {
+  border: 0;
+ }
+
+ .team-wizard-vocal-card.is-disabled {
+  opacity: 0.5;
+  background: var(--tw-group);
+ }
+
+ .team-wizard-vocal-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  background: #af52de;
+ }
+
+ .team-wizard-vocal-icon svg {
+  width: 17px;
+  height: 17px;
+ }
+
+ .team-wizard-vocal-copy {
+  flex: 1 1 auto;
+ }
+
+ .team-wizard-vocal-copy strong {
+  font-size: 16px;
+  font-weight: 400;
+ }
+
+ .team-wizard-vocal-copy small {
+  display: none;
+ }
+
+ .team-wizard-vocal-field {
+  flex: 0 1 auto;
+ }
+
+ .team-wizard-vocal-field select {
+  min-height: 40px;
+  padding: 0 22px 0 0;
+  color: rgb(var(--text-muted));
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 400;
+  text-align: right;
+  text-align-last: right;
+ }
+
+ .team-wizard-vocal-field select:focus-visible {
+  box-shadow: none;
+ }
+
+ .team-wizard-vocal-field > svg {
+  right: 0;
+  width: 14px;
+  height: 14px;
+ }
+
+ /* Pie: botones de iPhone */
+ .team-wizard-footer {
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  border-top: 0;
+  background: var(--tw-bg);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+ }
+
+ .team-wizard-progress {
+  justify-content: center;
+  margin-bottom: 8px;
+ }
+
+ .team-wizard-progress > span {
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  font-weight: 400;
+ }
+
+ .team-wizard-progress > div {
+  display: none;
+ }
+
+ .team-wizard-primary,
+ .team-wizard-secondary {
+  min-height: 50px;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 600 !important;
+ }
+
+ .team-wizard-primary,
+ html.dark .team-wizard-primary {
+  color: #fff;
+  background: rgb(var(--color-action));
+  box-shadow: none;
+ }
+
+ .team-wizard-secondary {
+  min-width: 100px;
+  color: rgb(var(--color-action));
+  border: 0;
+  background: var(--tw-group);
+ }
+
+ .team-wizard-primary:hover,
+ .team-wizard-secondary:hover {
+  transform: none;
+ }
+
+ @media (min-width: 640px) {
+  .team-wizard-panel {
+   width: min(560px, 100%);
+   height: min(780px, calc(100dvh - 2rem));
+   border: 0;
+   border-radius: 14px;
+   box-shadow: 0 24px 64px -24px rgb(0 0 0 / 0.5);
+  }
+
+  .team-wizard-hero {
+   height: 200px;
+   flex-basis: 200px;
+  }
+
+  .team-wizard-nav {
+   margin-inline: 20px;
+   padding-inline: 2px;
+  }
+
+  .team-wizard-step {
+   padding: 20px 20px 28px;
+  }
+
+  .team-wizard-footer {
+   padding-inline: 20px;
+  }
+ }
+
+
+ /* ===== Hojas de Equipo estilo iPhone (crear equipo, detalles, selector, añadir músico) ===== */
+ .eqs {
+  --eqs-bg: #f2f2f7;
+  --eqs-group: #ffffff;
+  --eqs-sep: #e5e8ee;
+ }
+
+ html.dark .eqs,
+ html.dark .team-member-action-overlay {
+  --eqs-bg: #1c1c1e;
+  --eqs-group: #2c2c2e;
+  --eqs-sep: rgb(255 255 255 / 0.1);
+ }
+
+ .team-member-action-overlay {
+  --eqs-bg: #f2f2f7;
+  --eqs-group: #ffffff;
+  --eqs-sep: #e5e8ee;
+ }
+
+ .eqs-panel {
+  color: rgb(var(--text-base));
+  border-radius: 14px 14px 0 0;
+  background: var(--eqs-bg);
+  box-shadow: 0 24px 64px -24px rgb(0 0 0 / 0.5);
+ }
+
+ .eqs-header {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px 56px 10px;
+ }
+
+ .eqs-header::before {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 36px;
+  height: 5px;
+  margin-left: -18px;
+  content: '';
+  border-radius: 3px;
+  background: rgb(118 118 128 / 0.3);
+ }
+
+ .eqs-header h3 {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+ }
+
+ .eqs-header--stack {
+  flex-direction: column;
+  gap: 1px;
+ }
+
+ .eqs-header--stack p {
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+ }
+
+ .eqs-header--team #detalle-letra-circle {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+  box-shadow: none;
+ }
+
+ .eqs-close {
+  position: absolute;
+  top: 16px;
+  right: 14px;
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  color: rgb(var(--text-muted));
+  border: 0;
+  border-radius: 999px;
+  background: rgb(118 118 128 / 0.14);
+ }
+
+ .eqs-close svg {
+  width: 13px;
+  height: 13px;
+ }
+
+ .eqs-body {
+  padding: 6px 16px 16px;
+ }
+
+ .eqs-label {
+  margin: 22px 16px 6px;
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+ }
+
+ .eqs-foot {
+  margin: 8px 16px 0;
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  line-height: 1.38;
+ }
+
+ #tb-counter-label {
+  display: block;
+  margin-top: 2px;
+ }
+
+ .eqs-group {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--eqs-group);
+ }
+
+ .eqs-row {
+  position: relative;
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0 16px;
+ }
+
+ .eqs-row + .eqs-row::before,
+ .eqs-picker > button + button::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  height: 1px;
+  content: '';
+  background: var(--eqs-sep);
+ }
+
+ .eqs-picker > button + button::before {
+  left: 60px;
+ }
+
+ .eqs-row > span {
+  flex: 0 0 auto;
+  color: rgb(var(--text-base));
+  font-size: 16px;
+ }
+
+ .eqs-row--stack > span {
+  width: 76px;
+ }
+
+ .eqs-row input,
+ .eqs-row select {
+  min-width: 0;
+  min-height: 44px;
+  flex: 1 1 auto;
+  padding: 0;
+  color: rgb(var(--text-base));
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 16px;
+  outline: none;
+ }
+
+ .eqs-row select {
+  color: rgb(var(--text-muted));
+  text-align: right;
+  text-align-last: right;
+ }
+
+ .eqs-row input::placeholder {
+  color: rgb(var(--text-muted) / 0.75);
+ }
+
+ .eqs-footer {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  background: var(--eqs-bg);
+ }
+
+ .eqs-primary,
+ .eqs-secondary {
+  display: inline-flex;
+  min-height: 50px;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 600 !important;
+ }
+
+ .eqs-primary {
+  color: #fff;
+  background: rgb(var(--color-action));
+ }
+
+ .eqs-primary:disabled {
+  opacity: 0.5;
+ }
+
+ .eqs-secondary {
+  max-width: 130px;
+  color: rgb(var(--color-action));
+  background: var(--eqs-group);
+ }
+
+ .eqs-danger {
+  color: #fff;
+  background: #ff3b30;
+ }
+
+ /* Casillas de integrantes (crear equipo y detalles) */
+ .eqs-slot {
+  position: relative;
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--eqs-group);
+ }
+
+ .eqs-slot img,
+ .eqs-slot-initials {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  object-fit: cover;
+ }
+
+ .eqs-slot-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgb(var(--text-muted));
+  background: rgb(118 118 128 / 0.14);
+  font-size: 11px;
+  font-weight: 700;
+ }
+
+ .eqs-slot-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+ }
+
+ .eqs-slot-copy strong,
+ .eqs-slot-copy small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+ }
+
+ .eqs-slot-copy strong {
+  font-size: 15px;
+  font-weight: 500;
+ }
+
+ .eqs-slot-copy small {
+  color: rgb(var(--text-muted));
+  font-size: 12px;
+ }
+
+ .eqs-slot-remove {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(118 118 128 / 0.45);
+ }
+
+ .eqs-slot-remove:hover {
+  background: #ff3b30;
+ }
+
+ .eqs-slot--add {
+  width: 100%;
+  justify-content: center;
+  gap: 6px;
+  color: rgb(var(--color-action));
+  border: 0;
+  font-size: 15px;
+  font-weight: 500 !important;
+  line-height: 1.2;
+  text-align: center;
+ }
+
+ .eqs-slot--add:hover {
+  background: rgb(var(--color-action) / 0.08);
+ }
+
+ .eqs-slot-empty {
+  grid-column: 1 / -1;
+  padding: 12px 16px;
+  color: rgb(var(--text-muted));
+  border-radius: 12px;
+  background: var(--eqs-group);
+  font-size: 15px;
+ }
+
+ /* Selector de músicos */
+ .eqs-picker:empty {
+  display: none;
+ }
+
+ .eqs-picker-row {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 56px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  color: rgb(var(--text-base));
+  border: 0;
+  background: transparent;
+  font-weight: 400 !important;
+  text-align: left;
+ }
+
+ .eqs-picker-row:hover:not(:disabled) {
+  background: rgb(118 118 128 / 0.08);
+ }
+
+ .eqs-picker-row:disabled {
+  opacity: 0.4;
+ }
+
+ .eqs-picker-row img,
+ .eqs-picker-row .eqs-slot-initials {
+  width: 32px;
+  height: 32px;
+ }
+
+ .eqs-picker-row .eqs-picker-state {
+  flex: 0 0 auto;
+  color: rgb(var(--color-action));
+  font-size: 13px;
+ }
+
+ /* Alerta estilo iPhone */
+ .eqs-alert {
+  width: min(100%, 280px);
+  overflow: hidden;
+  color: rgb(var(--text-base));
+  border-radius: 14px;
+  background: var(--eqs-group);
+  text-align: center;
+ }
+
+ .eqs-alert-copy {
+  padding: 20px 16px 16px;
+ }
+
+ .eqs-alert-copy h3 {
+  font-size: 17px;
+  font-weight: 600;
+ }
+
+ .eqs-alert-copy p {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.38;
+ }
+
+ .eqs-alert-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--eqs-sep);
+ }
+
+ .eqs-alert-actions button {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: rgb(var(--color-action));
+  border: 0;
+  background: transparent;
+  font-size: 17px;
+  font-weight: 400 !important;
+ }
+
+ .eqs-alert-actions button + button {
+  border-left: 1px solid var(--eqs-sep);
+ }
+
+ .eqs-alert-actions .is-danger {
+  color: #ff3b30;
+  font-weight: 600 !important;
+ }
+
+ /* Retirar o eliminar integrante */
+ .eqs-action-sheet {
+  width: 100%;
+  max-width: 420px;
+  padding: 0 8px max(8px, env(safe-area-inset-bottom));
+ }
+
+ .eqs-action-group {
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--eqs-group);
+ }
+
+ .eqs-action-head {
+  padding: 16px 16px 14px;
+  text-align: center;
+ }
+
+ .eqs-action-head h3 {
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  font-weight: 600;
+ }
+
+ .eqs-action-head p {
+  margin-top: 3px;
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  line-height: 1.38;
+ }
+
+ .eqs-action-btn {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 16px;
+  color: rgb(var(--color-action));
+  border: 0;
+  border-top: 1px solid var(--eqs-sep);
+  background: transparent;
+  font-size: 18px;
+  font-weight: 400 !important;
+  text-align: center;
+ }
+
+ .eqs-action-btn small {
+  display: block;
+  margin-top: 2px;
+  color: rgb(var(--text-muted));
+  font-size: 12px;
+  line-height: 1.3;
+ }
+
+ .eqs-action-btn.is-danger {
+  color: #ff3b30;
+ }
+
+ .eqs-action-cancel {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 8px;
+  color: rgb(var(--color-action));
+  border: 0;
+  border-radius: 14px;
+  background: var(--eqs-group);
+  font-size: 18px;
+  font-weight: 600 !important;
+ }
+
+ .eqs-confirm-input {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0 12px;
+  color: rgb(var(--text-base));
+  border: 1px solid var(--eqs-sep);
+  border-radius: 10px;
+  background: var(--eqs-bg);
+  font-size: 16px;
+  text-align: center;
+  outline: none;
+ }
+
+ .eqs-confirm-input:focus {
+  border-color: #ff3b30;
+ }
+
+ @media (min-width: 640px) {
+  .eqs-panel {
+   border-radius: 14px;
+  }
+
+  .eqs-header::before {
+   content: none;
+  }
+
+  .eqs-header {
+   padding-top: 16px;
+  }
+
+  .eqs-close {
+   top: 12px;
+  }
+
+  .eqs-action-sheet {
+   padding-bottom: 0;
+  }
+ }
+
+ /* Mis equipos (moldes guardados) */
+ .team-card-dashboard {
+  border: 0 !important;
+  border-radius: 16px !important;
+  background: rgb(var(--bg-surface)) !important;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04) !important;
+ }
+
+ html.dark .team-card-dashboard {
+  background: #1c1c1e !important;
+ }
+
+ .team-card-dashboard:hover {
+  transform: none !important;
+ }
+
+ .team-card-dashboard .team-card-people {
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+ }
+
+ .equipo-fab { bottom: calc(env(safe-area-inset-bottom) + 6rem); }
+ .equipo-fab-secundario { bottom: calc(env(safe-area-inset-bottom) + 10.25rem); }
+ @media (min-width: 768px) { .equipo-fab { bottom: 7rem; } }
+ @media (min-width: 1024px) { .equipo-fab { bottom: 2rem; } }
 </style>
 </Layout>
 
@@ -2097,7 +2987,7 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  const currentCount = equiposMaster ? equiposMaster.length : 0;
  
  if(headCounter) {
- headCounter.textContent = `${currentCount}/10 Equipos`;
+ headCounter.textContent = `${currentCount} de 10 equipos`;
  headCounter.classList.remove('hidden');
  }
  
@@ -2212,7 +3102,7 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  <p class="text-[10px] text-content-muted uppercase tracking-wider mt-0.5">${musicalPeople.length} integrante${musicalPeople.length === 1 ? '' : 's'}</p>
  </div>
  </div>
- <div class="pointer-events-none relative z-10 mt-4 rounded-xl border border-border/80 bg-background/70 p-3">
+ <div class="team-card-people pointer-events-none relative z-10">
  ${musicalPeople.length > 0
  ? `<div class="grid grid-cols-3 gap-x-3 gap-y-4">${peopleMarkup}</div>
  ${remainingPeople > 0 ? `<p class="mt-3 text-center text-[10px] font-bold text-content-muted">+${remainingPeople} integrante${remainingPeople === 1 ? '' : 's'} más</p>` : ''}`
@@ -2349,7 +3239,7 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  const baseColor = colorMap[eq.letra || 'A'] || 'bg-background';
  
  const circle = document.getElementById('detalle-letra-circle');
- circle!.className = `w-10 h-10 rounded-full ${baseColor} text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0`;
+ circle!.className = `w-10 h-10 rounded-full ${baseColor} text-white flex items-center justify-center font-bold text-lg shrink-0`;
  circle!.textContent = eq.letra || 'T';
 
  // 2. Extraer Integrantes de este equipo
@@ -2362,15 +3252,15 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  
  const initials = p.nombre.split(' ').map((n:string)=>n[0]).join('').substring(0,2).toUpperCase();
  const avatar = p.avatar_url 
- ? `<img src="${p.avatar_url}" alt="${p.nombre}" crossorigin="anonymous" loading="lazy" decoding="async" class="w-8 h-8 rounded-full border border-border object-cover shrink-0">`
- : `<div class="w-8 h-8 rounded-full bg-background text-content-muted flex items-center justify-center font-bold text-[10px] shrink-0">${initials}</div>`;
+ ? `<img src="${p.avatar_url}" alt="${p.nombre}" crossorigin="anonymous" loading="lazy" decoding="async">`
+ : `<div class="eqs-slot-initials">${initials}</div>`;
  
  return `
- <div class="bg-surface border border-border rounded-xl p-2.5 flex items-center gap-3 w-full shadow-sm hover:border-action/50 transition-colors">
+ <div class="eqs-slot">
  ${avatar}
- <div class="flex-1 min-w-0">
- <p class="font-bold text-content text-sm truncate">${p.nombre}</p>
- <p class="text-[10px] text-content-muted uppercase tracking-wider font-semibold truncate">${rolName}</p>
+ <div class="eqs-slot-copy">
+ <strong>${p.nombre}</strong>
+ <small>${rolName}</small>
  </div>
  </div>
  `;
@@ -2396,8 +3286,8 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  });
 
  // Add empty states if categorical lists are empty
- if (n1!.children.length === 0) n1!.innerHTML = `<p class="text-xs text-content-muted font-medium italic p-2 col-span-2">Sin asignar</p>`;
- if (n3!.children.length === 0) n3!.innerHTML = `<p class="text-xs text-content-muted font-medium italic p-2 col-span-2">Sin asignar</p>`;
+ if (n1!.children.length === 0) n1!.innerHTML = `<p class="eqs-slot-empty">Sin asignar</p>`;
+ if (n3!.children.length === 0) n3!.innerHTML = `<p class="eqs-slot-empty">Sin asignar</p>`;
 
  // 6. Animar Entrada Modal
  modalDetalles?.setAttribute('aria-hidden', 'false');
@@ -2448,7 +3338,6 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  
  const article = document.createElement('article');
  article.className = 'equipo-card opacity-0 translate-y-4';
- article.tabIndex = 0;
  article.setAttribute('aria-label', `Integrante: ${p.nombre}`);
  
  // Generar Toggles HTML para cada Rol
@@ -2599,32 +3488,26 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  : `<div class="equipo-card-initials">${escapeHtml(iniciales)}</div>`}
  </div>
  <div class="equipo-card-scrim" aria-hidden="true"></div>
+ <button type="button" class="btn-editar-roles equipo-card-manage" data-perfil="${p.id}" data-nombre="${escapeHtml(p.nombre)}" aria-label="Gestionar a ${escapeHtml(p.nombre)}"></button>
+ <div class="equipo-card-top">
+ <div class="equipo-ministries">${ministryHTML}</div>
+ ${isGlobalAdmin ? `<button type="button" class="btn-eliminar-perfil equipo-card-delete" data-perfil="${p.id}" data-nombre="${escapeHtml(p.nombre)}" title="Retirar o eliminar" aria-label="Administrar presencia de ${escapeHtml(p.nombre)} en el equipo">
+ <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+ </button>` : ''}
+ </div>
  <div class="equipo-card-content">
  <h3 class="equipo-card-name" title="${escapeHtml(p.nombre)}">${escapeHtml(p.nombre)}</h3>
- <div class="equipo-card-contact">
  <span class="equipo-card-email" title="${escapeHtml(p.email)}">${escapeHtml(p.email)}</span>
+ <div class="equipo-card-meta">
+ <div class="equipo-capabilities" aria-label="Capacidades musicales">${capabilitiesHTML}</div>
  ${telefono ? `
  <a href="${escapeHtml(telefonoHref)}" class="equipo-card-phone" title="Llamar a ${escapeHtml(p.nombre)}" aria-label="Llamar a ${escapeHtml(p.nombre)}">
- <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.32 1.77.57 2.61a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.47-1.14a2 2 0 0 1 2.11-.45c.84.25 1.71.45 2.61.57A2 2 0 0 1 22 16.92Z"/></svg>
+ <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.32 1.77.57 2.61a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.47-1.14a2 2 0 0 1 2.11-.45c.84.25 1.71.45 2.61.57A2 2 0 0 1 22 16.92Z"/></svg>
  </a>
  ` : ''}
  </div>
- <div class="equipo-card-meta">
- <div class="equipo-capabilities" aria-label="Capacidades musicales">${capabilitiesHTML}</div>
- <div class="equipo-ministries">${ministryHTML}</div>
- </div>
  </div>
 
- <div class="equipo-card-actions">
- <button type="button" class="btn-editar-roles equipo-card-manage" data-perfil="${p.id}" data-nombre="${escapeHtml(p.nombre)}">
- <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
- Gestionar
- </button>
- ${isGlobalAdmin ? `<button type="button" class="btn-eliminar-perfil equipo-card-delete" data-perfil="${p.id}" data-nombre="${escapeHtml(p.nombre)}" title="Retirar o eliminar" aria-label="Administrar presencia de ${escapeHtml(p.nombre)} en el equipo">
- <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
- </button>` : ''}
- </div>
- 
  <!-- Virtual Hidden DOM para Modal Builder -->
  <div class="hidden raw-toggles-data" id="raw-toggles-${p.id}">
  ${togglesHTML}
@@ -3051,42 +3934,36 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
 
  document.querySelector('[data-team-member-action="true"]')?.remove();
  const overlay = document.createElement('div');
- overlay.className = 'team-member-action-overlay fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-0 sm:p-4';
+ overlay.className = 'team-member-action-overlay fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4';
  overlay.dataset.uiModal = 'true';
  overlay.dataset.uiBottomSheet = 'true';
  overlay.dataset.teamMemberAction = 'true';
  overlay.innerHTML = safeHtml`
- <div class="bg-surface rounded-t-3xl sm:rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-border pb-[env(safe-area-inset-bottom)]" role="dialog" aria-modal="true" aria-labelledby="team-member-action-title" data-ui-bottom-sheet-panel="true">
- <div id="member-action-choice" class="p-5 sm:p-6">
- <div class="flex items-start justify-between gap-4 mb-5">
- <div>
- <h3 id="team-member-action-title" class="text-lg font-extrabold text-content">Administrar a "${perfilNombreSeguro}"</h3>
- <p class="mt-1 text-sm text-content-muted leading-relaxed">Elige si conservarás su cuenta o si también eliminarás su acceso.</p>
+ <div class="eqs-action-sheet" role="dialog" aria-modal="true" aria-labelledby="team-member-action-title" data-ui-bottom-sheet-panel="true">
+ <div id="member-action-choice">
+ <div class="eqs-action-group">
+ <div class="eqs-action-head">
+ <h3 id="team-member-action-title">${perfilNombreSeguro}</h3>
+ <p>Elige si conservas su cuenta o si tambi&eacute;n eliminas su acceso.</p>
  </div>
- <button id="member-action-close" type="button" class="h-11 w-11 shrink-0 rounded-xl border border-border text-content-muted" aria-label="Cerrar">✕</button>
+ <button id="member-retire" type="button" class="eqs-action-btn">Retirar del equipo<small>Lo oculta de Equipo y libera sus pr&oacute;ximas asignaciones. Conserva su usuario.</small></button>
+ <button id="member-delete" type="button" class="eqs-action-btn is-danger">Eliminar cuenta<small>Borra su acceso, perfil y datos. No se puede deshacer.</small></button>
  </div>
- <div class="grid gap-3">
- <button id="member-retire" type="button" class="w-full rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-left transition-colors hover:bg-amber-500/15">
- <strong class="block text-sm text-content">Retirar del equipo</strong>
- <span class="mt-1 block text-xs leading-relaxed text-content-muted">Lo oculta de Equipo y libera sus asignaciones futuras. Conserva su usuario y acceso.</span>
- </button>
- <button id="member-delete" type="button" class="w-full rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-left transition-colors hover:bg-red-500/15">
- <strong class="block text-sm text-red-500">Eliminar cuenta permanentemente</strong>
- <span class="mt-1 block text-xs leading-relaxed text-content-muted">Borra el acceso, el perfil y sus datos asociados. No se puede deshacer.</span>
- </button>
+ <button id="member-action-close" type="button" class="eqs-action-cancel">Cancelar</button>
  </div>
- </div>
- <div id="member-delete-confirm" class="hidden p-5 sm:p-6">
- <h3 class="text-lg font-extrabold text-content">Eliminar definitivamente</h3>
- <p class="mt-2 text-sm leading-relaxed text-content-muted">Para borrar la cuenta de "${perfilNombreSeguro}", escribe <strong class="text-red-500">ELIMINAR</strong>.</p>
- <label class="mt-4 block">
- <span class="sr-only">Confirmación</span>
- <input id="member-delete-text" type="text" autocomplete="off" class="w-full min-h-12 rounded-xl border border-border bg-background px-4 text-content outline-none focus:border-red-500" placeholder="ELIMINAR" />
+ <div id="member-delete-confirm" class="hidden">
+ <div class="eqs-action-group">
+ <div class="eqs-action-head">
+ <h3 class="!text-[17px] !text-content">Eliminar definitivamente</h3>
+ <p>Para borrar la cuenta de ${perfilNombreSeguro}, escribe <strong class="text-[#FF3B30]">ELIMINAR</strong>.</p>
+ <label class="block">
+ <span class="sr-only">Confirmaci&oacute;n</span>
+ <input id="member-delete-text" type="text" autocomplete="off" class="eqs-confirm-input" placeholder="ELIMINAR" />
  </label>
- <div class="mt-5 flex gap-3">
- <button id="member-delete-back" type="button" class="min-h-12 flex-1 rounded-xl border border-border text-sm font-bold text-content-muted">Atrás</button>
- <button id="member-delete-final" type="button" class="min-h-12 flex-1 rounded-xl bg-red-600 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40" disabled>Eliminar cuenta</button>
  </div>
+ <button id="member-delete-final" type="button" class="eqs-action-btn is-danger disabled:opacity-40" disabled>Eliminar cuenta</button>
+ </div>
+ <button id="member-delete-back" type="button" class="eqs-action-cancel">Atr&aacute;s</button>
  </div>
  </div>
  `;
@@ -3324,14 +4201,14 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  let html = '';
  assigned.forEach((asig: any) => {
  const avatarUI = asig.avatar_url 
- ? `<img src="${asig.avatar_url}" alt="${asig.perfil_nombre}" crossorigin="anonymous" loading="lazy" decoding="async" class="w-8 h-8 rounded-full object-cover shadow-sm bg-neutral/20 shrink-0">`
- : `<div class="w-8 h-8 rounded-full bg-neutral/20 flex items-center justify-center font-bold text-[10px] text-content-muted shadow-sm shrink-0">${asig.perfil_nombre.substring(0,2).toUpperCase()}</div>`;
+ ? `<img src="${asig.avatar_url}" alt="${asig.perfil_nombre}" crossorigin="anonymous" loading="lazy" decoding="async" class="shrink-0">`
+ : `<div class="eqs-slot-initials">${asig.perfil_nombre.substring(0,2).toUpperCase()}</div>`;
  html += `
- <div class="flex items-center gap-2 px-2 h-[42px] bg-surface border border-border/60 shadow-sm rounded-xl hover:shadow-md transition-shadow group shrink-0 w-full relative">
+ <div class="eqs-slot">
  ${avatarUI}
- <span class="text-[11px] font-bold text-neutral pr-6 flex-1 min-w-0"><span class="block truncate">${asig.perfil_nombre.split(' ')[0]}</span>${isDirectionLeadershipRoleCode(codigo) ? '<span class="block whitespace-nowrap text-[8px] leading-none text-rol-dir">Director musical</span>' : ''}</span>
- <button type="button" class="btn-tb-remove text-content-muted hover:text-red-500 hover:bg-red-50 dark:bg-red-900/40 p-1.5 rounded-lg transition-colors absolute right-1" data-rol="${rolId}" data-perfil="${asig.perfil_id}">
- <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" class="pointer-events-none" stroke="currentColor" stroke-width="3"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+ <span class="eqs-slot-copy"><strong>${asig.perfil_nombre.split(' ')[0]}</strong><small>${isDirectionLeadershipRoleCode(codigo) ? 'Director musical' : rolNombre}</small></span>
+ <button type="button" class="btn-tb-remove eqs-slot-remove" data-rol="${rolId}" data-perfil="${asig.perfil_id}" aria-label="Quitar">
+ <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" class="pointer-events-none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
  </button>
  </div>`;
  });
@@ -3339,8 +4216,8 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  // '+' Button para el slot
  const canAdd = !(['lider_alabanza', 'director_musical', 'talkback', 'bateria', 'bajo', 'piano', 'flauta', 'guitarra_acustica', 'guitarra_electrica', 'caja', 'caja_peruana', 'cajon_peruano'].includes(codigo) && assigned.length >= 1);
  if (canAdd) {
- html += `<button type="button" class="btn-tb-add w-full h-[42px] px-2 flex items-center justify-center bg-transparent hover:bg-action/10 dark:hover:bg-action/20 border border-dashed border-border text-content-muted hover:text-action dark:hover:text-action hover:border-action/50 dark:hover:border-action/60 rounded-xl transition-all cursor-pointer text-[11px] font-bold gap-1 truncate" data-rol="${rolId}" data-rolname="${rolNombre}">
- <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" class="shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+ html += `<button type="button" class="btn-tb-add eqs-slot eqs-slot--add" data-rol="${rolId}" data-rolname="${rolNombre}">
+ <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" class="shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
  <span class="${isDirectionLeadershipRoleCode(codigo) ? 'whitespace-normal text-center leading-snug' : 'truncate'} pointer-events-none">${rolNombre.replace('Guitarra ', 'G. ')}</span>
  </button>`;
  }
@@ -3362,22 +4239,22 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  // Slots ocupados
  allVoices.forEach((asig:any) => {
  const avatarUI = asig.avatar_url 
- ? `<img src="${asig.avatar_url}" alt="${asig.perfil_nombre}" crossorigin="anonymous" loading="lazy" decoding="async" class="w-8 h-8 rounded-full object-cover shadow-sm bg-neutral/20 shrink-0">`
- : `<div class="w-8 h-8 rounded-full bg-neutral/20 flex items-center justify-center font-bold text-[10px] text-content-muted shadow-sm shrink-0">${asig.perfil_nombre.substring(0,2).toUpperCase()}</div>`;
+ ? `<img src="${asig.avatar_url}" alt="${asig.perfil_nombre}" crossorigin="anonymous" loading="lazy" decoding="async" class="shrink-0">`
+ : `<div class="eqs-slot-initials">${asig.perfil_nombre.substring(0,2).toUpperCase()}</div>`;
  html += `
- <div class="flex items-center gap-2 px-2 h-[42px] bg-surface border border-border/60 shadow-sm rounded-xl hover:shadow-md transition-shadow group shrink-0 w-full relative">
+ <div class="eqs-slot">
  ${avatarUI}
- <span class="text-[11px] font-bold text-neutral truncate pr-6 flex-1">${asig.perfil_nombre.split(' ')[0]}</span>
- <button type="button" class="btn-tb-remove text-content-muted hover:text-red-500 hover:bg-red-50 dark:bg-red-900/40 p-1.5 rounded-lg transition-colors absolute right-1" data-rol="${asig.rol_id}" data-perfil="${asig.perfil_id}">
- <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" class="pointer-events-none" stroke="currentColor" stroke-width="3"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+ <span class="eqs-slot-copy"><strong>${asig.perfil_nombre.split(' ')[0]}</strong><small>Voz</small></span>
+ <button type="button" class="btn-tb-remove eqs-slot-remove" data-rol="${asig.rol_id}" data-perfil="${asig.perfil_id}" aria-label="Quitar">
+ <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" class="pointer-events-none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
  </button>
  </div>`;
  });
  
  // BotÃ³n de agregar si quedan slots disponibles (mÃ¡x 4)
  if (allVoices.length < MAX_VOCES) {
- html += `<button type="button" class="btn-tb-add w-full h-[42px] px-2 flex items-center justify-center bg-transparent hover:bg-action/10 dark:hover:bg-action/20 border border-dashed border-border text-content-muted hover:text-action dark:hover:text-action hover:border-action/50 dark:hover:border-action/60 rounded-xl transition-all cursor-pointer text-[11px] font-bold gap-1 truncate" data-rol="_voz_pool" data-rolname="Voz">
- <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" class="shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+ html += `<button type="button" class="btn-tb-add eqs-slot eqs-slot--add" data-rol="_voz_pool" data-rolname="Voz">
+ <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" class="shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
  <span class="truncate pointer-events-none">Voz (${allVoices.length}/${MAX_VOCES})</span>
  </button>`;
  }
@@ -3458,7 +4335,7 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  spinner?.classList.add('hidden');
  
  if (perfilesRol.length === 0) {
- list.innerHTML = `<p class="text-content-muted font-bold p-4 text-center">Nadie tiene este rol. Asignalo a alguien primero en la base.</p>`;
+ list.innerHTML = `<p class="px-4 py-3 text-[15px] text-content-muted">Nadie tiene este rol todav&iacute;a. As&iacute;gnalo primero desde la tarjeta de la persona.</p>`;
  return;
  }
 
@@ -3472,8 +4349,8 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  const realRolId = pr._realRolId || rolId;
  const initials = p.nombre.split(' ').map((n:any)=>n[0]).join('').substring(0,2).toUpperCase();
  const avatarUI = p.avatar_url 
- ? `<img src="${p.avatar_url}" alt="${p.nombre}" crossorigin="anonymous" loading="lazy" decoding="async" class="w-10 h-10 shrink-0 rounded-full object-cover">`
- : `<div class="w-10 h-10 shrink-0 rounded-full bg-neutral/20 text-content-muted flex items-center justify-center font-bold text-xs">${initials}</div>`;
+ ? `<img src="${p.avatar_url}" alt="${p.nombre}" crossorigin="anonymous" loading="lazy" decoding="async" class="shrink-0 rounded-full object-cover">`
+ : `<div class="eqs-slot-initials">${initials}</div>`;
 
  const isSelected = isVozPool
  ? window.tbState.assignments.some((a:any) => a.perfil_id === p.id && vozRolesIds.includes(a.rol_id))
@@ -3484,17 +4361,17 @@ if (!isGlobalAdmin && !canManageMinistries && !canManageOperations) {
  const btn = document.createElement('button');
  btn.type = 'button';
  btn.disabled = isDisabled;
- btn.className = `w-full text-left bg-surface border ${isSelected ? 'border-brand/30 ring-1 ring-brand' : isDisabled ? 'border-border opacity-40 cursor-not-allowed' : 'border-border hover:border-action/50'} rounded-xl p-3 flex items-center gap-3 transition-all group`;
+ btn.className = 'eqs-picker-row';
  btn.innerHTML = safeHtml`
  ${avatarUI}
- <div class="flex-1 min-w-0">
- <p class="font-bold text-content truncate">${p.nombre}</p>
- ${isVozPool ? `<p class="text-[10px] text-content-muted uppercase tracking-wide font-semibold">${window.appStateRoles.find((r:any)=>r.id===realRolId)?.nombre || 'Voz'}</p>` : ''}
- </div>
+ <span class="eqs-slot-copy">
+ <strong>${p.nombre}</strong>
+ ${isVozPool ? `<small>${window.appStateRoles.find((r:any)=>r.id===realRolId)?.nombre || 'Voz'}</small>` : ''}
+ </span>
  ${isSelected 
- ? `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" class="text-brand shrink-0" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`
- : isDisabled ? `<span class="text-[10px] text-content-muted font-bold">LLENO</span>`
- : `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" class="text-neutral-300 group-hover:text-action shrink-0" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>`}
+ ? `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" class="eqs-picker-state" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>`
+ : isDisabled ? `<span class="eqs-picker-state">Lleno</span>`
+ : ''}
  `;
  
  btn.onclick = () => {

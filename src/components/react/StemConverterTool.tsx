@@ -1050,7 +1050,7 @@ export default function StemConverterTool() {
 
   return (
     <section
-      className="mx-auto w-full max-w-6xl px-4 pb-24"
+      className="app-page-width mx-auto w-full max-w-6xl px-4 pb-32 md:px-8 md:pb-16"
       aria-busy={isConverting || isLoadingEngine}
     >
       <input
@@ -1090,12 +1090,12 @@ export default function StemConverterTool() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="smart-plan-title"
-            className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[1.5rem] border border-border bg-surface shadow-2xl"
+            className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-[#F5F7FB] dark:bg-[#1C1C1E]"
           >
-            <div className="flex shrink-0 flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex shrink-0 flex-col gap-3 border-b border-[#E5E8EE] dark:border-white/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[0.72rem] font-black uppercase tracking-[0.22em] text-brand">Clasificación de stems</p>
-                <h2 id="smart-plan-title" className="text-xl font-black text-content sm:text-2xl">
+                <p className="text-[13px] uppercase tracking-[0.02em] text-action">Clasificación de stems</p>
+                <h2 id="smart-plan-title" className="text-xl font-bold text-content sm:text-2xl">
                   {pendingSources.length} archivos a {planOutputCount} stems
                 </h2>
                 <p className="mt-1 text-sm text-content-muted">Separados por defecto. Fusiona solo los grupos que elijas.</p>
@@ -1103,7 +1103,7 @@ export default function StemConverterTool() {
               <button
                 type="button"
                 onClick={() => setIsPlanOpen(false)}
-                className="ui-pressable-soft inline-flex min-h-10 w-max items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-bold text-content"
+                className="ui-pressable-soft inline-flex min-h-10 w-max items-center justify-center rounded-full bg-[#EEF1F6] px-4 text-sm !font-semibold text-content dark:bg-white/[0.08]"
               >
                 Cerrar
               </button>
@@ -1128,21 +1128,21 @@ export default function StemConverterTool() {
                 return (
                   <article
                     key={group.id}
-                    className={`rounded-2xl border p-4 ${isSkipped ? 'border-border bg-background/70 opacity-75' : 'border-border bg-background'}`}
+                    className={`rounded-2xl bg-white p-4 dark:bg-white/[0.06] ${isSkipped ? 'opacity-60' : ''}`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="truncate font-black text-content">{group.name}</h3>
+                        <h3 className="truncate font-bold text-content">{group.name}</h3>
                         <p className="mt-1 text-xs text-content-muted">{group.reason}</p>
                       </div>
-                      <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[0.68rem] font-black ${isSkipped ? 'border-border text-content-muted' : group.action === 'merge' ? 'border-brand/30 bg-brand/10 text-brand' : 'border-success/30 bg-success/10 text-success'}`}>
+                      <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[0.68rem] font-bold ${isSkipped ? 'border-border text-content-muted' : group.action === 'merge' ? 'border-action/30 bg-action/10 text-action' : 'border-success/30 bg-success/10 text-success'}`}>
                         {actionLabel}
                       </span>
                     </div>
                     <p className="mt-3 text-xs font-bold text-content-muted">
                       {group.sources.length} pista{group.sources.length === 1 ? '' : 's'} / {groupOutputCount} salida{groupOutputCount === 1 ? '' : 's'}
                     </p>
-                    <div className="mt-3 grid grid-cols-3 overflow-hidden rounded-xl border border-border bg-surface p-1">
+                    <div className="mt-3 grid h-9 grid-cols-3 gap-0.5 overflow-hidden rounded-[10px] bg-[#E3E7EE] p-0.5 dark:bg-white/[0.08]">
                       {groupActions.map((option) => {
                         const isSelected = group.action === option.action;
                         return (
@@ -1152,12 +1152,10 @@ export default function StemConverterTool() {
                             onClick={() => updatePlanGroupAction(group.id, option.action)}
                             disabled={option.disabled}
                             aria-pressed={isSelected}
-                            className={`min-h-9 rounded-lg px-2 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-35 ${
+                            className={`ui-no-press rounded-lg px-2 text-[13px] transition disabled:cursor-not-allowed disabled:opacity-35 ${
                               isSelected
-                                ? option.action === 'skip'
-                                  ? 'bg-content text-surface'
-                                  : 'bg-brand text-white'
-                                : 'text-content-muted hover:bg-background hover:text-content'
+                                ? '!font-bold bg-white text-content shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-white/[0.16]'
+                                : '!font-semibold text-content-muted hover:text-content'
                             }`}
                           >
                             {option.label}
@@ -1175,7 +1173,7 @@ export default function StemConverterTool() {
                               aria-label={`Categoría de ${source.name}`}
                               value={source.category}
                               onChange={(event) => updatePendingSourceCategory(source.id, event.target.value as StemCategory)}
-                              className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-surface px-3 text-sm font-bold text-content outline-none transition focus:border-brand"
+                              className="min-h-11 w-full min-w-0 rounded-xl bg-[#F5F7FB] px-3 text-sm font-semibold text-content dark:bg-white/[0.06] outline-none transition focus:border-action"
                             >
                               {categoryOptions.map((option) => (
                                 <option key={option.value} value={option.value}>
@@ -1191,14 +1189,14 @@ export default function StemConverterTool() {
               })}
             </div>
 
-            <div className="shrink-0 border-t border-border px-5 py-4">
+            <div className="shrink-0 border-t border-[#E5E8EE] dark:border-white/10 px-5 py-4">
               <div className="mb-4 flex flex-wrap gap-2 text-xs font-bold text-content-muted">
                 <span className={`rounded-full border px-3 py-1.5 ${isPlanOverLimit ? 'border-danger/30 bg-danger/10 text-danger' : 'border-border bg-background'}`}>
                   Salidas: {planOutputCount}/{MAX_STEMS}
                 </span>
-                <span className="rounded-full border border-border bg-background px-3 py-1.5">Hasta {MAX_STEMS} salidas</span>
-                <span className="rounded-full border border-border bg-background px-3 py-1.5">Fusiones: {planMergeCount}</span>
-                <span className="rounded-full border border-border bg-background px-3 py-1.5">Omitidos: {planSkippedCount}</span>
+                <span className="rounded-full bg-white px-3 py-1.5 dark:bg-white/[0.08]">Hasta {MAX_STEMS} salidas</span>
+                <span className="rounded-full bg-white px-3 py-1.5 dark:bg-white/[0.08]">Fusiones: {planMergeCount}</span>
+                <span className="rounded-full bg-white px-3 py-1.5 dark:bg-white/[0.08]">Omitidos: {planSkippedCount}</span>
               </div>
               {isPlanOverLimit ? (
                 <p className="mb-4 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm font-bold text-danger">
@@ -1210,7 +1208,7 @@ export default function StemConverterTool() {
                   type="button"
                   onClick={applyRawPlan}
                   disabled={pendingSources.length > MAX_STEMS}
-                  className="ui-pressable-soft inline-flex min-h-12 items-center justify-center rounded-2xl border border-border bg-background px-5 font-bold text-content disabled:cursor-not-allowed disabled:opacity-50"
+                  className="ui-pressable-soft inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#EEF1F6] px-5 !font-semibold dark:bg-white/[0.08] text-content disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Sin fusionar
                 </button>
@@ -1218,7 +1216,7 @@ export default function StemConverterTool() {
                   type="button"
                   onClick={applySmartPlan}
                   disabled={planOutputCount === 0 || isPlanOverLimit}
-                  className="ui-pressable inline-flex min-h-12 items-center justify-center rounded-2xl bg-brand px-5 font-bold text-white shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
+                  className="ui-pressable inline-flex min-h-12 items-center justify-center rounded-2xl bg-action px-5 !font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isPlanOverLimit ? `Baja a ${MAX_STEMS}` : 'Aplicar plan'}
                 </button>
@@ -1230,58 +1228,42 @@ export default function StemConverterTool() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <div className="space-y-5">
-          <div className="overflow-hidden rounded-[1.5rem] border border-border bg-surface shadow-xl">
-            <div className="border-b border-border px-5 py-5 md:px-7">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div className="min-w-0">
-                  <p className="text-[0.72rem] font-black uppercase tracking-[0.22em] text-content-muted">
-                    M4A AAC 256 kbps · 48 kHz · auto mono
-                  </p>
-                  <h2 className="mt-1 text-2xl font-black tracking-tight text-content md:text-3xl">
-                    Arrastra stems y descarga
-                  </h2>
-                </div>
-                <span className="inline-flex w-max items-center gap-2 rounded-full border border-brand/25 bg-brand/10 px-3 py-1.5 text-xs font-black text-brand">
-                  {stems.length}/{MAX_STEMS} stems
-                </span>
-              </div>
-            </div>
-
-            <div className="p-4 md:p-6">
+          <div className="overflow-hidden rounded-3xl bg-white dark:bg-[#1C1C1E]">
+            <div className="p-3 md:p-4">
               <div
                 onDrop={handleDrop}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
-                className={`flex min-h-[18rem] flex-col justify-center rounded-2xl border-2 border-dashed p-5 text-center transition md:p-8 ${
+                className={`flex min-h-[16rem] flex-col justify-center rounded-[20px] border-2 border-dashed p-5 text-center transition md:p-8 ${
                   isDragging
-                    ? 'border-brand bg-brand/10'
-                    : 'border-border bg-background/70 hover:border-brand/50'
+                    ? 'border-action bg-action/10'
+                    : 'border-[#D9DEE7] hover:border-action/50 dark:border-white/15'
                 }`}
               >
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-brand/12 text-brand">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EEF3FF] text-action dark:bg-action/20">
                   <HardDriveDownload className="h-8 w-8" />
                 </div>
-                <h3 className="mt-5 text-xl font-black text-content md:text-2xl">
-                  {stems.length ? `${stems.length}/${MAX_STEMS} stems listos` : 'Arrastra tus stems aqui'}
+                <h3 className="mt-5 text-xl font-bold text-content md:text-2xl">
+                  {stems.length ? `${stems.length} de ${MAX_STEMS} stems listos` : 'Arrastra tus stems aquí'}
                 </h3>
                 <p className="mx-auto mt-2 max-w-sm text-sm text-content-muted">
-                  WAV, FLAC, AIFF, CAF, MP3, M4A o AAC.
+                  WAV, FLAC, AIFF, CAF, MP3, M4A o AAC · hasta {MAX_STEMS} stems.
                 </p>
                 <div className="mx-auto mt-5 grid w-full max-w-md gap-3 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isConverting}
-                    className="ui-pressable-soft inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-border bg-surface px-4 font-bold text-content transition disabled:cursor-not-allowed disabled:opacity-50"
+                    className="ui-pressable-soft inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#EEF1F6] px-4 !font-semibold text-content dark:bg-white/[0.08] transition disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <UploadCloud className="h-5 w-5 text-brand" />
+                    <UploadCloud className="h-5 w-5 text-action" />
                     Elegir stems
                   </button>
                   <button
                     type="button"
                     onClick={() => folderInputRef.current?.click()}
                     disabled={isConverting}
-                    className="ui-pressable-soft inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-border bg-surface px-4 font-bold text-content transition disabled:cursor-not-allowed disabled:opacity-50"
+                    className="ui-pressable-soft inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#EEF1F6] px-4 !font-semibold text-content dark:bg-white/[0.08] transition disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <FolderOpen className="h-5 w-5 text-info" />
                     Elegir carpeta
@@ -1290,23 +1272,23 @@ export default function StemConverterTool() {
               </div>
             </div>
 
-            <div className="border-t border-border bg-background/35 px-5 py-5 md:px-7">
+            <div className="border-t border-[#E5E8EE] dark:border-white/10 px-5 py-5 md:px-7">
               <div className="flex items-start gap-3">
-                <Volume2 className="mt-1 h-5 w-5 shrink-0 text-brand" />
+                <Volume2 className="mt-1 h-5 w-5 shrink-0 text-action" />
                 <div>
-                  <h3 className="font-black text-content">Volumen automático por canción</h3>
-                  <p className="mt-2 text-sm font-bold text-brand">Siempre activo</p>
+                  <h3 className="font-bold text-content">Volumen automático por canción</h3>
+                  <p className="mt-2 text-sm font-bold text-action">Siempre activo</p>
                   <span className="sr-only" role="status" aria-live="polite">{levelStage}</span>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 border-t border-border px-5 py-4 sm:flex-row sm:flex-wrap md:px-7">
+            <div className="flex flex-col gap-3 border-t border-[#E5E8EE] dark:border-white/10 px-5 py-4 sm:flex-row sm:flex-wrap md:px-7">
               <button
                 type="button"
                 onClick={startConversion}
                 disabled={!canConvert || isLoadingEngine}
-                className="ui-pressable inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand px-5 font-bold text-white shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                className="ui-pressable inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-action px-5 !font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
               >
                 {isConverting || isLoadingEngine ? <Loader2 className="h-5 w-5 animate-spin" /> : <Music4 className="h-5 w-5" />}
                 {isLoadingEngine ? 'Cargando motor...' : isConverting ? 'Convirtiendo...' : stems.length ? `Convertir ${stems.length} a M4A` : 'Selecciona stems'}
@@ -1316,7 +1298,7 @@ export default function StemConverterTool() {
                   type="button"
                   onClick={() => setIsPlanOpen(true)}
                   disabled={isConverting}
-                  className="ui-pressable-soft inline-flex min-h-12 items-center justify-center rounded-2xl border border-border bg-background px-5 font-bold text-content transition disabled:cursor-not-allowed disabled:opacity-50"
+                  className="ui-pressable-soft inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#EEF1F6] px-5 !font-semibold dark:bg-white/[0.08] text-content transition disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Ver plan
                 </button>
@@ -1331,7 +1313,7 @@ export default function StemConverterTool() {
                   disabled={isConverting}
                   className={`ui-pressable-soft inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border px-5 font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     pitchShiftSemitones !== 0
-                      ? 'border-brand bg-brand/10 text-brand'
+                      ? 'border-action bg-action/10 text-action'
                       : 'border-border bg-background text-content'
                   }`}
                 >
@@ -1343,7 +1325,7 @@ export default function StemConverterTool() {
                 <a
                   href={zipUrl}
                   download={zipName}
-                  className="ui-pressable-soft inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-success/40 bg-success/12 px-5 font-bold text-success sm:flex-none"
+                  className="ui-pressable-soft inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-success px-5 !font-semibold text-white sm:flex-none"
                 >
                   <Download className="h-5 w-5" />
                   Descargar ZIP
@@ -1353,7 +1335,7 @@ export default function StemConverterTool() {
                 type="button"
                 onClick={clearSelection}
                 disabled={isConverting || (stems.length === 0 && pendingSources.length === 0)}
-                className="ui-pressable-soft inline-flex min-h-12 items-center justify-center rounded-2xl border border-border bg-background px-5 font-bold text-content-muted transition disabled:cursor-not-allowed disabled:opacity-50"
+                className="ui-pressable-soft inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#EEF1F6] px-5 !font-semibold dark:bg-white/[0.08] text-content-muted transition disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Limpiar
               </button>
@@ -1369,11 +1351,11 @@ export default function StemConverterTool() {
             ) : null}
           </div>
 
-          <div className="overflow-hidden rounded-[1.5rem] border border-border bg-surface shadow-xl">
-            <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="overflow-hidden rounded-3xl bg-white dark:bg-[#1C1C1E]">
+            <div className="flex flex-col gap-3 border-b border-[#E5E8EE] dark:border-white/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[0.72rem] font-black uppercase tracking-[0.22em] text-content-muted">Cola</p>
-                <h3 className="text-lg font-black text-content">Stems seleccionados</h3>
+                <p className="text-[13px] uppercase tracking-[0.02em] text-content-muted">Cola</p>
+                <h3 className="text-lg font-bold text-content">Stems seleccionados</h3>
               </div>
               {hasFailed ? (
                 <span className="w-max rounded-full border border-danger/30 bg-danger/10 px-3 py-1 text-xs font-bold text-danger">
@@ -1388,7 +1370,7 @@ export default function StemConverterTool() {
                 <p className="mt-3 font-bold text-content">Suelta stems para empezar.</p>
               </div>
             ) : (
-              <div className="divide-y divide-border">
+              <div className="divide-y divide-[#E5E8EE] dark:divide-white/10">
                 {stems.map((stem) => {
                   const output = outputsRef.current.get(stem.id);
                   const isActive = stem.status === 'processing';
@@ -1397,7 +1379,7 @@ export default function StemConverterTool() {
                     : stem.status === 'error'
                       ? 'border-danger/30 bg-danger/10 text-danger'
                       : isActive
-                        ? 'border-brand/30 bg-brand/10 text-brand'
+                        ? 'border-action/30 bg-action/10 text-action'
                         : 'border-border bg-background text-content-muted';
 
                   return (
@@ -1412,7 +1394,7 @@ export default function StemConverterTool() {
                           ) : stem.status === 'error' ? (
                             <XCircle className="h-4 w-4 shrink-0 text-danger" />
                           ) : isActive ? (
-                            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand" />
+                            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-action" />
                           ) : (
                             <FileAudio className="h-4 w-4 shrink-0 text-content-muted" />
                           )}
@@ -1423,7 +1405,7 @@ export default function StemConverterTool() {
                         </p>
                         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
                           <div
-                            className={`h-full rounded-full transition-all ${stem.status === 'error' ? 'bg-danger' : stem.status === 'done' ? 'bg-success' : 'bg-brand'}`}
+                            className={`h-full rounded-full transition-all ${stem.status === 'error' ? 'bg-danger' : stem.status === 'done' ? 'bg-success' : 'bg-action'}`}
                             style={{ width: `${stem.status === 'queued' ? 0 : stem.progress}%` }}
                           />
                         </div>
@@ -1434,7 +1416,7 @@ export default function StemConverterTool() {
                           </p>
                         ) : null}
                         {stem.levelNote ? (
-                          <p className="mt-1 text-xs font-semibold text-brand">
+                          <p className="mt-1 text-xs font-semibold text-action">
                             {stem.levelNote}
                           </p>
                         ) : null}
@@ -1448,7 +1430,7 @@ export default function StemConverterTool() {
                           <button
                             type="button"
                             onClick={() => createDownload(output.blob, output.name)}
-                            className="ui-pressable-soft inline-flex min-h-10 items-center justify-center rounded-xl border border-border bg-background px-3 text-xs font-bold text-content"
+                            className="ui-pressable-soft inline-flex min-h-10 items-center justify-center rounded-full bg-[#EEF1F6] px-3 text-xs !font-semibold text-content dark:bg-white/[0.08]"
                           >
                             Bajar
                           </button>
@@ -1466,13 +1448,13 @@ export default function StemConverterTool() {
           </div>
         </div>
 
-        <aside className="rounded-[1.5rem] border border-border bg-surface p-5 shadow-xl lg:sticky lg:top-24">
-          <p className="text-[0.72rem] font-black uppercase tracking-[0.22em] text-content-muted">Resumen</p>
-          <dl className="mt-4 divide-y divide-border">
+        <aside className="rounded-3xl bg-white p-5 dark:bg-[#1C1C1E] lg:sticky lg:top-24">
+          <p className="text-[13px] uppercase tracking-[0.02em] text-content-muted">Resumen</p>
+          <dl className="mt-4 divide-y divide-[#E5E8EE] dark:divide-white/10">
             {summaryRows.map((row) => (
               <div key={row.label} className="flex items-baseline justify-between gap-3 py-3 first:pt-0">
-                <dt className="text-sm text-content-muted">{row.label}</dt>
-                <dd className={`text-right text-xl font-black ${row.tone === 'success' ? 'text-success' : row.tone === 'brand' ? 'text-brand' : 'text-content'}`}>
+                <dt className="text-[15px] text-content-muted">{row.label}</dt>
+                <dd className={`text-right text-[17px] font-semibold ${row.tone === 'success' ? 'text-success' : row.tone === 'brand' ? 'text-action' : 'text-content'}`}>
                   {row.value}
                 </dd>
               </div>
@@ -1487,7 +1469,7 @@ export default function StemConverterTool() {
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
               <div
-                className="h-full rounded-full bg-brand transition-all"
+                className="h-full rounded-full bg-action transition-all"
                 style={{ width: `${completedPercent}%` }}
               />
             </div>
@@ -1502,7 +1484,7 @@ export default function StemConverterTool() {
           </div>
 
           {(omittedCount > 0 || rejectedCount > 0) ? (
-            <div className="mt-4 rounded-2xl border border-border bg-background p-3 text-sm text-content-muted">
+            <div className="mt-4 rounded-2xl bg-[#F5F7FB] p-3 text-sm text-content-muted dark:bg-white/[0.06]">
               {omittedCount > 0 ? <p>{omittedCount} omitidos por tu elección.</p> : null}
               {rejectedCount > 0 ? <p>{rejectedCount} ignorados por no parecer audio.</p> : null}
             </div>

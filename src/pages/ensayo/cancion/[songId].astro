@@ -20,7 +20,7 @@ const supabaseSSR = createSupabaseUserClient(accessToken);
 const { data: cancion, error } = songId
   ? await supabaseSSR
     .from('canciones')
-    .select('id, titulo, cantante, tonalidad, bpm, chordpro, link_secuencias, link_voces, link_youtube, mp3, multitrack_session, section_markers, voces')
+    .select('id, titulo, cantante, tonalidad, bpm, chordpro, referencias_biblicas, link_secuencias, link_voces, link_youtube, mp3, multitrack_session, section_markers, voces')
     .eq('id', songId)
     .maybeSingle()
   : { data: null, error: null };
@@ -40,6 +40,7 @@ const initialSong = {
   bpm: Number(cancion.bpm) || 0,
   mp3: cancion.mp3 || '',
   chordpro: cancion.chordpro || '',
+  references: cancion.referencias_biblicas || [],
   linkVoces: pickPreferredVoicePayload(cancion.link_voces, cancion.voces),
   linkYoutube: cancion.link_youtube || '',
   linkSecuencias: cancion.link_secuencias || '',

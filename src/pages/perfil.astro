@@ -1,4 +1,5 @@
 ﻿---
+import HelpButton from '../components/HelpButton.astro';
 import Layout from '../layouts/Layout.astro';
 import OnboardingRoot from '../components/onboarding/OnboardingRoot';
 import BotonNotificaciones from '../components/react/BotonNotificaciones.jsx';
@@ -9,223 +10,141 @@ const userId = Astro.locals.user?.id ?? null;
 ---
 
 <Layout title="Mi Perfil - Redil">
- <main class="profile-wizard-shell">
+ <main class="profile-wizard-shell perfil-apple">
  <article class="profile-wizard-panel" aria-labelledby="profile-page-title">
  <header class="profile-wizard-hero" data-tour="perfil-photo">
  <div class="profile-wizard-hero-backdrop" id="profile-hero-backdrop" aria-hidden="true">
  <img id="profile-hero-backdrop-image" alt="" crossorigin="anonymous" />
  </div>
- <div class="profile-wizard-hero-glow" aria-hidden="true"></div>
- <div class="profile-wizard-hero-inner">
- <div class="profile-wizard-media">
- <div class="profile-wizard-portrait-wrap">
- <div id="avatar-container" class="profile-wizard-portrait bg-neutral/20 text-content-muted">
- <svg class="w-8 h-8 animate-pulse" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+ <div class="pa-title-row">
+ <h1 id="profile-page-title" class="pa-title">Mi perfil</h1>
+ <HelpButton screens="PERF" label="tu perfil" />
  </div>
+ <div class="pa-identity">
+ <div class="profile-wizard-media">
+ <div id="avatar-container" class="profile-wizard-portrait bg-neutral/20 text-content-muted">
+ <svg class="w-6 h-6 animate-pulse" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
  </div>
  <button id="btn-change-avatar" class="profile-wizard-photo-button" type="button" title="Cambiar foto" aria-label="Cambiar foto de perfil" disabled>
- <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4 16 6h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l1.5-2h5Z"/><circle cx="12" cy="13" r="3"/></svg>
- <span>Cambiar foto</span>
+ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4 16 6h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l1.5-2h5Z"/><circle cx="12" cy="13" r="3"/></svg>
  </button>
  <input type="file" id="avatar-input" accept="image/*" class="hidden" />
  </div>
-
  <div class="profile-wizard-identity">
- <p class="profile-wizard-eyebrow">Mi perfil</p>
- <h1 id="profile-page-title" class="sr-only">Mi Perfil</h1>
- <h2 id="ui-user-name" class="h-8 min-w-[140px] animate-pulse rounded-lg bg-white/15"></h2>
- <p id="ui-user-email" class="h-5 min-w-[180px] animate-pulse rounded-lg bg-white/10"></p>
+ <h2 id="ui-user-name" class="h-7 min-w-[140px] animate-pulse rounded-lg bg-neutral/20"></h2>
+ <p id="ui-user-email" class="h-5 min-w-[180px] animate-pulse rounded-lg bg-neutral/20"></p>
  <div id="ui-roles-container" class="profile-wizard-roles">
- <div class="h-6 w-16 animate-pulse rounded-full bg-white/10"></div>
- <div class="h-6 w-20 animate-pulse rounded-full bg-white/10"></div>
+ <span class="h-4 w-40 animate-pulse rounded bg-neutral/20"></span>
  </div>
  </div>
  </div>
  </header>
 
  <nav class="profile-wizard-nav" aria-label="Opciones de Mi Perfil" role="tablist">
- <button type="button" class="profile-wizard-nav-item" data-profile-step="0" role="tab" aria-selected="true" aria-controls="profile-step-data">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
- <span>Datos</span>
- </button>
- <button type="button" class="profile-wizard-nav-item" data-profile-step="1" role="tab" aria-selected="false" aria-controls="profile-step-voice" tabindex="-1">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg>
- <span>Voz</span>
- </button>
- <button type="button" class="profile-wizard-nav-item" data-profile-step="2" role="tab" aria-selected="false" aria-controls="profile-step-agenda" tabindex="-1">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
- <span>Agenda</span>
- </button>
- <button type="button" class="profile-wizard-nav-item" data-profile-step="3" role="tab" aria-selected="false" aria-controls="profile-step-account" tabindex="-1">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3 4 7v5c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V7l-8-4Z"/><path d="M9 12l2 2 4-4"/></svg>
- <span>Cuenta</span>
- </button>
+ <button type="button" class="profile-wizard-nav-item" data-profile-step="0" role="tab" aria-selected="true" aria-controls="profile-step-data">Datos</button>
+ <button type="button" class="profile-wizard-nav-item" data-profile-step="1" role="tab" aria-selected="false" aria-controls="profile-step-voice" tabindex="-1">Voz</button>
+ <button type="button" class="profile-wizard-nav-item" data-profile-step="2" role="tab" aria-selected="false" aria-controls="profile-step-agenda" tabindex="-1">Agenda</button>
+ <button type="button" class="profile-wizard-nav-item" data-profile-step="3" role="tab" aria-selected="false" aria-controls="profile-step-account" tabindex="-1">Cuenta</button>
  </nav>
 
  <div class="profile-wizard-stage" id="profile-wizard-stage">
- <section id="profile-step-data" class="profile-wizard-step" data-profile-panel="0" data-state="active" role="tabpanel">
- <div class="profile-wizard-step-heading">
- <h3>Datos personales</h3>
- </div>
- <form id="form-datos-personales" class="profile-form-grid">
+ <section id="profile-step-data" class="profile-wizard-step" data-profile-panel="0" data-state="active" role="tabpanel" aria-labelledby="profile-data-title">
+ <h3 id="profile-data-title" class="pa-label">Datos personales</h3>
+ <form id="form-datos-personales" class="profile-form-grid pa-group">
  <label class="profile-field">
- <span>Nombre completo</span>
+ <span>Nombre</span>
  <input type="text" id="input-nombre" disabled placeholder="Cargando..." />
  </label>
  <label class="profile-field">
- <span>Correo de acceso</span>
+ <span>Correo</span>
  <input type="email" id="input-correo" required autocomplete="email" inputmode="email" disabled placeholder="Cargando..." />
  </label>
  <label class="profile-field" data-tour="perfil-birthday">
- <span>Fecha de nacimiento</span>
+ <span>Cumplea&ntilde;os</span>
  <input type="date" id="input-cumpleanos" required disabled />
  </label>
  <label class="profile-field">
- <span>Tel&eacute;fono / WhatsApp</span>
+ <span>Tel&eacute;fono</span>
  <input type="tel" id="input-telefono" disabled placeholder="Ej: +123456789" />
  </label>
  </form>
+ <p class="pa-foot">Con tu correo entras a la app. Tu cumplea&ntilde;os aparece en el calendario del equipo.</p>
  </section>
 
- <section id="profile-step-voice" class="profile-wizard-step" data-profile-panel="1" data-state="after" role="tabpanel" aria-hidden="true" inert>
- <div class="profile-wizard-step-heading">
- <h3>Voz</h3>
- </div>
- <div class="profile-voice-section">
- <div class="profile-content-card-heading">
- <span class="profile-feature-icon profile-feature-icon--voice" aria-hidden="true">
- <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 14v4M16 9v14M21 12v8M6 16v1M26 15v2"/><path d="M4 25c3.2 2 7.2 3 12 3s8.8-1 12-3" opacity=".55"/></svg>
- </span>
- <div>
- <h4>Tipo de voz</h4>
- <p>Tu registro vocal actual.</p>
- </div>
- <button id="btn-open-voice-modal" class="profile-voice-change" type="button" aria-label="Cambiar tipo de voz" aria-haspopup="dialog" disabled>
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
- <span>Cambiar voz</span>
+ <section id="profile-step-voice" class="profile-wizard-step" data-profile-panel="1" data-state="after" role="tabpanel" aria-hidden="true" aria-labelledby="profile-voice-title" inert>
+ <h3 id="profile-voice-title" class="pa-label">Voz e instrumentos</h3>
+ <div class="pa-group">
+ <button id="btn-open-voice-modal" class="pa-row" type="button" aria-haspopup="dialog" disabled>
+ <span class="pa-row-label">Tipo de voz</span>
+ <strong id="profile-current-voice" class="pa-row-value">Cargando...</strong>
+ <svg class="pa-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
  </button>
- </div>
- <h5 class="profile-voice-current-heading">Voz seleccionada</h5>
- <div class="profile-voice-current-card">
- <span class="profile-voice-visual" aria-hidden="true">
- <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 14v4M16 9v14M21 12v8M6 16v1M26 15v2"/><path d="M4 25c3.2 2 7.2 3 12 3s8.8-1 12-3" opacity=".55"/></svg>
- </span>
- <strong id="profile-current-voice">Cargando...</strong>
- </div>
- </div>
-
- <section class="profile-instruments-section" aria-labelledby="profile-instruments-title">
- <div class="profile-content-card-heading">
- <span class="profile-feature-icon profile-feature-icon--instrument" aria-hidden="true">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>
- </span>
- <div>
- <h4 id="profile-instruments-title">Instrumentos</h4>
- <p>Los instrumentos que puedes tocar.</p>
- </div>
- <button id="btn-open-instruments-modal" class="profile-instruments-change" type="button" aria-label="Editar instrumentos" aria-haspopup="dialog" disabled>
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
- <span>Editar</span>
- </button>
- </div>
- <div id="profile-current-instruments" class="profile-instrument-list" aria-live="polite">
+ <button id="btn-open-instruments-modal" class="pa-row" type="button" aria-haspopup="dialog" disabled>
+ <span class="pa-row-main">
+ <span class="pa-row-label">Instrumentos</span>
+ <span id="profile-current-instruments" class="profile-instrument-list" aria-live="polite">
  <span class="profile-instrument-empty">Cargando...</span>
+ </span>
+ </span>
+ <svg class="pa-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+ </button>
  </div>
- </section>
+ <p class="pa-foot">As&iacute; sabemos qu&eacute; puedes cantar o tocar cuando se arma cada servicio.</p>
  </section>
 
- <section id="profile-step-agenda" class="profile-wizard-step" data-profile-panel="2" data-state="after" role="tabpanel" aria-hidden="true" inert>
- <div class="profile-wizard-step-heading">
- <h3>Agenda</h3>
- </div>
- <div class="profile-agenda-stack">
+ <section id="profile-step-agenda" class="profile-wizard-step" data-profile-panel="2" data-state="after" role="tabpanel" aria-hidden="true" aria-labelledby="profile-agenda-title" inert>
+ <h3 id="profile-agenda-title" class="pa-label">Calendario</h3>
  <div class="profile-calendar-slot">
  <GoogleCalendarConnection client:load />
  </div>
- <section class="profile-content-card profile-absence-section" data-tour="perfil-availability">
- <div class="profile-content-card-heading">
- <span class="profile-feature-icon profile-feature-icon--agenda" aria-hidden="true">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
- </span>
- <div>
- <h4>Mis ausencias</h4>
- <p>Fechas en las que no estar&aacute;s disponible.</p>
- </div>
- <button id="btn-open-absence-modal" class="profile-absence-add" type="button" aria-label="Nueva ausencia" aria-haspopup="dialog" disabled>
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
- <span>Nueva ausencia</span>
- </button>
- </div>
- <div class="profile-absence-history">
- <h5>Fechas bloqueadas</h5>
+
+ <h4 class="pa-label pa-label--spaced" data-tour="perfil-availability">Mis ausencias</h4>
+ <div class="pa-group">
  <div class="profile-absence-list" id="ausencias-list">
  <div class="profile-empty-state">Cargando...</div>
  </div>
+ <button id="btn-open-absence-modal" class="pa-row pa-row--action" type="button" aria-haspopup="dialog" disabled>
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+ <span>Nueva ausencia</span>
+ </button>
  </div>
- </section>
- </div>
+ <p class="pa-foot">Bloquea las fechas en las que no estar&aacute;s, con al menos 7 d&iacute;as de anticipaci&oacute;n.</p>
  </section>
 
- <section id="profile-step-account" class="profile-wizard-step" data-profile-panel="3" data-state="after" role="tabpanel" aria-hidden="true" inert>
- <div class="profile-wizard-step-heading">
- <h3>Cuenta</h3>
+ <section id="profile-step-account" class="profile-wizard-step" data-profile-panel="3" data-state="after" role="tabpanel" aria-hidden="true" aria-labelledby="profile-account-title" inert>
+ <h3 id="profile-account-title" class="pa-label">Avisos</h3>
+ <div class="pa-group">
+ <BotonNotificaciones client:idle userId={userId} rowMode />
  </div>
- <div class="profile-account-stack">
- <section class="profile-content-card profile-account-notifications">
- <div class="profile-content-card-heading">
- <span class="profile-feature-icon" aria-hidden="true">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+ <p class="pa-foot">Recibe avisos de servicios y ensayos en este tel&eacute;fono.</p>
+
+ <h4 class="pa-label pa-label--spaced">Seguridad</h4>
+ <div class="pa-group pa-group--tiles">
+ <button id="btn-change-password" class="pa-row" type="button">
+ <span class="pa-tile pa-tile--gray" aria-hidden="true">
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
  </span>
- <div>
- <h4>Notificaciones</h4>
- <p>Recibe avisos importantes en este dispositivo.</p>
- </div>
- <div class="profile-notification-action">
- <BotonNotificaciones client:idle userId={userId} compact profileMode className="profile-notification-control" />
- </div>
- </div>
- </section>
- <section class="profile-content-card profile-account-security">
- <div class="profile-content-card-heading">
- <span class="profile-feature-icon profile-feature-icon--security" aria-hidden="true">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3 4 7v5c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V7l-8-4Z"/><path d="M9 12l2 2 4-4"/></svg>
+ <span class="pa-row-main">
+ <span class="pa-row-label">Cambiar contrase&ntilde;a</span>
+ <span class="pa-row-sub">Te llega un enlace seguro al correo.</span>
  </span>
- <div>
- <h4>Seguridad</h4>
- <p>Administra el acceso a tu cuenta.</p>
- </div>
- </div>
- <h5 class="profile-account-actions-heading">Acciones de seguridad</h5>
- <div class="profile-account-actions">
- <button id="btn-change-password" type="button">
- <span class="profile-account-action-icon" aria-hidden="true">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
- </span>
- <span class="profile-account-action-copy">
- <strong>Cambiar contrase&ntilde;a</strong>
- <small>Recibe un enlace seguro por correo.</small>
- </span>
- <svg class="profile-account-action-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+ <svg class="pa-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
  </button>
- <button id="btn-logout" type="button">
- <span class="profile-account-action-icon" aria-hidden="true">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
+ <button id="btn-logout" class="pa-row pa-row--danger" type="button">
+ <span class="pa-tile pa-tile--red" aria-hidden="true">
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
  </span>
- <span class="profile-account-action-copy">
- <strong>Cerrar sesi&oacute;n</strong>
- <small>Salir de todos tus dispositivos.</small>
+ <span class="pa-row-main">
+ <span class="pa-row-label">Cerrar sesi&oacute;n</span>
+ <span class="pa-row-sub">Sales de la app en todos tus dispositivos.</span>
  </span>
- <svg class="profile-account-action-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
  </button>
- </div>
- </section>
  </div>
  </section>
  </div>
 
  <div class="profile-save-dock" aria-live="polite">
  <button type="submit" id="btn-save-datos" form="form-datos-personales" class="profile-wizard-save hidden">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m5 13 4 4L19 7"/></svg>
  Guardar cambios
  </button>
  </div>
@@ -245,97 +164,88 @@ const userId = Astro.locals.user?.id ?? null;
  </article>
  </main>
 
- <div id="absence-modal" class="profile-absence-modal" hidden>
+ <div id="absence-modal" class="profile-absence-modal pa-sheet" hidden>
  <div class="profile-absence-dialog" role="dialog" aria-modal="true" aria-labelledby="absence-modal-title" aria-describedby="absence-modal-note">
  <header class="profile-absence-dialog-header">
  <h3 id="absence-modal-title">Nueva ausencia</h3>
- <button id="btn-close-absence-modal" type="button" aria-label="Cerrar">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
- </button>
+ <button id="btn-close-absence-modal" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
  </header>
  <form id="form-ausencia" class="profile-absence-form opacity-50 pointer-events-none transition-opacity">
- <div class="profile-absence-date-grid">
- <label class="profile-field profile-absence-date-field">
+ <div class="pa-sheet-group">
+ <label class="pa-sheet-row">
  <span>Desde</span>
  <input type="date" id="ausencia-inicio" required />
  </label>
- <label class="profile-field profile-absence-date-field">
+ <label class="pa-sheet-row">
  <span>Hasta</span>
  <input type="date" id="ausencia-fin" required />
  </label>
  </div>
- <label class="profile-field profile-absence-reason">
- <span>Motivo <em>(opcional)</em></span>
- <input type="text" id="ausencia-motivo" placeholder="Ej. Viaje familiar, trabajo..." />
+ <div class="pa-sheet-group">
+ <label class="pa-sheet-row">
+ <span class="sr-only">Motivo (opcional)</span>
+ <input type="text" id="ausencia-motivo" class="pa-sheet-text" placeholder="Motivo (opcional)" />
  </label>
- <p class="profile-content-note" id="absence-modal-note">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
- <span>Registra con al menos 7 d&iacute;as de anticipaci&oacute;n.</span>
- </p>
- <div class="profile-absence-form-footer">
- <button type="submit" id="btn-save-ausencia">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
- <span>Bloquear fechas</span>
- </button>
+ </div>
+ <p class="pa-sheet-foot" id="absence-modal-note">Reg&iacute;strala con al menos 7 d&iacute;as de anticipaci&oacute;n.</p>
+ <div class="pa-sheet-actions">
+ <button type="submit" id="btn-save-ausencia"><span>Bloquear fechas</span></button>
  </div>
  </form>
  </div>
  </div>
 
- <div id="voice-modal" class="profile-absence-modal" hidden>
+ <div id="voice-modal" class="profile-absence-modal pa-sheet" hidden>
  <div class="profile-absence-dialog profile-voice-dialog" role="dialog" aria-modal="true" aria-labelledby="voice-modal-title">
  <header class="profile-absence-dialog-header">
- <h3 id="voice-modal-title">Cambiar tipo de voz</h3>
- <button id="btn-close-voice-modal" type="button" aria-label="Cerrar">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
- </button>
+ <h3 id="voice-modal-title">Tipo de voz</h3>
+ <button id="btn-close-voice-modal" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
  </header>
  <div class="profile-voice-dialog-body">
- <label class="profile-field profile-voice-field" for="tonalidad-select">
- <span>Tipo de voz</span>
+ <div class="pa-sheet-group">
+ <label class="pa-sheet-row" for="tonalidad-select">
+ <span>Mi voz</span>
  <select id="tonalidad-select" form="form-datos-personales" disabled>
- <option value="">No soy voz / Todav&iacute;a no lo s&eacute;</option>
+ <option value="">No canto / No s&eacute;</option>
  {VOCAL_RANGE_OPTIONS.map((option) => (
  <option value={option.value}>{option.label}</option>
  ))}
  </select>
  </label>
- <button id="btn-save-voice" type="submit" form="form-datos-personales" class="profile-voice-save">
- Guardar voz
- </button>
+ </div>
+ <p class="pa-sheet-foot">Si no cantas o todav&iacute;a no lo sabes, deja la primera opci&oacute;n.</p>
+ <div class="pa-sheet-actions">
+ <button id="btn-save-voice" type="submit" form="form-datos-personales" class="profile-voice-save">Guardar voz</button>
+ </div>
  </div>
  </div>
  </div>
 
- <div id="instruments-modal" class="profile-absence-modal" hidden>
+ <div id="instruments-modal" class="profile-absence-modal pa-sheet" hidden>
  <div class="profile-absence-dialog profile-instruments-dialog" role="dialog" aria-modal="true" aria-labelledby="instruments-modal-title">
  <header class="profile-absence-dialog-header">
  <h3 id="instruments-modal-title">Mis instrumentos</h3>
- <button id="btn-close-instruments-modal" type="button" aria-label="Cerrar">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
- </button>
+ <button id="btn-close-instruments-modal" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
  </header>
  <form id="form-instruments" class="profile-instruments-dialog-body">
- <p>Selecciona solo los instrumentos que puedes tocar.</p>
- <div id="profile-instrument-options" class="profile-instrument-options"></div>
- <div class="profile-instruments-footer">
+ <div id="profile-instrument-options" class="profile-instrument-options pa-sheet-group"></div>
+ <p class="pa-sheet-foot">Marca solo los instrumentos que puedes tocar.</p>
+ <div class="pa-sheet-actions profile-instruments-footer">
  <button id="btn-save-instruments" type="submit">Guardar instrumentos</button>
  </div>
  </form>
  </div>
  </div>
 
- <div id="profile-message-modal" class="profile-absence-modal profile-message-modal" data-tone="success" hidden>
+ <div id="profile-message-modal" class="profile-absence-modal profile-message-modal pa-sheet pa-alert" data-tone="success" hidden>
  <div class="profile-absence-dialog profile-message-dialog" role="alertdialog" aria-modal="true" aria-labelledby="profile-message-title" aria-describedby="profile-message-text">
  <div class="profile-message-content">
  <span class="profile-message-icon" aria-hidden="true">
- <svg class="profile-message-success-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5h16v14H4z"/><path d="m4 7 8 6 8-6"/></svg>
- <svg class="profile-message-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+ <svg class="profile-message-success-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4z"/><path d="m4 7 8 6 8-6"/></svg>
+ <svg class="profile-message-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
  </span>
- <div>
  <h3 id="profile-message-title">Correo enviado</h3>
  <p id="profile-message-text"></p>
- </div>
  </div>
  <button id="btn-close-profile-message" type="button" class="profile-message-confirm">Entendido</button>
  </div>
@@ -343,80 +253,40 @@ const userId = Astro.locals.user?.id ?? null;
 
  <OnboardingRoot client:idle page="perfil" userId={userId} />
 
- {/* Modal para Recortar Foto */}
- <div id="cropper-modal" class="fixed inset-0 z-50 bg-black/80 hidden items-center justify-center p-4 backdrop-blur-sm transition-opacity opacity-0 duration-300">
- <div id="cropper-content" class="bg-surface rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl scale-95 transition-transform duration-300">
- <div class="px-6 py-4 border-b border-border flex justify-between items-center">
- <h3 class="text-lg font-bold text-content ">Ajustar miniatura</h3>
- <button id="btn-close-cropper" class="text-content-muted hover:text-content-muted dark:text-neutral-200 transition-colors">
- <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
- </button>
+ {/* Modal para recortar la foto */}
+ <div id="cropper-modal" class="pa-cropper fixed inset-0 z-[90] hidden items-end justify-center bg-black/60 transition-opacity opacity-0 duration-300 sm:items-center sm:p-4">
+ <div id="cropper-content" class="w-full max-w-[440px] overflow-hidden rounded-t-[14px] bg-black pb-[env(safe-area-inset-bottom)] text-white transition-transform duration-300 scale-95 sm:rounded-[14px]">
+ <div class="grid grid-cols-[1fr_auto_1fr] items-center px-2 pt-2">
+ <button id="btn-cancel-cropper" type="button" class="justify-self-start rounded-lg px-2 py-2 text-[17px] !font-normal text-white">Cancelar</button>
+ <h3 class="text-[17px] font-semibold text-white">Mover y ajustar</h3>
+ <button id="btn-save-cropper" type="button" class="flex items-center justify-self-end rounded-lg px-2 py-2 text-[17px] !font-semibold text-[#0A84FF] disabled:opacity-50">Guardar</button>
  </div>
- 
- <div class="px-6 py-4 bg-blue-50 text-blue-900 border-b border-blue-200 dark:bg-blue-900/40 dark:text-blue-100 dark:border-blue-800 flex items-start gap-3">
- <div class="mt-0.5 text-blue-700 dark:text-blue-200 shrink-0">
- <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
- </div>
- <div class="space-y-1">
- <p class="text-sm font-bold leading-snug">Este recorte se usar&aacute; en las miniaturas</p>
- <p class="text-sm leading-snug text-blue-900 dark:text-blue-100">Centra tu rostro en el c&iacute;rculo. La foto completa, con el espacio alrededor, se guardar&aacute; para el fondo de tu perfil.</p>
- </div>
- </div>
-
- <div class="p-6 bg-background aspect-square flex items-center justify-center relative">
- <div class="w-full h-full max-h-[60vh] relative z-10">
+ <button id="btn-close-cropper" type="button" class="sr-only">Cerrar</button>
+ <div class="pa-cropper-stage relative mt-2 aspect-square w-full overflow-hidden bg-black">
+ <div class="relative z-10 h-full w-full">
  <img id="cropper-image" src="" alt="Imagen a recortar" class="max-w-full hidden" />
  </div>
  </div>
- <div class="px-6 py-4 border-t border-border flex justify-end gap-3 bg-background ">
- <button id="btn-cancel-cropper" class="px-5 py-2.5 rounded-xl font-bold text-sm text-content-muted hover:bg-neutral/20 dark:bg-neutral-800 transition-colors">Cancelar</button>
- <button id="btn-save-cropper" class="px-5 py-2.5 rounded-xl font-ui-strong text-sm bg-action hover:bg-action/80 text-white shadow-md transition-all flex items-center gap-2">
- <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
- Guardar Foto
- </button>
+ <div class="flex items-center gap-3 px-6 pt-4">
+ <svg class="h-4 w-4 shrink-0 text-white/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>
+ <input id="cropper-zoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="Acercar foto" class="pa-cropper-zoom h-1 flex-1" />
+ <svg class="h-6 w-6 shrink-0 text-white/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
  </div>
+ <p class="px-6 pb-5 pt-3 text-center text-[13px] leading-snug text-white/60">Arrastra la foto y ac&eacute;rcala hasta que tu cara llene el c&iacute;rculo. As&iacute; te ver&aacute;n en el calendario y en el equipo.</p>
  </div>
  </div>
 </Layout>
 
-<div id="avatar-lock-modal" class="fixed inset-0 z-[55] hidden items-center justify-center bg-black/60 p-4 backdrop-blur-sm opacity-0 transition-opacity duration-300">
- <div id="avatar-lock-content" class="w-full max-w-md rounded-[28px] border border-sky-200/80 bg-white shadow-2xl shadow-sky-950/10 transition-transform duration-300 scale-95 dark:border-sky-800/50 dark:bg-surface dark:shadow-black/40">
- <div class="flex items-center justify-between border-b border-border px-6 py-5">
- <div class="flex items-center gap-3">
- <div class="rounded-2xl bg-sky-100 p-2.5 text-sky-700 dark:bg-sky-900/60 dark:text-sky-200">
- <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
- <path d="M12 3a9 9 0 1 0 9 9"></path>
- <path d="M12 7v5l3 3"></path>
- </svg>
- </div>
- <div>
- <h3 class="text-lg font-bold text-content">Cambio de foto de perfil</h3>
- <p class="text-sm text-content-muted">Informacion importante</p>
- </div>
- </div>
- <button id="btn-close-avatar-lock" class="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-border bg-surface text-content-muted transition-colors hover:text-content hover:bg-background" type="button" aria-label="Cerrar aviso">
- <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+<div id="avatar-lock-modal" class="fixed inset-0 z-[91] hidden items-center justify-center bg-black/40 p-6 opacity-0 transition-opacity duration-300">
+ <div id="avatar-lock-content" role="alertdialog" aria-modal="true" aria-labelledby="avatar-lock-title" class="relative w-full max-w-[300px] overflow-hidden rounded-[14px] bg-white/95 text-center backdrop-blur-xl transition-transform duration-300 scale-95 dark:bg-[#2C2C2E]/95">
+ <button id="btn-close-avatar-lock" type="button" aria-label="Cerrar aviso" class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/5 text-content-muted dark:bg-white/10">
+ <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
  </button>
+ <div class="px-5 pb-4 pt-5">
+ <h3 id="avatar-lock-title" class="text-[17px] font-semibold text-content">Tu foto de perfil</h3>
+ <p class="mt-1.5 text-[13px] leading-snug text-content">&iexcl;Hola, Dios te bendiga! Pusimos una foto donde se ve bien tu cara para que te reconozcan en el calendario. Si prefieres otra, env&iacute;ale una foto clara al administrador y la cambiamos.</p>
  </div>
-
- <div class="space-y-4 px-6 py-6">
- <p class="rounded-3xl border border-sky-200/80 bg-gradient-to-br from-sky-50 via-white to-amber-50 px-5 py-5 text-sm leading-7 text-slate-700 shadow-sm shadow-sky-100/70 dark:border-sky-800/50 dark:from-sky-950/40 dark:via-surface dark:to-amber-950/10 dark:text-slate-200 dark:shadow-none">
- <strong class="font-bold text-slate-900 dark:text-slate-50">&iexcl;Hola, Dios te bendiga!</strong>
- Para poder <strong class="font-semibold text-slate-900 dark:text-slate-50">identificarte f&aacute;cilmente en el calendario y en las asignaciones</strong>, hemos actualizado tu foto de perfil con una donde
- <strong class="font-semibold text-slate-900 dark:text-slate-50">se ve tu rostro claramente</strong>.
- Si prefieres usar una distinta, <strong class="font-semibold text-slate-900 dark:text-slate-50">&iexcl;no hay problema!</strong>
- Solo env&iacute;ale
- <strong class="font-semibold text-slate-900 dark:text-slate-50">una foto clara de tu rostro al administrador</strong>
- y con gusto la cambiaremos.
- <strong class="font-semibold text-slate-900 dark:text-slate-50">&iexcl;Un abrazo y gracias por tu comprensi&oacute;n!</strong>
- </p>
- </div>
-
- <div class="flex justify-end border-t border-border px-6 py-5">
- <button id="btn-confirm-avatar-lock" type="button" class="inline-flex min-h-[48px] items-center justify-center rounded-2xl bg-action px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-action/85">
- Entendido
- </button>
- </div>
+ <button id="btn-confirm-avatar-lock" type="button" class="block min-h-[44px] w-full border-t border-black/10 text-[17px] !font-semibold text-action dark:border-white/10">Entendido</button>
  </div>
 </div>
 
@@ -2451,6 +2321,1049 @@ const userId = Astro.locals.user?.id ?? null;
  }
 </style>
 
+<style is:global>
+ /* Mi perfil · estilo Apple (lista agrupada). Sobrescribe el diseño anterior sin tocar IDs ni lógica. */
+ .perfil-apple {
+  --pa-group: #ffffff;
+  --pa-sep: #e5e8ee;
+  --pa-track: #eef0f4;
+  --pa-thumb: #ffffff;
+  --pa-fill: #f2f2f7;
+  --pa-inline: max(1rem, calc((100% - 680px) / 2));
+ }
+ /* En PC el contenido va al mismo ancho que Inicio. */
+ @media (min-width: 1024px) {
+  .perfil-apple { --pa-inline: max(2rem, calc((100% - 1180px) / 2)); }
+ }
+
+ html.dark .perfil-apple {
+  --pa-group: #1c1c1e;
+  --pa-sep: rgb(255 255 255 / 0.1);
+  --pa-track: rgb(118 118 128 / 0.24);
+  --pa-thumb: #636366;
+  --pa-fill: rgb(118 118 128 / 0.24);
+ }
+
+ .perfil-apple .profile-wizard-hero {
+  position: relative;
+  top: auto;
+  z-index: auto;
+  height: auto;
+  flex: 0 0 auto;
+  overflow: visible;
+  isolation: auto;
+  padding: 1.5rem var(--pa-inline) 0;
+  color: rgb(var(--text-base));
+  background: transparent;
+ }
+
+ .perfil-apple .profile-wizard-hero::before,
+ .perfil-apple .profile-wizard-hero::after {
+  content: none;
+  display: none;
+ }
+
+ .perfil-apple .profile-wizard-hero-backdrop {
+  display: none !important;
+ }
+
+ .perfil-apple .pa-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+ }
+
+ .perfil-apple .pa-title {
+  color: rgb(var(--text-base));
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+ }
+
+ .perfil-apple .pa-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--pa-group);
+ }
+
+ .perfil-apple .profile-wizard-media {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+ }
+
+ .perfil-apple .profile-wizard-portrait {
+  width: 64px;
+  height: 64px;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  backdrop-filter: none;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0;
+ }
+
+ .perfil-apple .profile-wizard-portrait #avatar-preview-text {
+  color: rgb(var(--color-action));
+ }
+
+ .perfil-apple .profile-wizard-photo-button {
+  top: auto;
+  right: -3px;
+  bottom: -3px;
+  left: auto;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  color: #fff;
+  border: 2px solid var(--pa-group);
+  background: rgb(var(--color-action));
+  box-shadow: none;
+  backdrop-filter: none;
+ }
+
+ .perfil-apple .profile-wizard-photo-button svg {
+  width: 13px;
+  height: 13px;
+ }
+
+ .perfil-apple .profile-wizard-photo-button:hover:not(:disabled) {
+  transform: none;
+  background: rgb(var(--color-action));
+  filter: brightness(1.08);
+ }
+
+ .perfil-apple .profile-wizard-identity {
+  position: static;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+ }
+
+ .perfil-apple .profile-wizard-identity h2 {
+  max-width: 100%;
+  color: rgb(var(--text-base));
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-shadow: none;
+ }
+
+ .perfil-apple .profile-wizard-identity > p {
+  margin-top: 1px;
+  color: rgb(var(--text-muted));
+  font-size: 14px;
+  font-weight: 400;
+ }
+
+ .perfil-apple .profile-wizard-roles {
+  display: block;
+  width: auto;
+  min-height: 0;
+  margin-top: 3px;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  line-height: 1.35;
+ }
+
+ .perfil-apple .profile-wizard-roles > span {
+  display: inline;
+  padding: 0 !important;
+  color: inherit !important;
+  font-size: 13px !important;
+  font-weight: 400;
+  letter-spacing: 0 !important;
+  text-transform: none;
+  white-space: normal;
+ }
+
+ .perfil-apple .profile-wizard-roles > span + span::before {
+  position: static;
+  width: auto;
+  content: ' · ';
+  background: none;
+ }
+
+ .perfil-apple .profile-wizard-nav {
+  position: relative;
+  top: auto;
+  z-index: 2;
+  gap: 2px;
+  margin: 16px var(--pa-inline) 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pa-track);
+  box-shadow: none;
+  backdrop-filter: none;
+ }
+
+ .perfil-apple .profile-wizard-nav-item {
+  min-height: 32px;
+  flex-direction: row;
+  gap: 0;
+  padding: 0 8px;
+  color: rgb(var(--text-base));
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 600 !important;
+ }
+
+ .perfil-apple .profile-wizard-nav-item[aria-selected='true'],
+ .perfil-apple .profile-wizard-nav-item[aria-selected='true']:hover {
+  color: rgb(var(--text-base));
+  background: var(--pa-thumb);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04);
+ }
+
+ .perfil-apple .profile-wizard-nav-item:not([aria-selected='true']):hover {
+  transform: none;
+ }
+
+ .perfil-apple .profile-wizard-stage {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+ }
+
+ .perfil-apple .profile-wizard-step {
+  padding: 1.5rem var(--pa-inline) 7rem;
+ }
+
+ .perfil-apple .pa-label {
+  margin: 0 16px 6px;
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+ }
+
+ .perfil-apple .pa-label--spaced {
+  margin-top: 28px;
+ }
+
+ .perfil-apple .pa-foot {
+  margin: 8px 16px 0;
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  line-height: 1.38;
+ }
+
+ .perfil-apple .pa-group,
+ .perfil-apple .profile-form-grid.pa-group {
+  display: block;
+  overflow: hidden;
+  border: 0;
+  border-radius: 16px;
+  background: var(--pa-group);
+  box-shadow: none;
+ }
+
+ .perfil-apple .pa-row {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  color: rgb(var(--text-base));
+  text-align: left;
+  font-weight: 400 !important;
+  transition: background-color 0.15s ease;
+ }
+
+ .perfil-apple .pa-row:hover:not(:disabled) {
+  background: rgb(0 0 0 / 0.03);
+ }
+
+ html.dark .perfil-apple .pa-row:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.04);
+ }
+
+ .perfil-apple .pa-row:disabled {
+  cursor: default;
+  opacity: 0.6;
+ }
+
+ .perfil-apple .pa-group > .pa-row + .pa-row::before,
+ .perfil-apple .profile-absence-list + .pa-row::before,
+ .perfil-apple .profile-absence-item + .profile-absence-item::before,
+ .perfil-apple .profile-form-grid .profile-field + .profile-field::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  height: 1px;
+  content: '';
+  background: var(--pa-sep);
+ }
+
+ .perfil-apple .pa-group--tiles > .pa-row + .pa-row::before {
+  left: 58px;
+ }
+
+ .perfil-apple .pa-row-main {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+ }
+
+ .perfil-apple .pa-row-label {
+  font-size: 16px;
+  line-height: 1.3;
+ }
+
+ .perfil-apple .pa-row-sub {
+  margin-top: 1px;
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  line-height: 1.35;
+ }
+
+ .perfil-apple .pa-row-value {
+  margin-left: auto;
+  color: rgb(var(--text-muted));
+  font-size: 16px;
+  font-weight: 400;
+  text-align: right;
+ }
+
+ .perfil-apple .pa-chevron {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: #c4c4c7;
+ }
+
+ html.dark .perfil-apple .pa-chevron {
+  color: rgb(255 255 255 / 0.3);
+ }
+
+ .perfil-apple .pa-row-value + .pa-chevron {
+  margin-left: 0;
+ }
+
+ .perfil-apple .pa-row--action {
+  color: rgb(var(--color-action));
+ }
+
+ .perfil-apple .pa-row--action svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+ }
+
+ .perfil-apple .pa-row--action span {
+  font-size: 16px;
+ }
+
+ .perfil-apple .pa-row--danger .pa-row-label {
+  color: #ff3b30;
+ }
+
+ .perfil-apple .pa-tile {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: #fff;
+ }
+
+ .perfil-apple .pa-tile svg {
+  width: 18px;
+  height: 18px;
+ }
+
+ .perfil-apple .pa-tile--gray {
+  background: #8e8e93;
+ }
+
+ .perfil-apple .pa-tile--red {
+  background: #ff3b30;
+ }
+
+ /* Datos personales: etiqueta a la izquierda, valor a la derecha */
+ .perfil-apple .profile-form-grid .profile-field {
+  position: relative;
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+ }
+
+ .perfil-apple .profile-form-grid .profile-field > span {
+  flex: 0 0 auto;
+  margin: 0;
+  color: rgb(var(--text-base));
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+ }
+
+ .perfil-apple .profile-form-grid .profile-field input,
+ .perfil-apple .profile-form-grid .profile-field input:focus-visible {
+  min-width: 0;
+  min-height: 46px;
+  flex: 1 1 auto;
+  padding: 0;
+  color: rgb(var(--text-muted));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 400;
+  text-align: right;
+ }
+
+ .perfil-apple .profile-form-grid .profile-field input:focus-visible {
+  color: rgb(var(--text-base));
+  outline: none;
+ }
+
+ .perfil-apple .profile-form-grid .profile-field input::-webkit-date-and-time-value {
+  text-align: right;
+ }
+
+ .perfil-apple .profile-form-grid .profile-field input[type='date'] {
+  width: auto;
+  flex: 0 0 auto;
+  margin-left: auto;
+ }
+
+ .perfil-apple .profile-form-grid .profile-field input::-webkit-calendar-picker-indicator {
+  margin-left: 6px;
+  opacity: 0.45;
+ }
+
+ /* Voz e instrumentos */
+ .perfil-apple .profile-instrument-list {
+  display: block;
+  min-height: 0;
+  margin-top: 1px;
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  line-height: 1.35;
+ }
+
+ .perfil-apple .profile-instrument-chip,
+ .perfil-apple .profile-instrument-empty {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+ }
+
+ .perfil-apple .profile-instrument-chip + .profile-instrument-chip::before {
+  content: ', ';
+ }
+
+ /* Agenda: ausencias como filas */
+ .perfil-apple .profile-calendar-slot > * {
+  margin: 0 !important;
+ }
+
+ .perfil-apple .profile-absence-list {
+  display: block;
+ }
+
+ .perfil-apple .profile-empty-state {
+  padding: 14px 16px;
+  color: rgb(var(--text-muted));
+  border: 0;
+  border-radius: 0;
+  font-size: 15px;
+  font-weight: 400;
+  text-align: left;
+ }
+
+ .perfil-apple .profile-absence-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 6px 10px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+ }
+
+ .perfil-apple .profile-absence-item:hover {
+  transform: none;
+ }
+
+ .perfil-apple .profile-absence-date-range {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+ }
+
+ .perfil-apple .profile-absence-date-block {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--pa-fill);
+ }
+
+ .perfil-apple .profile-absence-date-block > span:first-child {
+  display: none;
+ }
+
+ .perfil-apple .profile-absence-date-block > span:last-child {
+  order: -1;
+  margin: 0 0 2px;
+  color: #ff3b30;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0;
+ }
+
+ .perfil-apple .profile-absence-date-block strong {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+ }
+
+ .perfil-apple .profile-absence-date-connector {
+  width: 8px;
+  background: var(--pa-sep);
+ }
+
+ .perfil-apple .profile-absence-item-body h5 {
+  font-size: 16px;
+  font-weight: 400;
+ }
+
+ .perfil-apple .profile-absence-item-body p {
+  margin-top: 1px;
+  font-size: 13px;
+  font-weight: 400;
+ }
+
+ .perfil-apple .profile-absence-delete {
+  width: 40px;
+  height: 40px;
+  color: #ff3b30;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+ }
+
+ .perfil-apple .profile-absence-delete:hover {
+  color: #ff3b30;
+  background: rgb(255 59 48 / 0.08);
+  transform: none;
+ }
+
+ /* Guardar cambios */
+ .perfil-apple .profile-wizard-save {
+  min-height: 50px;
+  border: 0;
+  border-radius: 14px;
+  background: rgb(var(--color-action));
+  box-shadow: 0 10px 24px -12px rgb(var(--color-action) / 0.7);
+  font-size: 17px;
+  font-weight: 600;
+  backdrop-filter: none;
+ }
+
+ .perfil-apple .profile-save-dock {
+  right: var(--pa-inline);
+ }
+
+ @media (max-width: 639px) {
+  .perfil-apple .profile-wizard-hero {
+   position: relative;
+   height: auto;
+   flex-basis: auto;
+   padding-top: calc(env(safe-area-inset-top) + 0.75rem);
+  }
+
+  .perfil-apple .profile-wizard-nav {
+   position: relative;
+   margin: 16px 1rem 0;
+   border-radius: 10px;
+  }
+
+  .perfil-apple .profile-wizard-stage {
+   z-index: auto;
+   min-height: 0;
+  }
+
+  .perfil-apple .profile-wizard-step {
+   padding: 1.5rem 1rem 7.5rem;
+  }
+
+  .perfil-apple .profile-wizard-save {
+   font-size: 17px;
+  }
+
+  .perfil-apple .profile-save-dock {
+   right: 1rem;
+   left: 1rem;
+  }
+ }
+
+ /* Ventanas de Mi perfil · hojas estilo iPhone */
+ .pa-sheet {
+  --ps-bg: #f2f2f7;
+  --ps-group: #ffffff;
+  --ps-sep: #e5e8ee;
+ }
+
+ html.dark .pa-sheet {
+  --ps-bg: #1c1c1e;
+  --ps-group: #2c2c2e;
+  --ps-sep: rgb(255 255 255 / 0.1);
+ }
+
+ .profile-absence-modal.pa-sheet {
+  align-items: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 0.4);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+ }
+
+ .pa-sheet .profile-absence-dialog {
+  width: min(100%, 440px);
+  max-height: min(720px, calc(100dvh - 2rem));
+  color: rgb(var(--text-base));
+  border: 0;
+  border-radius: 14px;
+  background: var(--ps-bg);
+  box-shadow: 0 24px 64px -24px rgb(0 0 0 / 0.5);
+ }
+
+ .pa-sheet .profile-absence-dialog-header {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: 16px 52px 10px;
+  border: 0;
+ }
+
+ .pa-sheet .profile-absence-dialog-header h3 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: center;
+ }
+
+ .pa-sheet .profile-absence-dialog-header button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  color: rgb(var(--text-muted));
+  border: 0;
+  border-radius: 999px;
+  background: rgb(118 118 128 / 0.14);
+ }
+
+ .pa-sheet .profile-absence-dialog-header svg {
+  width: 13px;
+  height: 13px;
+ }
+
+ .pa-sheet .profile-absence-form,
+ .pa-sheet .profile-voice-dialog-body,
+ .pa-sheet .profile-instruments-dialog-body {
+  display: block;
+  padding: 6px 16px 16px;
+  border: 0;
+  background: transparent;
+ }
+
+ .pa-sheet .pa-sheet-group {
+  display: block;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--ps-group);
+ }
+
+ .pa-sheet .pa-sheet-group + .pa-sheet-group {
+  margin-top: 16px;
+ }
+
+ .pa-sheet .pa-sheet-row {
+  position: relative;
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0 16px;
+ }
+
+ .pa-sheet .pa-sheet-row + .pa-sheet-row::before,
+ .pa-sheet .profile-instrument-option + .profile-instrument-option::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  z-index: 1;
+  height: 1px;
+  content: '';
+  background: var(--ps-sep);
+ }
+
+ .pa-sheet .pa-sheet-row > span {
+  flex: 0 0 auto;
+  color: rgb(var(--text-base));
+  font-size: 16px;
+ }
+
+ .pa-sheet .pa-sheet-row input,
+ .pa-sheet .pa-sheet-row select {
+  min-width: 0;
+  min-height: 44px;
+  flex: 1 1 auto;
+  padding: 0;
+  color: rgb(var(--text-muted));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 400;
+  text-align: right;
+  text-align-last: right;
+  outline: none;
+ }
+
+ .pa-sheet .pa-sheet-row input[type='date'] {
+  width: auto;
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+ }
+
+ .pa-sheet .pa-sheet-row input::-webkit-calendar-picker-indicator {
+  margin-left: 6px;
+  opacity: 0.45;
+ }
+
+ .pa-sheet .pa-sheet-row .pa-sheet-text {
+  color: rgb(var(--text-base));
+  text-align: left;
+  text-align-last: left;
+ }
+
+ .pa-sheet .pa-sheet-row input::placeholder {
+  color: rgb(var(--text-muted) / 0.8);
+ }
+
+ .pa-sheet .pa-sheet-foot {
+  margin: 8px 16px 0;
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+  line-height: 1.38;
+ }
+
+ .pa-sheet .pa-sheet-actions {
+  position: static;
+  display: block;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+ }
+
+ .pa-sheet .pa-sheet-actions button {
+  display: flex;
+  width: 100%;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  color: #fff;
+  border: 0;
+  border-radius: 14px;
+  background: rgb(var(--color-action));
+  box-shadow: none;
+  font-size: 17px;
+  font-weight: 600 !important;
+  transform: none;
+  filter: none;
+ }
+
+ .pa-sheet .pa-sheet-actions button:disabled {
+  opacity: 0.6;
+ }
+
+ .pa-sheet .profile-instrument-options {
+  display: block;
+ }
+
+ .pa-sheet .profile-instrument-option {
+  position: relative;
+  display: block;
+ }
+
+ .pa-sheet .profile-instrument-option > span {
+  min-height: 46px;
+  padding: 0 16px;
+  color: rgb(var(--text-base));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 400;
+ }
+
+ .pa-sheet .profile-instrument-option strong {
+  font-weight: 400;
+ }
+
+ .pa-sheet .profile-instrument-option input:checked + span {
+  border: 0;
+  background: transparent;
+ }
+
+ .pa-sheet .profile-instrument-option input:checked + span svg {
+  color: rgb(var(--color-action));
+ }
+
+ .pa-sheet .profile-instrument-option input:focus-visible + span {
+  border: 0;
+  box-shadow: inset 0 0 0 2px rgb(var(--color-action) / 0.4);
+ }
+
+ .pa-sheet .profile-instrument-empty {
+  display: block;
+  padding: 14px 16px;
+  color: rgb(var(--text-muted));
+  font-size: 15px;
+ }
+
+ /* Con una ventana abierta, el menú inferior se esconde */
+ html:has(body.profile-absence-modal-open) nav[data-bottom-nav='true'],
+ html:has(#cropper-modal.flex) nav[data-bottom-nav='true'],
+ html:has(#avatar-lock-modal.flex) nav[data-bottom-nav='true'] {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translate3d(0, calc(100% + env(safe-area-inset-bottom) + 1.25rem), 0) !important;
+ }
+
+ /* Aviso corto (correo enviado / error) estilo alerta de iPhone */
+ .pa-alert.profile-absence-modal {
+  align-items: center;
+  padding: 1.5rem;
+ }
+
+ .pa-alert .profile-absence-dialog {
+  width: min(100%, 280px);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--ps-group);
+  text-align: center;
+ }
+
+ .pa-alert .profile-message-dialog {
+  display: block;
+  padding: 0;
+ }
+
+ .pa-alert .profile-message-content {
+  display: block;
+  padding: 20px 16px 16px;
+ }
+
+ .pa-alert .profile-message-icon {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 10px;
+  color: rgb(var(--color-action));
+  border: 0;
+  border-radius: 999px;
+  background: rgb(var(--color-action) / 0.12);
+ }
+
+ .pa-alert .profile-message-icon svg {
+  width: 20px;
+  height: 20px;
+ }
+
+ .pa-alert .profile-message-content h3 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+ }
+
+ .pa-alert .profile-message-content p {
+  margin-top: 4px;
+  font-weight: 400;
+  color: rgb(var(--text-base));
+  font-size: 13px;
+  line-height: 1.38;
+ }
+
+ .pa-alert .profile-message-confirm {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  color: rgb(var(--color-action));
+  border: 0;
+  border-top: 1px solid var(--ps-sep);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 17px;
+  font-weight: 600 !important;
+ }
+
+ @media (max-width: 639px) {
+  .profile-absence-modal.pa-sheet:not(.pa-alert) {
+   align-items: flex-end;
+   padding: 0;
+  }
+
+  .pa-sheet:not(.pa-alert) .profile-absence-dialog {
+   width: 100%;
+   max-height: 92dvh;
+   padding-bottom: env(safe-area-inset-bottom);
+   border-radius: 14px 14px 0 0;
+  }
+
+  .pa-sheet:not(.pa-alert) .profile-absence-dialog-header {
+   padding-top: 20px;
+  }
+
+  .pa-sheet:not(.pa-alert) .profile-absence-dialog-header::before {
+   position: absolute;
+   top: 6px;
+   left: 50%;
+   width: 36px;
+   height: 5px;
+   margin-left: -18px;
+   content: '';
+   border-radius: 3px;
+   background: rgb(118 118 128 / 0.3);
+  }
+
+  .pa-sheet:not(.pa-alert) .profile-absence-dialog-header button {
+   top: 14px;
+  }
+ }
+
+ /* Recorte de foto estilo iPhone: círculo fijo, la foto se mueve detrás */
+ .pa-cropper .cropper-modal {
+  background: #000;
+  opacity: 0.6;
+ }
+
+ .pa-cropper .cropper-view-box {
+  outline: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85);
+ }
+
+ .pa-cropper .cropper-face {
+  border-radius: 50%;
+  background: transparent;
+ }
+
+ .pa-cropper .cropper-line,
+ .pa-cropper .cropper-point,
+ .pa-cropper .cropper-dashed,
+ .pa-cropper .cropper-center {
+  display: none !important;
+ }
+
+ .pa-cropper-zoom {
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.25);
+  outline: none;
+ }
+
+ .pa-cropper-zoom::-webkit-slider-thumb {
+  width: 26px;
+  height: 26px;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+ }
+
+ .pa-cropper-zoom::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+ }
+
+ @media (max-width: 639px) {
+  .pa-cropper-stage {
+   max-height: 62dvh;
+  }
+ }
+</style>
+
 <script>
  import { supabase, uploadAvatarAtomic } from '../lib/supabase';
  import { getSafeImageForCropper } from '../utils/safeImageProcessor';
@@ -2676,7 +3589,7 @@ const userId = Astro.locals.user?.id ?? null;
 
   if (roleNames.length === 0) {
    const empty = document.createElement('span');
-   empty.className = 'text-xs text-content-muted italic';
+   empty.className = 'profile-role-name';
    empty.textContent = 'Sin capacidades asignadas';
    uiRolesContainer.appendChild(empty);
    return;
@@ -2684,7 +3597,7 @@ const userId = Astro.locals.user?.id ?? null;
 
   roleNames.forEach((roleName: string) => {
    const chip = document.createElement('span');
-   chip.className = 'px-2.5 py-1 text-xs font-bold uppercase tracking-wider rounded-md bg-background border border-border text-content-muted shadow-sm';
+   chip.className = 'profile-role-name';
    chip.textContent = roleName;
    uiRolesContainer.appendChild(chip);
   });
@@ -2989,7 +3902,7 @@ const userId = Astro.locals.user?.id ?? null;
  });
  });
 
- setProfileStep(0);
+ setProfileStep(window.location.hash === '#ausencias' ? 2 : 0);
 
  // ==========================================
  // LÃ³gica de Cropper y Upload de Foto de Perfil
@@ -2998,6 +3911,13 @@ const userId = Astro.locals.user?.id ?? null;
  const avatarInput = document.getElementById('avatar-input') as HTMLInputElement;
  const cropperModal = document.getElementById('cropper-modal');
  const cropperContent = document.getElementById('cropper-content');
+ const cropperZoomInput = document.getElementById('cropper-zoom') as HTMLInputElement | null;
+ let cropperBaseZoom = 0;
+ cropperZoomInput?.addEventListener('input', () => {
+  const instance = (window as any)._cropperInstance;
+  if (!instance || !cropperBaseZoom) return;
+  instance.zoomTo(cropperBaseZoom * Number(cropperZoomInput.value || 1));
+ });
  const cropperImage = document.getElementById('cropper-image') as HTMLImageElement;
  const btnCloseCropper = document.getElementById('btn-close-cropper');
  const btnCancelCropper = document.getElementById('btn-cancel-cropper');
@@ -3153,16 +4073,34 @@ const userId = Astro.locals.user?.id ?? null;
  if(CropperJS) {
  cropper = new CropperJS(cropperImage, {
  aspectRatio: 1,
- viewMode: 1,
+ viewMode: 3,
  dragMode: 'move',
- autoCropArea: 1,
+ autoCropArea: 0.84,
  restore: false,
  guides: false,
  center: false,
  highlight: false,
- cropBoxMovable: true,
- cropBoxResizable: true,
+ background: false,
+ modal: true,
+ cropBoxMovable: false,
+ cropBoxResizable: false,
+ wheelZoomRatio: 0.08,
  toggleDragModeOnDblclick: false,
+ ready() {
+  const image = cropper?.getImageData?.();
+  cropperBaseZoom = image?.naturalWidth ? image.width / image.naturalWidth : 0;
+  if (cropperZoomInput) cropperZoomInput.value = '1';
+ },
+ zoom(event: any) {
+  if (!cropperBaseZoom || !cropperZoomInput) return;
+  const relative = event.detail.ratio / cropperBaseZoom;
+  if (relative < 1 || relative > 4) {
+   event.preventDefault();
+   cropper?.zoomTo(cropperBaseZoom * Math.min(4, Math.max(1, relative)));
+   return;
+  }
+  cropperZoomInput.value = String(relative);
+ },
  });
  (window as any)._cropperInstance = cropper;
  } else {
@@ -3212,7 +4150,7 @@ const userId = Astro.locals.user?.id ?? null;
  if (!cropper) return;
  
  const originalText = btnSaveCropper.innerHTML;
- btnSaveCropper.innerHTML = '<svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Subiendo...';
+ btnSaveCropper.innerHTML = '<svg class="animate-spin mr-1.5 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Subiendo...';
  btnSaveCropper.disabled = true;
  setAvatarProcessingState(true);
 

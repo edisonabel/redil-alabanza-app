@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guion de tutoriales · Redil Alabanza</title>
+<style>
+  :root {
+    --bg: #F2F2F7; --card: #FFFFFF; --text: #1C1C1E; --muted: #8A8A8E; --line: #E5E5EA;
+    --blue: #2F6FED; --blue-soft: #E8F0FE; --green: #34C759;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000; --card: #1C1C1E; --text: #F2F2F7; --muted: #98989F; --line: #2C2C2E; --blue: #4C8DFF; --blue-soft: rgba(76,141,255,.16); }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 48px); }
+  h1 { font-size: 34px; line-height: 1.1; letter-spacing: -.03em; margin: 0; font-weight: 800; }
+  .lede { color: var(--muted); margin: 6px 0 0; }
+
+  .progress { position: sticky; top: 0; z-index: 5; margin: 20px -16px 0; padding: 12px 16px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.8) blur(18px); -webkit-backdrop-filter: saturate(1.8) blur(18px); }
+  .progress-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; }
+  .progress-row strong { font-size: 17px; }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 8px; overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--blue); border-radius: 3px; transition: width .3s; }
+  .controls { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .seg { display: inline-grid; grid-auto-flow: column; background: var(--line); border-radius: 9px; padding: 2px; }
+  .seg button { border: 0; background: none; color: var(--muted); font: 600 13px/1 inherit; padding: 8px 12px; border-radius: 7px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .search { flex: 1; min-width: 160px; border: 0; border-radius: 10px; padding: 9px 12px; background: var(--card); color: var(--text); font: inherit; font-size: 15px; outline: none; }
+
+  .group-label { margin: 28px 16px 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .02em; color: var(--muted); }
+  details.tips { background: var(--card); border-radius: 14px; margin-top: 8px; }
+  details.tips summary { list-style: none; cursor: pointer; padding: 14px 16px; font-weight: 600; display: flex; justify-content: space-between; }
+  details.tips summary::-webkit-details-marker { display: none; }
+  details.tips summary::after { content: "›"; color: var(--muted); transition: transform .2s; }
+  details.tips[open] summary::after { transform: rotate(90deg); }
+  .tips ol { margin: 0; padding: 0 16px 16px 36px; color: var(--text); }
+  .tips li { margin: 6px 0; }
+  .tips code, .code { font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--blue-soft); color: var(--blue); padding: 3px 6px; border-radius: 6px; }
+
+  section.screen { margin-top: 28px; }
+  .screen-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 16px 6px; }
+  .screen-head h2 { font-size: 22px; letter-spacing: -.02em; margin: 0; font-weight: 800; }
+  .screen-head .count { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .screen-intro { margin: 0 16px 10px; color: var(--muted); font-size: 15px; }
+  .list { background: var(--card); border-radius: 14px; overflow: hidden; }
+  .item + .item { border-top: 1px solid var(--line); }
+  .item-row { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; cursor: pointer; }
+  .check { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #C7C7CC; display: grid; place-items: center; margin-top: 1px; transition: background .15s, border-color .15s; cursor: pointer; background: none; padding: 0; }
+  .check svg { width: 14px; height: 14px; opacity: 0; stroke: #fff; }
+  .item.done .check { background: var(--green); border-color: var(--green); }
+  .item.done .check svg { opacity: 1; }
+  .item-main { flex: 1; min-width: 0; }
+  .item-title { font-weight: 600; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .item.done .item-title span.t { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+  .item-meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .chev { flex: none; color: #C7C7CC; transition: transform .2s; margin-top: 3px; }
+  .item.open .chev { transform: rotate(90deg); }
+  .item-body { display: none; padding: 0 16px 16px 54px; font-size: 15px; }
+  .item.open .item-body { display: block; }
+  .item-body h4 { margin: 12px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .02em; color: var(--muted); font-weight: 600; }
+  .item-body ol { margin: 0; padding-left: 20px; }
+  .item-body li { margin: 3px 0; }
+  .say { background: var(--blue-soft); border-radius: 12px; padding: 12px 14px; position: relative; }
+  .say p { margin: 0; }
+  .copy { margin-top: 8px; border: 0; background: none; color: var(--blue); font: 600 14px/1 inherit; padding: 4px 0; cursor: pointer; }
+  .help { font-size: 14px; color: var(--muted); }
+  .help b { color: var(--text); font-weight: 600; }
+  .admin { font: 700 10px/1 inherit; letter-spacing: .04em; text-transform: uppercase; color: #B45309; background: rgba(245,158,11,.14); padding: 4px 6px; border-radius: 5px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; display: none; }
+  .foot { margin-top: 32px; display: flex; gap: 16px; justify-content: center; }
+  .foot button { border: 0; background: none; color: var(--blue); font: 600 15px/1 inherit; cursor: pointer; }
+  .hidden { display: none !important; }
+  @media print {
+    .progress, .controls, .foot, .copy, .chev { display: none !important; }
+    body { background: #fff; color: #000; }
+    .item-body { display: block !important; }
+    .list, details.tips { break-inside: auto; }
+    .item { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Guion de tutoriales</h1>
+  <p class="lede">Redil Alabanza · un video cortito por función. Marca cada uno cuando lo grabes.</p>
+
+  <div class="progress">
+    <div class="progress-row"><strong id="p-text">0 de 0 grabados</strong><span id="p-pct" style="color:var(--muted)">0%</span></div>
+    <div class="bar"><span id="p-bar"></span></div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Mostrar">
+        <button data-filter="all" aria-pressed="true">Todos</button>
+        <button data-filter="todo" aria-pressed="false">Pendientes</button>
+        <button data-filter="done" aria-pressed="false">Grabados</button>
+      </div>
+      <input class="search" id="search" type="search" placeholder="Buscar función…" aria-label="Buscar función">
+    </div>
+  </div>
+
+  <p class="group-label">Antes de grabar</p>
+  <details class="tips">
+    <summary>Cómo grabar cada video</summary>
+    <ol>
+      <li>En la <b>Mac</b>, abre <b>Duplicación del iPhone</b> con la app ya instalada en el teléfono. Activa «No molestar» en los dos para que no salgan notificaciones.</li>
+      <li>Abre este guion en la <b>PC</b> o en otra pantalla, para leerlo mientras grabas.</li>
+      <li>Deja la app <b>en la pantalla de inicio de ese video</b> (dice «Empieza en»).</li>
+      <li>En <b>Openscreen</b> (logo verde), elige solo la ventana del iPhone y activa tu micrófono.</li>
+      <li>Graba <b>una función por video</b>, entre 15 y 45 segundos. Lee en voz alta el texto azul «Qué decir» mientras haces los pasos. Haz clic despacio, que se vea cada toque.</li>
+      <li>En el editor, ponlo en <b>9:16</b> (vertical) y deja el zoom suave.</li>
+      <li>Expórtalo en MP4 con su <b>código</b> como nombre, por ejemplo <code>REP-03.mp4</code>. Con ese código, después cada «?» de la app abre su video.</li>
+      <li>Usa canciones y eventos reales del equipo, pero no muestres teléfonos, correos ni datos personales de nadie.</li>
+    </ol>
+  </details>
+  <details class="tips">
+    <summary>Cuándo grabar de otra forma</summary>
+    <ol>
+      <li><b>Directo en el iPhone</b> (Centro de control → ⏺): lo que usa el micrófono del teléfono, como <code>CAN-09</code> y el afinador. También <code>PP-04</code>, si algún paso no se deja hacer desde la Mac.</li>
+      <li><b>En la PC con Openscreen</b>, en horizontal (16:9): lo que es de computador, como el calendario del mes o el modo Atril.</li>
+      <li><b>Si la duplicación no conecta:</b> abre la app en el navegador de la PC, con la ventana angosta como un teléfono, y grábala con Openscreen.</li>
+      <li><b>Antes de grabar todo</b>, haz una prueba con <code>PP-06</code> y revisa el zoom, tu voz y el sonido de la app.</li>
+    </ol>
+  </details>
+
+  <div id="screens"></div>
+  <p class="empty" id="empty">No hay funciones que coincidan.</p>
+
+  <div class="foot">
+    <button id="expand">Abrir todo</button>
+    <button id="print" onclick="window.print()">Imprimir</button>
+    <button id="reset">Desmarcar todo</button>
+  </div>
+</div>
+
+<script>
+const SCREENS = [
+  {
+    code: 'PP', name: 'Primeros pasos',
+    intro: 'Lo básico para que cualquiera empiece a usar la app sin perderse.',
+    items: [
+      { title: 'Crear tu cuenta', time: '40 s', start: 'Pantalla de inicio de sesión',
+        steps: ['Toca «Registrarse».', 'Escribe el código de registro que te dio el líder.', 'Llena nombre, fecha de nacimiento, WhatsApp e instrumento.', 'Sube una foto donde se vea tu cara y termina.'],
+        say: 'Para entrar a Redil necesitas el código que te da tu líder. Tocas Registrarse, escribes el código, tus datos y tu instrumento, subes una foto donde se vea bien tu cara, y listo.',
+        help: 'Junto al botón «Registrarse».' },
+      { title: 'Iniciar sesión y no volver a escribir la clave', time: '20 s', start: 'Pantalla de inicio de sesión',
+        steps: ['Escribe tu correo y contraseña.', 'Deja marcado «Mantener sesión iniciada».', 'Toca «Iniciar sesión».'],
+        say: 'Escribe tu correo y tu contraseña, deja marcado Mantener sesión iniciada, y la app te recordará la próxima vez.',
+        help: 'Al lado de «Mantener sesión iniciada».' },
+      { title: 'Olvidé mi contraseña', time: '20 s', start: 'Pantalla de inicio de sesión',
+        steps: ['Toca «¿Olvidaste tu contraseña?».', 'Escribe tu correo y envía.', 'Abre el correo que te llega y crea una nueva.'],
+        say: '¿Se te olvidó la clave? Toca Olvidaste tu contraseña, escribe tu correo y te llega un enlace para crear una nueva.' },
+      { title: 'Instalar la app en el celular', time: '40 s', start: 'Inicio › Para ti',
+        steps: ['En Inicio baja hasta «Para ti».', 'Toca «Instalar la app».', 'Sigue los pasos de tu teléfono (iPhone: Compartir › Agregar a inicio).', 'Muestra el ícono ya en la pantalla del teléfono.'],
+        say: 'Redil se instala como una app. En Inicio, en Para ti, toca Instalar la app y sigue los pasos. En iPhone es Compartir y luego Agregar a inicio. Así abre más rápido y te pueden llegar avisos.',
+        help: 'En la fila «Instalar la app».' },
+      { title: 'Moverte por la app', time: '30 s', start: 'Inicio',
+        steps: ['Muestra la barra de abajo: Inicio, Programación, Repertorio, Herramientas.', 'Toca cada pestaña.', 'Baja en una lista: la barra se esconde. Sube: vuelve.'],
+        say: 'Abajo tienes todo: Inicio, Programación, Repertorio y Herramientas. Cuando bajas en una lista la barra se esconde para darte espacio, y cuando subes aparece otra vez.' },
+      { title: 'Modo oscuro', time: '15 s', start: 'Inicio',
+        steps: ['Toca el ícono de luna arriba a la derecha.', 'Muestra la app en oscuro y vuelve a claro.'],
+        say: 'Con la luna de arriba cambias a modo oscuro, ideal para la noche o el escenario. Tócala otra vez para volver.',
+        help: 'Junto al ícono de luna.' },
+      { title: 'Ver otra vez el recorrido de bienvenida', time: '15 s', start: 'Inicio › Para ti',
+        steps: ['Baja a «Para ti».', 'Toca «Ayuda y recorrido».'],
+        say: 'Si quieres ver de nuevo el recorrido de bienvenida, en Para ti toca Ayuda y recorrido.' },
+    ],
+  },
+  {
+    code: 'INI', name: 'Inicio',
+    intro: 'Tu resumen del día: dónde sirves, cumpleaños y atajos.',
+    items: [
+      { title: 'Tus asignaciones', time: '30 s',
+        steps: ['Muestra «Tus asignaciones» y la cuenta regresiva (Hoy, Mañana, En 3 días).', 'Toca «Ver agenda».'],
+        say: 'Arriba ves los servicios donde estás asignado y cuántos días faltan. Con Ver agenda vas a toda la programación.',
+        help: 'Al lado del título «Tus asignaciones».' },
+      { title: 'Ensayar desde Inicio', time: '25 s',
+        steps: ['En una asignación con setlist, toca «Ensayar».', 'Muestra que se abre el ensayo con las canciones.'],
+        say: 'Cuando el setlist está listo, toca Ensayar y entras directo a las canciones de ese servicio.' },
+      { title: 'Crear el setlist desde Inicio', time: '35 s', admin: true,
+        steps: ['En una asignación sin canciones, toca «Crear setlist».', 'Elige canciones en Repertorio.', 'Toca «Guardar setlist».'],
+        say: 'Si eres líder y al servicio le faltan canciones, toca Crear setlist, eliges las canciones y guardas. Todo el equipo las verá al instante.' },
+      { title: 'Atajos de herramientas', time: '15 s',
+        steps: ['Muestra Metrónomo, Afinador y Calentamiento.', 'Toca «Ver todas».'],
+        say: 'Aquí tienes a mano el metrónomo, el afinador y el calentamiento. Ver todas te lleva a todas las herramientas.' },
+      { title: 'Cumpleaños del mes', time: '15 s',
+        steps: ['Muestra la sección Cumpleaños.', 'Toca «Ver todos» y señala el «Próximo».'],
+        say: 'No se te pasa ningún cumpleaños: aquí ves los del mes, y en Ver todos sale marcado el próximo.' },
+      { title: 'Eventos especiales', time: '15 s',
+        steps: ['Muestra la sección Eventos especiales cuando haya uno.'],
+        say: 'Cuando viene un evento especial, aparece aquí para que lo tengas presente.' },
+      { title: 'Podios de fin de año', time: '20 s',
+        steps: ['En diciembre baja hasta el final de Inicio.', 'Muestra «Quienes más sirvieron» y «Canciones más cantadas».'],
+        say: 'En diciembre, al final de Inicio, salen los podios del año: quienes más sirvieron y las canciones más cantadas.' },
+    ],
+  },
+  {
+    code: 'PROG', name: 'Programación',
+    intro: 'Todos los servicios, quién sirve y qué se canta.',
+    items: [
+      { title: 'Ver los próximos servicios', time: '25 s',
+        steps: ['Muestra las vistas «Próximos» y «Lista».', 'Señala la fecha, el tema y el equipo de una tarjeta.'],
+        say: 'En Programación ves todos los servicios. Próximos los muestra en tarjetas y Lista en forma compacta. Cada uno dice la fecha, el tema y quién sirve.',
+        help: 'Junto a las pestañas Próximos y Lista.' },
+      { title: 'Calendario del mes', time: '15 s', start: 'Programación en computador',
+        steps: ['En computador toca «Calendario».', 'Toca «Hoy».'],
+        say: 'En la computadora tienes también un calendario del mes, y Hoy te regresa al día actual.' },
+      { title: 'Abrir el detalle de un servicio', time: '30 s',
+        steps: ['Toca una tarjeta.', 'Muestra la pestaña Repertorio con los tonos.', 'Muestra la pestaña Equipo.'],
+        say: 'Toca un servicio para ver el detalle: las canciones con su tono y todo el equipo por grupos.' },
+      { title: 'Entrar a ensayar desde el servicio', time: '15 s',
+        steps: ['En el detalle, toca «Entrar a Modo Ensayo».'],
+        say: 'Desde el detalle, Entrar a Modo Ensayo te lleva a ensayar todas las canciones de ese día.' },
+      { title: 'Armar o editar el repertorio de un servicio', time: '40 s', admin: true,
+        steps: ['En el detalle toca «Armar repertorio».', 'Toca el + de cada canción que quieras.', 'Toca «Guardar setlist».'],
+        say: 'Si eres líder, toca Armar repertorio, marca las canciones con el más y guarda. Para cambiarlas después, Editar repertorio.' },
+      { title: 'Poner el tema de la predicación', time: '20 s', admin: true,
+        steps: ['Toca «…» en la tarjeta.', 'Toca «Editar tema».', 'Escribe tema y predicador, y guarda.'],
+        say: 'En los tres puntos del servicio, Editar tema, escribes el tema y quién predica. Así el equipo puede preparar las canciones.' },
+      { title: 'Crear un servicio nuevo', time: '45 s', admin: true,
+        steps: ['Toca «+» y «Nuevo servicio».', 'Pasa por Servicio, Detalles, Equipo, Repertorio y Revisar.', 'Toca «Guardar evento».'],
+        say: 'Con el más creas un servicio. Vas paso a paso: fecha y hora, detalles, el equipo, las canciones, revisas todo y guardas.',
+        help: 'Al lado del botón +.' },
+      { title: 'Asignar el equipo de un servicio', time: '40 s', admin: true, start: 'Gestionar evento › Equipo',
+        steps: ['Toca un puesto vacío y elige a la persona.', 'Usa «+» para sumar una voz.', 'Muestra «Cargar Equipo Base».'],
+        say: 'En el paso Equipo tocas cada puesto y eliges quién va. Con Cargar Equipo Base pones de una vez un equipo que ya armaste.' },
+      { title: 'Horarios del sábado y ensayo', time: '30 s', admin: true, start: 'Gestionar evento',
+        steps: ['En un sábado muestra los horarios de Ensayo y Culto.', 'En Detalles muestra «Día de ensayo» o «Sin ensayo».'],
+        say: 'Los sábados puedes poner la hora del ensayo y del culto. En Detalles eliges el día de ensayo, o marcas que no hay.' },
+      { title: 'Generar una serie de servicios', time: '40 s', admin: true,
+        steps: ['Toca «+» y «Generar serie».', 'Elige ministerio, día, hora y fechas.', 'Revisa las fechas y toca «Generar serie».'],
+        say: 'Para no crear los servicios uno por uno, Generar serie: eliges el día de la semana, la hora y hasta cuándo, y se crean todos.' },
+      { title: 'Cambiar o borrar un servicio', time: '25 s', admin: true,
+        steps: ['Toca «…» › «Gestionar» para cambiarlo.', 'Muestra «Eliminar» (no lo confirmes).'],
+        say: 'En los tres puntos, Gestionar te deja cambiar cualquier cosa del servicio, y Eliminar lo borra después de confirmar.' },
+    ],
+  },
+  {
+    code: 'REP', name: 'Repertorio',
+    intro: 'Todas las canciones: buscar, filtrar, escuchar y preparar.',
+    items: [
+      { title: 'Buscar una canción', time: '20 s',
+        steps: ['Escribe parte del nombre o del artista en el buscador.'],
+        say: 'Escribe el nombre de la canción o del artista y la lista se filtra mientras escribes.',
+        help: 'Dentro del buscador, a la derecha.' },
+      { title: 'Filtrar por voz, ritmo y tema', time: '35 s',
+        steps: ['Toca «Filtros».', 'Elige Voz (Hombre / Mujer), Categoría (Lenta / Rápida) y un Tema.', 'Toca «Aplicar filtros». Muestra «Restablecer».'],
+        say: 'En Filtros eliges el tipo de voz, si es lenta o rápida y el tema. Aplicas, y solo ves las que sirven. Restablecer quita todo.',
+        help: 'Al lado del botón Filtros.' },
+      { title: 'Buscar canciones por pasaje bíblico', time: '35 s',
+        steps: ['Toca «Pasaje bíblico».', 'Escribe por ejemplo «Salmo 23» o «Juan 3:16».', 'Muestra las canciones que aparecen y «Quitar filtro bíblico».'],
+        say: '¿El pastor predica de un pasaje? Escríbelo en Pasaje bíblico, por ejemplo Salmo 23, y te salen las canciones que hablan de eso.',
+        help: 'Al lado de «Pasaje bíblico».' },
+      { title: 'Escuchar todas o en aleatorio', time: '20 s',
+        steps: ['Toca «Reproducir todas».', 'Toca el ícono de aleatorio.'],
+        say: 'Reproducir todas pone la lista completa, y el botón de aleatorio la mezcla. Perfecto para conocer el repertorio.' },
+      { title: 'Metrónomo al tempo de la canción', time: '15 s',
+        steps: ['En una canción toca la pastilla del BPM.'],
+        say: 'Toca el número de BPM de una canción y el metrónomo arranca a ese tempo.' },
+      { title: 'Las opciones de una canción', time: '35 s',
+        steps: ['Toca «Más opciones» (los tres puntos).', 'Muestra tono, BPM y voz arriba.', 'Muestra Reproducir, Modo ensayo y Letra y acordes.'],
+        say: 'En los tres puntos de cada canción está todo: su tono, el BPM, y botones para escucharla, ensayarla o ver la letra con acordes.',
+        help: 'En el encabezado de la hoja de opciones.' },
+      { title: 'Escuchar las voces (guía, tercera, quinta)', time: '30 s',
+        steps: ['Toca «Voces».', 'Toca Voz guía, Tercera voz o Quinta voz.'],
+        say: 'En Voces puedes escuchar cada voz por separado: la guía, la tercera o la quinta. Así te aprendes tu parte.' },
+      { title: 'Ver la canción en YouTube, acordes o letra', time: '20 s',
+        steps: ['Toca «Ver en YouTube».', 'Vuelve y toca «Acordes» y «Letra».'],
+        say: 'Desde las opciones abres el video de YouTube, los acordes o la letra en un toque.' },
+      { title: 'Pasajes relacionados de una canción', time: '20 s',
+        steps: ['Abre «Más opciones».', 'Baja hasta «Pasajes relacionados» y toca uno.'],
+        say: 'Al final de las opciones ves los pasajes de la Biblia que tienen que ver con la canción. Tócalo y lo lees en Reina-Valera.' },
+      { title: 'Armar tu setlist personal', time: '35 s',
+        steps: ['Toca «+» en varias canciones.', 'Muestra la barra «Setlist · 3».', 'Toca «Copiar enlace».'],
+        say: 'Con el más armas tu propio setlist. Abajo ves cuántas llevas, y Copiar enlace te da un link para compartirlo y ensayarlo.',
+        help: 'En la barra «Setlist» de abajo.' },
+      { title: 'El arbolito de Navidad', time: '10 s', start: 'Repertorio en noviembre o diciembre',
+        steps: ['Muestra el arbolito en Repertorio.'],
+        say: 'Del primero de noviembre a mitad de enero, Repertorio se pone navideño.' },
+    ],
+  },
+  {
+    code: 'PLAY', name: 'Reproductor',
+    intro: 'El reproductor de abajo y su pantalla completa.',
+    items: [
+      { title: 'El mini reproductor', time: '30 s', start: 'Repertorio con una canción sonando',
+        steps: ['Pon una canción.', 'Muestra pausa, anterior, siguiente y volumen.', 'Cambia de pestaña: sigue sonando.'],
+        say: 'Cuando suena una canción, abajo aparece el reproductor. Puedes pausar, pasar de canción y bajar el volumen, y sigue sonando aunque cambies de pantalla.',
+        help: 'Dentro del mini reproductor.' },
+      { title: 'Repetir y aleatorio', time: '15 s',
+        steps: ['Toca Repetir una vez (lista) y otra vez (una canción).', 'Toca Aleatorio.'],
+        say: 'Repetir repite la lista, y si lo tocas otra vez repite solo esa canción. Aleatorio mezcla el orden.' },
+      { title: 'Abrir el reproductor grande', time: '15 s',
+        steps: ['Toca «Expandir reproductor».'],
+        say: 'Toca el reproductor y se abre en grande, con todo lo de la canción.' },
+      { title: 'Repetir un pedazo (A-B)', time: '35 s', start: 'Reproductor grande',
+        steps: ['Marca el inicio y el final con los corchetes.', 'Escucha cómo se repite.', 'Toca «Limpiar».'],
+        say: 'Para practicar una parte difícil, marca dónde empieza y dónde termina, y se repite sola. Limpiar lo quita.' },
+      { title: 'Saltar y repetir secciones', time: '25 s', start: 'Reproductor grande',
+        steps: ['Toca «Siguiente» y «Anterior».', 'Toca «Loop sección».'],
+        say: 'Con Anterior y Siguiente saltas de sección en sección, y Loop sección repite la que está sonando.' },
+      { title: 'Karaoke: letra y mapa', time: '25 s', start: 'Reproductor grande',
+        steps: ['Abre «Karaoke».', 'Muestra «Letra» siguiendo la canción.', 'Cambia a «Mapa».'],
+        say: 'En Karaoke la letra va avanzando con la canción, y en Mapa ves todas las secciones para saber dónde vas.' },
+    ],
+  },
+  {
+    code: 'ENS', name: 'Modo ensayo: el setlist',
+    intro: 'La lista de canciones de un servicio, lista para ensayar.',
+    items: [
+      { title: 'Entrar al setlist de ensayo', time: '20 s', start: 'Programación › un servicio',
+        steps: ['Abre un servicio y toca «Entrar a Modo Ensayo».', 'Muestra el título, el predicador y las canciones.'],
+        say: 'Este es el setlist del servicio: el tema, quién predica y las canciones en orden.',
+        help: 'Junto a «Setlist de ensayo».' },
+      { title: 'Reproducir todo el setlist', time: '20 s',
+        steps: ['Toca «Reproducir todo».', 'Muestra «Detener reproducción».'],
+        say: 'Reproducir todo pone las canciones una detrás de otra, como en el servicio.' },
+      { title: 'Abrir una canción para ensayar', time: '20 s',
+        steps: ['Toca una canción.', 'Muestra los botones Voces, Acordes, Ensayar e Imprimir.'],
+        say: 'Toca una canción para ensayarla, o usa sus botones para ver las voces, los acordes o imprimirla.' },
+      { title: 'Imprimir todo el setlist', time: '35 s',
+        steps: ['Toca «Imprimir todo».', 'Elige Letras y acordes o Solo letras.', 'Ajusta tono y capo y toca «Generar PDF».'],
+        say: 'Imprimir todo te arma un solo PDF con todas las canciones. Eliges si va con acordes y el tono de cada una.' },
+      { title: 'Cambiar el orden y poner una oración', time: '40 s', admin: true,
+        steps: ['Toca «Ordenar» y mueve con las flechas.', 'Toca «Insertar oración», escribe y toca «Insertar».', 'Toca «Listo».'],
+        say: 'Los líderes pueden cambiar el orden con Ordenar, y meter un momento de oración entre canciones con Insertar oración.' },
+      { title: 'Asignar las voces', time: '40 s', admin: true,
+        steps: ['Toca «Voces» en una canción.', 'Asigna quién canta Voz guía, Tercera y Quinta.', 'Muestra «Tu voz» y «Escuchar».'],
+        say: 'En Voces el líder asigna quién canta cada voz. Cada cantante ve Tu voz y la puede escuchar.' },
+      { title: 'Conectarse al director', time: '30 s',
+        steps: ['Toca «Conectar al Director».', 'Muestra cómo tu pantalla sigue al director.', 'Toca «Dejar de recibir live».'],
+        say: 'Con Conectar al Director tu pantalla va sola a la sección que está marcando el director. Ideal en el ensayo y en vivo.',
+        help: 'En la barra «En vivo» de abajo.' },
+      { title: 'Ser el director (Modo live)', time: '40 s', admin: true,
+        steps: ['Toca «Modo live».', 'Toca «Tomar LIVE».', 'Cambia de sección y muestra que todos la reciben.'],
+        say: 'Quien dirige toca Modo live y Tomar LIVE. Desde ahí, cada sección que marque le llega a todo el equipo.' },
+      { title: 'Compartir un setlist personal', time: '15 s', start: 'Setlist personal abierto',
+        steps: ['Toca «Compartir».'],
+        say: 'Si es un setlist tuyo, con Compartir le mandas el enlace a quien quieras.' },
+    ],
+  },
+  {
+    code: 'CAN', name: 'Modo ensayo: la canción',
+    intro: 'Ensayar una canción con letra, acordes, tu parte y la mezcla.',
+    items: [
+      { title: 'Moverte por las secciones', time: '30 s',
+        steps: ['Toca los chips de sección (Coro, Puente…).', 'Usa Sección anterior / siguiente.'],
+        say: 'La canción viene por secciones. Toca Coro, Puente o la que quieras para ir directo, o usa las flechas.',
+        help: 'Junto a los chips de sección.' },
+      { title: 'Repetir una sección', time: '20 s',
+        steps: ['Toca «Repetir esta sección».', 'Tócalo otra vez para repetir toda la canción.'],
+        say: 'Repetir esta sección la deja sonando una y otra vez para que la practiques.' },
+      { title: 'Reproducir el ensayo', time: '15 s',
+        steps: ['Toca play y mueve la barra.'],
+        say: 'Con play suena la canción, y con la barra te mueves a cualquier momento.' },
+      { title: 'Pasar a la siguiente canción', time: '15 s',
+        steps: ['Abre «Canciones del ensayo».', 'Usa Canción anterior / siguiente.'],
+        say: 'Sin salir, pasas a la siguiente canción del ensayo o eliges otra de la lista.' },
+      { title: 'Cambiar el tono', time: '30 s',
+        steps: ['Toca «…» arriba a la derecha para abrir Opciones.', 'Cambia la Tonalidad.', 'Señala Orig y Evento.'],
+        say: 'En Opciones cambias el tono y los acordes se transportan solos. Se guarda para este domingo.',
+        help: 'Al lado de «Tonalidad».' },
+      { title: 'Sostenidos o bemoles', time: '15 s', start: 'Opciones',
+        steps: ['Cambia «Ver acordes en» entre Sostenidos y Bemoles.'],
+        say: '¿Prefieres leer bemoles en vez de sostenidos? Cámbialo aquí.' },
+      { title: 'Capo sugerido', time: '20 s', start: 'Opciones',
+        steps: ['Pon un capo.', 'Señala el sugerido.'],
+        say: 'Si tocas guitarra, pon el capo y los acordes cambian a formas fáciles. La app te sugiere el mejor traste.' },
+      { title: 'Ver cómo se toca un acorde', time: '25 s', start: 'Opciones',
+        steps: ['Activa «Mostrar al tocar».', 'Toca un acorde de la letra.'],
+        say: 'Activa Mostrar al tocar y, cuando tocas un acorde en la letra, te sale cómo se pone en guitarra o en piano.' },
+      { title: 'Seguir tu voz', time: '25 s', start: 'Opciones',
+        steps: ['Activa «Seguir voz» y permite el micrófono.', 'Canta: la letra se va marcando.'],
+        say: 'Con Seguir voz la app te escucha y va marcando la letra mientras cantas.' },
+      { title: 'Letra más grande y modo atril', time: '25 s', start: 'Opciones',
+        steps: ['En Tamaño de texto toca las tres A: Normal, Grande y Enorme.', 'En pantalla grande prueba «Atril».'],
+        say: 'Con las tres A eliges el tamaño de la letra: normal, grande o enorme para leer de lejos. En tablet o computador, Atril te muestra dos páginas y pasa solo.' },
+      { title: 'Tu parte en la mezcla', time: '40 s', start: 'Canción con secuencia',
+        steps: ['Toca «Elegir tu parte».', 'Prueba Subir, Aislar y Mutear.'],
+        say: 'Si la canción tiene secuencia, elige tu instrumento. Puedes subirlo, escucharlo solo, o quitarlo para tocarlo tú encima.',
+        help: 'En el panel «Tu parte y mezcla».' },
+      { title: 'Ajustar la mezcla y la guía', time: '30 s', start: 'Tu parte y mezcla',
+        steps: ['Mueve el volumen de algunas pistas.', 'Enciende la Guía.', 'Toca «Restablecer mezcla».'],
+        say: 'Sube o baja cada pista a tu gusto, y enciende la guía para escuchar los avisos de cada sección.' },
+      { title: 'Pad ambiental', time: '20 s',
+        steps: ['Enciende el Pad ambiental.', 'Ajusta su volumen.'],
+        say: 'El pad es un fondo suave en el tono de la canción. Ideal para orar o hacer transiciones.' },
+      { title: 'Qué ver de la canción (tipo de cifrado)', time: '30 s', start: 'Opciones',
+        steps: ['Abre el desplegable «Tipo de cifrado».', 'Prueba Acordes y letra, Solo letra, Mapa y Solo acordes.'],
+        say: 'En Tipo de cifrado eliges qué ver: acordes y letra, solo la letra si cantas, solo los acordes si tocas, o el mapa con las secciones para tener la canción entera de un vistazo.',
+        help: 'Junto a «Tipo de cifrado».' },
+      { title: 'Acordes en grados, números o Do-Re-Mi', time: '30 s', start: 'Opciones',
+        steps: ['Abre el desplegable «Visualización de acordes».', 'Cambia entre Acordes, Grados, Números y Do-Re-Mi.', 'Cambia el tono y muestra que los grados no cambian.'],
+        say: 'En Visualización de acordes puedes leer los acordes como grados, en números o en Do-Re-Mi. Se calculan con el tono en que estás viendo la canción, así que sirven aunque cambies de tono.',
+        help: 'Junto a «Visualización de acordes».' },
+      { title: 'Anotar en la hoja con el lápiz', time: '35 s',
+        steps: ['Toca el lápiz junto a «…».', 'Escribe una nota con el lápiz rojo, azul o verde.', 'Toca el botón azul ✓ (Listo) y muestra el punto azul en el lápiz.'],
+        say: 'Con el lápiz escribes sobre la hoja, como en papel: una entrada, un corte o una dinámica. Al tocar Listo queda guardada en tu teléfono, y el puntito azul te avisa que esa canción tiene notas.',
+        help: 'Junto al lápiz de arriba.' },
+      { title: 'Resaltar, borrar y deshacer notas', time: '30 s', start: 'Lápiz activado',
+        steps: ['Toca el resaltador y marca una línea.', 'Usa el borrador y «Deshacer».', 'Toca la papelera y otra vez en «¿Borrar todo?».'],
+        say: 'Con el resaltador marcas lo importante, con el borrador quitas un trazo y con deshacer vuelves atrás. Para borrar todo toca la papelera y otra vez cuando diga Borrar todo. Las notas se guardan por canción, por tipo de cifrado y por tamaño de letra.' },
+    ],
+  },
+  {
+    code: 'LIVE', name: 'Live Director (multitrack)',
+    intro: 'Las secuencias por pistas para el ensayo y el servicio.',
+    items: [
+      { title: 'Abrir el multitrack', time: '20 s', start: 'Repertorio',
+        steps: ['En una canción toca «Multitrack».', 'Muestra las pistas.'],
+        say: 'El botón Multitrack abre la canción separada por pistas: batería, bajo, teclados y más.',
+        help: 'Arriba, junto al nombre de la canción.' },
+      { title: 'Reproducir y mezclar', time: '30 s',
+        steps: ['Toca Reproducir (o la barra espaciadora).', 'Mueve los volúmenes de cada pista y el Master.'],
+        say: 'Dale play y mueve el volumen de cada pista. El Master sube o baja todo.' },
+      { title: 'Agrupar pistas', time: '25 s',
+        steps: ['Toca «Grupos».', 'Muestra «Configurar grupos».'],
+        say: 'Con Grupos manejas varias pistas a la vez, por ejemplo todas las voces juntas.' },
+      { title: 'Saltar entre secciones', time: '30 s',
+        steps: ['Usa Sección anterior / siguiente.', 'Toca «Repetir sección una vez».'],
+        say: 'Salta de sección en sección, o repite una vez la que está sonando sin parar la música.' },
+      { title: 'Armar un salto', time: '30 s',
+        steps: ['Toca «Armar salto» y elige la sección.', 'Muestra que salta al terminar la sección actual.'],
+        say: 'Armar salto deja listo el cambio: cuando termine la sección actual, la música pasa sola a la que elegiste.' },
+      { title: 'Click, guía y pad', time: '30 s',
+        steps: ['Enciende el Metrónomo.', 'Elige el tipo de Guía.', 'Enciende el Pad.'],
+        say: 'Aquí enciendes el click para los músicos, la guía que avisa cada sección y el pad de fondo.' },
+      { title: 'Cambiar el tono para el evento', time: '25 s',
+        steps: ['Toca «Cambiar tono».', 'Toca «Guardar en este evento».', 'Muestra «Restaurar original».'],
+        say: 'Cambias el tono de toda la secuencia y lo guardas solo para este evento. Restaurar original lo deja como estaba.' },
+      { title: 'Nivel y salida de audio', time: '25 s',
+        steps: ['Ajusta «Nivel de esta canción».', 'Abre «Salida de audio».'],
+        say: 'Nivel de esta canción iguala el volumen entre canciones, y Salida de audio elige por dónde sale el sonido.' },
+      { title: 'Pasar a la siguiente canción', time: '20 s',
+        steps: ['Toca «Siguiente canción».', 'Muestra «Transición entre canciones».'],
+        say: 'Con Siguiente canción pasas a la que sigue, y puedes elegir cómo es la transición.' },
+      { title: 'Editar las secciones', time: '35 s', admin: true,
+        steps: ['Toca «Editar secciones».', 'Mueve el inicio de una sección.'],
+        say: 'Si una sección no empieza donde debe, con Editar secciones la acomodas.' },
+      { title: 'Subir y administrar stems', time: '35 s', admin: true,
+        steps: ['Toca «Administrar stems».', 'Muestra subir, borrar y convertir.'],
+        say: 'En Administrar stems subes las pistas de la canción, borras las que no sirven o las conviertes.' },
+    ],
+  },
+  {
+    code: 'MON', name: 'Monitor del escenario',
+    intro: 'La pantalla para el piso del escenario.',
+    items: [
+      { title: 'Abrir el monitor', time: '20 s', start: 'Modo ensayo: el setlist',
+        steps: ['Toca el ícono de monitor en la barra «En vivo».', 'Muestra «Esperando sincronización».'],
+        say: 'El monitor se abre en otra pantalla, como un televisor en el piso, y sigue al director.',
+        help: 'Junto al ícono de monitor.' },
+      { title: 'Lo que muestra el monitor', time: '25 s',
+        steps: ['Muestra la sección actual y «Sigue».', 'Muévete con las flechas del teclado.'],
+        say: 'Muestra la sección que va y la que sigue, con letra y acordes. Con las flechas del teclado te mueves.' },
+      { title: 'Ajustar el monitor', time: '30 s',
+        steps: ['Abre «Configuración».', 'Cambia el tamaño y apaga o enciende Acordes y Countdown.', 'Prueba Tono y Capo personal.'],
+        say: 'En Configuración eliges el tamaño, qué se ve, y hasta tu propio tono o capo sin cambiárselo a nadie.' },
+    ],
+  },
+  {
+    code: 'MET', name: 'Metrónomo',
+    items: [
+      { title: 'Poner el tempo', time: '25 s', start: 'Herramientas › Metrónomo',
+        steps: ['Gira el dial.', 'Usa «Tap» tocando al ritmo.', 'Toca Reproducir.'],
+        say: 'Gira el dial para el tempo, o toca Tap al ritmo de la canción y lo calcula solo.',
+        help: 'Al lado del dial.' },
+      { title: 'Compás y subdivisión', time: '20 s', start: 'Herramientas › Metrónomo',
+        steps: ['Elige 3/4 o 6/8.', 'Cambia entre Negra y Corchea.'],
+        say: 'Elige el compás de la canción y si quieres escuchar negras o corcheas.' },
+      { title: 'Tempos del próximo setlist', time: '20 s', start: 'Herramientas › Metrónomo',
+        steps: ['Muestra «Del setlist del…».', 'Toca «Usar» en una canción.'],
+        say: 'Abajo tienes las canciones de tu próximo servicio. Toca Usar y el metrónomo se pone a su tempo.' },
+    ],
+  },
+  {
+    code: 'AFI', name: 'Afinador',
+    items: [
+      { title: 'Afinar la guitarra', time: '35 s', start: 'Herramientas › Afinador',
+        steps: ['Toca «Iniciar afinador» y permite el micrófono.', 'Toca una cuerda y sigue Sube / Baja hasta «Afinado».'],
+        say: 'Toca Iniciar, tocas una cuerda y la app te dice si subir o bajar hasta que diga afinado.',
+        help: 'Junto a «Iniciar afinador».' },
+      { title: 'Afinaciones: medio tono, Drop D, Drop C', time: '20 s', start: 'Herramientas › Afinador',
+        steps: ['Abre «Afinación».', 'Elige Medio tono abajo o Drop D.'],
+        say: 'Si tocas en otra afinación, elígela aquí: medio tono abajo, Drop D o Drop C.' },
+      { title: 'Afinar tu voz', time: '30 s', start: 'Herramientas › Afinador',
+        steps: ['Cambia a «Voz».', 'Elige la escala.', 'Canta y muestra «En la escala».'],
+        say: 'En modo Voz cantas y te dice si tu nota está dentro de la escala de la canción.' },
+    ],
+  },
+  {
+    code: 'CAL', name: 'Calentamiento vocal',
+    items: [
+      { title: 'Elegir tu tipo de voz', time: '20 s', start: 'Herramientas › Calentamiento',
+        steps: ['Elige Soprano, Contralto, Tenor o Bajo.'],
+        say: 'Primero elige tu voz, así los ejercicios empiezan en las notas que te quedan cómodas.',
+        help: 'Junto a «Tu voz».' },
+      { title: 'Hacer una rutina', time: '30 s', start: 'Herramientas › Calentamiento',
+        steps: ['Elige Rápida, Antes del ensayo o Completa.', 'Toca «Empezar rutina».'],
+        say: 'Elige una rutina según el tiempo que tengas y toca Empezar. Te lleva ejercicio por ejercicio.' },
+      { title: 'Buscar un ejercicio', time: '25 s', start: 'Herramientas › Calentamiento',
+        steps: ['Escribe en «Buscar ejercicio» o toca una categoría.', 'Dale play.'],
+        say: 'Busca un ejercicio por nombre o por categoría y practícalo solo.' },
+      { title: 'Piano para practicar', time: '20 s', start: 'Herramientas › Calentamiento',
+        steps: ['Toca teclas del piano.'],
+        say: 'Abajo hay un piano: toca una tecla para sacar la nota y afinar tu voz.' },
+    ],
+  },
+  {
+    code: 'CAPO', name: 'Capotraste',
+    items: [
+      { title: 'Calcular el capo', time: '35 s', start: 'Herramientas › Capotraste',
+        steps: ['Elige el tono original.', 'Sube o baja el capo.', 'Señala «Tocas en forma de» y «Suena».'],
+        say: 'Elige el tono de la canción y mueve el capo: ves qué formas tocas y en qué tono suena.',
+        help: 'Junto a «Tono original de la canción».' },
+      { title: 'Posiciones cómodas', time: '20 s', start: 'Herramientas › Capotraste',
+        steps: ['Muestra «Posiciones cómodas» y la recomendada.'],
+        say: 'La app te dice qué trastes te dejan las formas más fáciles, y marca la recomendada.' },
+    ],
+  },
+  {
+    code: 'ACO', name: 'Biblioteca de acordes',
+    items: [
+      { title: 'Ver un acorde en guitarra', time: '30 s', start: 'Herramientas › Biblioteca de acordes',
+        steps: ['Elige Guitarra.', 'Elige Nota y Tipo (por ejemplo G y Mayor).', 'Muestra el mástil.'],
+        say: 'Elige la nota y el tipo, y ves el acorde en el mástil: dónde va cada dedo y qué cuerdas no se tocan.',
+        help: 'Junto a «Escuchar».' },
+      { title: 'Escuchar el acorde', time: '20 s',
+        steps: ['Toca «Escuchar».', 'Toca una cuerda sola.'],
+        say: 'Escuchar te rasguea el acorde, y si tocas una cuerda suena sola.' },
+      { title: 'Ver un acorde en piano', time: '25 s',
+        steps: ['Cambia a Piano.', 'Toca «Escuchar» y algunas teclas.'],
+        say: 'En Piano se marcan en azul las teclas del acorde. Toca cualquier tecla para oírla.' },
+      { title: 'Acordes con bajo y escribirlos', time: '30 s',
+        steps: ['Elige un bajo (por ejemplo /F#).', 'Escribe «Gmaj9» en el buscador y toca Ver.'],
+        say: '¿Un acorde con bajo como D sobre F sostenido? Elígelo en Bajo, o escríbelo en el buscador.' },
+      { title: 'Otras formas y los acordes del tono', time: '30 s',
+        steps: ['Toca Cejilla o Traste para otra forma.', 'Muestra «Tono de…» y toca uno.', 'Baja a «Todas las formas».'],
+        say: 'Cada acorde tiene varias formas. Y abajo ves los acordes que más se usan en ese tono.' },
+    ],
+  },
+  {
+    code: 'IMP', name: 'Imprimir una canción',
+    items: [
+      { title: 'Preparar la hoja', time: '35 s', start: 'Repertorio › Imprimir',
+        steps: ['Toca «Imprimir» en una canción.', 'Elige el Contenido.', 'Ajusta Columnas y Páginas.'],
+        say: 'En Imprimir eliges si la hoja lleva acordes y letra o solo una de las dos, y cuántas columnas y páginas.',
+        help: 'Junto al título «Imprimir».' },
+      { title: 'Tono y capo en la hoja', time: '20 s', start: 'Imprimir',
+        steps: ['Abre Transponer y elige un tono.', 'Abre Capo.'],
+        say: 'Imprime en el tono que vas a tocar, con capo si lo necesitas.' },
+      { title: 'Notas personales', time: '25 s', start: 'Imprimir',
+        steps: ['Abre «Notas personales» y escribe una nota.'],
+        say: 'Escribe tus notas, por ejemplo cuándo entras. Solo las ves tú y salen en tu PDF.' },
+      { title: 'Generar el PDF', time: '25 s', start: 'Imprimir',
+        steps: ['Toca «Generar PDF».', 'Muestra la barra de progreso y compártelo.'],
+        say: 'Generar PDF te arma la hoja lista para imprimir o mandar por WhatsApp.' },
+      { title: 'Letra para ProPresenter', time: '20 s', start: 'Imprimir',
+        steps: ['Elige las líneas por diapositiva.', 'Toca «Descargar letra (.txt)».'],
+        say: 'Para el equipo de proyección: descarga la letra sin acordes, lista para ProPresenter.' },
+    ],
+  },
+  {
+    code: 'STEM', name: 'Conversor de stems',
+    items: [
+      { title: 'Convertir stems', time: '40 s', start: 'Herramientas › Conversor de stems',
+        steps: ['Arrastra las pistas.', 'Revisa la Clasificación.', 'Toca «Convertir» y «Descargar ZIP».'],
+        say: 'Arrastra las pistas de la canción, la app las ordena y las convierte. Al final descargas todo en un ZIP.',
+        help: 'En la zona «Arrastra tus stems aquí».' },
+      { title: 'Cambiar el tono de los stems', time: '25 s', start: 'Conversor de stems',
+        steps: ['Toca «Detectar tono original».', 'Sube o baja semitonos.'],
+        say: 'Puedes cambiar el tono de todas las pistas antes de convertirlas.' },
+    ],
+  },
+  {
+    code: 'HIST', name: 'Servicios pasados',
+    items: [
+      { title: 'Qué se cantó y quién sirvió', time: '30 s', start: 'Herramientas › Servicios pasados',
+        steps: ['Abre un servicio de la lista.', 'Muestra «Se cantó» y «Quién sirvió».', 'Toca «Ver servicio».'],
+        say: 'Aquí ves los servicios anteriores: qué canciones se cantaron y quién sirvió.',
+        help: 'Junto a las pestañas.' },
+      { title: 'Las canciones más repetidas', time: '25 s', start: 'Servicios pasados',
+        steps: ['Toca «Más repetidas».', 'Abre una canción y muestra «Última vez».'],
+        say: 'En Más repetidas sabes qué canciones se cantan mucho y cuándo fue la última vez. Así no se repiten de más.' },
+    ],
+  },
+  {
+    code: 'PERF', name: 'Tu perfil y tus ausencias',
+    items: [
+      { title: 'Cambiar tu foto', time: '25 s', start: 'Perfil',
+        steps: ['Toca tu foto en Inicio.', 'Toca «Cambiar foto», ajústala y «Guardar foto».'],
+        say: 'Toca tu foto, Cambiar foto, la acomodas y guardas. Que se vea bien tu cara.',
+        help: 'Junto a «Cambiar foto».' },
+      { title: 'Tus datos, voz e instrumentos', time: '30 s', start: 'Perfil',
+        steps: ['Muestra Datos y «Guardar cambios».', 'En Voz, toca «Cambiar voz».', 'En Instrumentos, toca «Editar».'],
+        say: 'Mantén al día tus datos, tu tipo de voz y los instrumentos que tocas. Así el líder te asigna mejor.' },
+      { title: 'Marcar tus ausencias', time: '35 s', start: 'Perfil › Agenda',
+        steps: ['Toca «Nueva ausencia».', 'Elige Desde y Hasta y escribe el motivo.', 'Toca «Bloquear fechas».'],
+        say: '¿Vas a viajar? En Agenda, Nueva ausencia, eliges las fechas y las bloqueas. Así nadie te asigna esos días.',
+        help: 'Junto a «Mis ausencias».' },
+      { title: 'Conectar tu calendario', time: '25 s', start: 'Perfil › Agenda',
+        steps: ['Toca «Conectar calendario».', 'Muestra los servicios en Google Calendar.'],
+        say: 'Conecta tu Google Calendar y tus servicios aparecen solos en tu calendario.' },
+      { title: 'Activar los avisos', time: '30 s', start: 'Perfil › Cuenta',
+        steps: ['En Notificaciones toca «Activar».', 'Acepta el permiso.'],
+        say: 'Activa las notificaciones para enterarte cuando te asignan o hay cambios. En iPhone primero instala la app.' },
+      { title: 'Cambiar contraseña o cerrar sesión', time: '15 s', start: 'Perfil › Cuenta',
+        steps: ['Muestra «Cambiar contraseña» y «Cerrar sesión».'],
+        say: 'Cambiar contraseña te manda un enlace al correo, y Cerrar sesión te saca de la app.' },
+    ],
+  },
+  {
+    code: 'EQ', name: 'Equipo',
+    intro: 'Solo para líderes y administradores.',
+    items: [
+      { title: 'Ver al equipo', time: '20 s', admin: true, start: 'Equipo',
+        steps: ['Muestra las tarjetas con foto y roles.', 'Señala el botón de llamar.'],
+        say: 'En Equipo ves a todos con su foto y sus roles, y los puedes llamar en un toque.',
+        help: 'Junto al título «Equipo».' },
+      { title: 'Gestionar a un músico', time: '40 s', admin: true, start: 'Equipo',
+        steps: ['Toca «Gestionar».', 'Pasa por Ministerio, Liderazgo, Roles y Voz.', 'Toca «Guardar cambios».'],
+        say: 'Con Gestionar defines dónde sirve cada persona, si lidera, sus roles y su voz.' },
+      { title: 'Añadir un músico', time: '25 s', admin: true, start: 'Equipo',
+        steps: ['Toca «Añadir Músico».', 'Llena nombre, correo y celular.', 'Toca «Registrar».'],
+        say: 'Añadir Músico registra a alguien nuevo con su nombre, correo y celular.' },
+      { title: 'Retirar a alguien del equipo', time: '25 s', admin: true, start: 'Equipo',
+        steps: ['Toca la papelera.', 'Muestra «Retirar del equipo» (no lo confirmes).'],
+        say: 'Retirar del equipo oculta a la persona y la quita de los próximos servicios, sin borrar su historia.' },
+      { title: 'Crear equipos base', time: '40 s', admin: true, start: 'Equipo › Mis Equipos',
+        steps: ['Toca «Crear equipo».', 'Ponle nombre y llena los puestos.', 'Toca «Guardar equipo».'],
+        say: 'Arma equipos fijos, como Equipo A o Equipo B. Después los cargas en un servicio de un solo toque.' },
+    ],
+  },
+  {
+    code: 'EST', name: 'Estadísticas',
+    intro: 'Solo para líderes y administradores.',
+    items: [
+      { title: 'Lo que falta para estar listos', time: '30 s', admin: true, start: 'Estadísticas',
+        steps: ['Muestra «Para estar listos» y «Por completar».', 'Toca uno.'],
+        say: 'Aquí ves qué falta: servicios sin equipo o sin canciones y perfiles incompletos.',
+        help: 'Junto a «Para estar listos».' },
+      { title: 'Ausencias que chocan', time: '20 s', admin: true, start: 'Estadísticas › Equipo',
+        steps: ['Muestra «Ausencias que chocan con un servicio».'],
+        say: 'Te avisa si alguien está asignado un día que marcó como ausente.' },
+      { title: 'Quién sirve más y canciones repetidas', time: '30 s', admin: true, start: 'Estadísticas',
+        steps: ['Cambia el periodo.', 'Muestra «Quién sirve más» y «Repetidas muy seguido».'],
+        say: 'Elige un periodo y mira quién está sirviendo mucho y qué canciones se repiten demasiado.' },
+    ],
+  },
+  {
+    code: 'CONF', name: 'Configuración y administración',
+    intro: 'Solo para líderes y administradores.',
+    items: [
+      { title: 'Agregar o editar una canción', time: '45 s', admin: true, start: 'Configuración › Repertorio',
+        steps: ['Toca «Gestionar repertorio general».', 'Toca «Nueva canción».', 'Pasa por los pasos: datos, organización y material.'],
+        say: 'Para subir una canción: Nueva canción, le pones nombre, cantante y MP3, el tono y el BPM, el tema y los enlaces. Paso a paso.',
+        help: 'Junto a «Nueva canción».' },
+      { title: 'Pasajes de una canción', time: '25 s', admin: true, start: 'Editar canción › Organización',
+        steps: ['En Organización escribe los pasajes relacionados.'],
+        say: 'En Organización pones los pasajes de la Biblia de la canción. Así salen al buscar por pasaje.' },
+      { title: 'Importar acordes con IA', time: '40 s', admin: true, start: 'Administración › Importar ChordPro',
+        steps: ['Elige una canción sin ChordPro.', 'Pega una foto o PDF de los acordes.', 'Revisa el borrador y guarda.'],
+        say: 'Pega una foto de los acordes y la app los convierte en texto. Lo revisas y guardas.' },
+      { title: 'Mandar un aviso al equipo', time: '40 s', admin: true, start: 'Configuración › Alertas',
+        steps: ['Escribe título y mensaje.', 'Elige el canal: correo o push.', 'Revisa (no lo envíes en el video).'],
+        say: 'En Alertas escribes un mensaje para todo el equipo y eliges si llega por correo o como notificación.' },
+    ],
+  },
+];
+
+
+const STORE = 'redil-tutoriales-v1';
+const state = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })();
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {} };
+let filter = 'all';
+let query = '';
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+const CHEV = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
+
+function render() {
+  const root = document.getElementById('screens');
+  root.innerHTML = SCREENS.map((screen) => `
+    <section class="screen" data-screen="${screen.code}">
+      <div class="screen-head"><h2>${esc(screen.name)}</h2><span class="count" data-count></span></div>
+      ${screen.intro ? `<p class="screen-intro">${esc(screen.intro)}</p>` : ''}
+      <div class="list">
+        ${screen.items.map((item, index) => {
+          const id = `${screen.code}-${String(index + 1).padStart(2, '0')}`;
+          return `
+          <div class="item${state[id] ? ' done' : ''}" data-id="${id}" data-text="${esc((item.title + ' ' + item.say + ' ' + screen.name).toLowerCase())}">
+            <div class="item-row">
+              <button class="check" aria-label="Marcar ${esc(item.title)} como grabado" aria-pressed="${Boolean(state[id])}">${CHECK}</button>
+              <div class="item-main">
+                <div class="item-title"><span class="t">${esc(item.title)}</span>${item.admin ? '<span class="admin">Admin</span>' : ''}</div>
+                <div class="item-meta"><span class="code">${id}</span> · ${item.time || '30 s'} · Empieza en ${esc(item.start || screen.name)}</div>
+              </div>
+              <span class="chev">${CHEV}</span>
+            </div>
+            <div class="item-body">
+              <h4>Qué mostrar</h4>
+              <ol>${item.steps.map((step) => `<li>${esc(step)}</li>`).join('')}</ol>
+              <h4>Qué decir</h4>
+              <div class="say"><p>${esc(item.say)}</p></div>
+              <button class="copy" data-copy="${esc(item.say)}">Copiar texto</button>
+              ${item.help ? `<h4>Dónde va el «?»</h4><p class="help">${esc(item.help)}</p>` : ''}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </section>`).join('');
+  refresh();
+}
+
+function refresh() {
+  const items = [...document.querySelectorAll('.item')];
+  const done = items.filter((el) => state[el.dataset.id]).length;
+  document.getElementById('p-text').textContent = `${done} de ${items.length} grabados`;
+  const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+  document.getElementById('p-pct').textContent = `${pct}%`;
+  document.getElementById('p-bar').style.width = `${pct}%`;
+  let visibleTotal = 0;
+  document.querySelectorAll('section.screen').forEach((section) => {
+    const list = [...section.querySelectorAll('.item')];
+    let visible = 0;
+    list.forEach((el) => {
+      const isDone = Boolean(state[el.dataset.id]);
+      const show = (filter === 'all' || (filter === 'done') === isDone) && (!query || el.dataset.text.includes(query));
+      el.classList.toggle('hidden', !show);
+      if (show) visible += 1;
+    });
+    section.classList.toggle('hidden', !visible);
+    visibleTotal += visible;
+    const sectionDone = list.filter((el) => state[el.dataset.id]).length;
+    section.querySelector('[data-count]').textContent = sectionDone === list.length ? 'Completo ✓' : `${sectionDone} de ${list.length}`;
+  });
+  document.getElementById('empty').style.display = visibleTotal ? 'none' : 'block';
+}
+
+document.addEventListener('click', (event) => {
+  const check = event.target.closest('.check');
+  const copy = event.target.closest('.copy');
+  const row = event.target.closest('.item-row');
+  if (check) {
+    const item = check.closest('.item');
+    const id = item.dataset.id;
+    state[id] = !state[id];
+    if (!state[id]) delete state[id];
+    item.classList.toggle('done', Boolean(state[id]));
+    check.setAttribute('aria-pressed', String(Boolean(state[id])));
+    save(); refresh();
+    return;
+  }
+  if (copy) {
+    navigator.clipboard?.writeText(copy.dataset.copy).then(() => { copy.textContent = 'Copiado ✓'; setTimeout(() => { copy.textContent = 'Copiar texto'; }, 1400); });
+    return;
+  }
+  if (row) row.closest('.item').classList.toggle('open');
+});
+document.querySelectorAll('.seg button').forEach((button) => button.addEventListener('click', () => {
+  filter = button.dataset.filter;
+  document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+  refresh();
+}));
+document.getElementById('search').addEventListener('input', (event) => { query = event.target.value.trim().toLowerCase(); refresh(); });
+document.getElementById('expand').addEventListener('click', (event) => {
+  const open = event.target.textContent === 'Abrir todo';
+  document.querySelectorAll('.item').forEach((el) => el.classList.toggle('open', open));
+  event.target.textContent = open ? 'Cerrar todo' : 'Abrir todo';
+});
+document.getElementById('reset').addEventListener('click', () => {
+  if (!confirm('¿Desmarcar todos los videos?')) return;
+  Object.keys(state).forEach((key) => delete state[key]);
+  save(); render();
+});
+render();
+</script>
+</body>
+</html>

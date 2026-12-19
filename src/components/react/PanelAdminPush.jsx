@@ -68,18 +68,10 @@ const isValidDestination = (value) => {
   }
 };
 
-const channelMetric = (label, value, tone = 'neutral') => (
-  <div
-    className={`rounded-2xl border px-3 py-3 ${
-      tone === 'success'
-        ? 'border-success/25 bg-success/10'
-        : tone === 'warning'
-          ? 'border-amber-500/25 bg-amber-500/10'
-          : 'border-border bg-background/70'
-    }`}
-  >
-    <p className="text-[0.66rem] font-black uppercase tracking-[0.14em] text-content-muted">{label}</p>
-    <p className="mt-1 text-lg font-black text-content">{value}</p>
+const channelMetric = (label, value) => (
+  <div className="relative flex min-h-[48px] items-center justify-between gap-3 px-4 py-2.5 [&:not(:first-child)]:before:absolute [&:not(:first-child)]:before:left-4 [&:not(:first-child)]:before:right-0 [&:not(:first-child)]:before:top-0 [&:not(:first-child)]:before:h-px [&:not(:first-child)]:before:bg-[#E5E8EE] dark:[&:not(:first-child)]:before:bg-white/10">
+    <span className="text-[16px] text-content">{label}</span>
+    <span className="text-[16px] tabular-nums text-content-muted">{value}</span>
   </div>
 );
 
@@ -198,98 +190,27 @@ export default function PanelAdminPush({ isAdmin = false }) {
   };
 
   return (
-    <section ref={sectionRef} className="scroll-mt-20 space-y-5" aria-labelledby="admin-alerts-title">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-black uppercase tracking-[0.2em] text-content-muted">Alertas del equipo</p>
-          <h2 id="admin-alerts-title" className="mt-1 text-2xl font-black tracking-tight text-content">
-            Preparar alerta
-          </h2>
-        </div>
-        <span className="rounded-full border border-action/25 bg-action/10 px-3 py-1.5 text-xs font-bold text-action">
-          {selectedMode.badge}
-        </span>
-      </div>
+    <section ref={sectionRef} className="scroll-mt-20" aria-labelledby="admin-alerts-title">
+      <h2 id="admin-alerts-title" className="sr-only">Enviar una alerta al equipo</h2>
 
-      <nav className="grid grid-cols-3 gap-2" aria-label="Pasos para crear la alerta">
-        {WIZARD_STEPS.map((step, index) => {
-          const isActive = currentStep === index;
-          const isAvailable = index === 0 || contentIsReady;
-          const isDone = currentStep > index || (completed && index === 2);
 
-          return (
-            <button
-              key={step.label}
-              type="button"
-              aria-current={isActive ? 'step' : undefined}
-              disabled={!isAvailable || isSending}
-              onClick={() => goToStep(index)}
-              className={`group flex min-w-0 items-center gap-3 rounded-2xl border px-3 py-3 text-left transition ${
-                isActive
-                  ? 'border-action/40 bg-action/10 text-content shadow-[0_12px_26px_rgba(0,0,0,0.08)]'
-                  : 'border-border bg-surface/55 text-content-muted hover:border-action/25'
-              } disabled:cursor-not-allowed disabled:opacity-45`}
-            >
-              <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-black ${
-                  isActive || isDone ? 'bg-action text-white' : 'bg-background text-content-muted'
-                }`}
-                aria-hidden="true"
-              >
-                {isDone ? <Check className="h-4 w-4" /> : index + 1}
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-black">{step.label}</span>
-                <span className="hidden truncate text-[0.68rem] font-medium text-content-muted sm:block">
-                  {step.description}
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </nav>
-
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-[1.65rem] border border-border bg-surface/88 p-5 shadow-[0_20px_50px_rgba(15,23,42,0.08)] md:p-6"
-        noValidate
-      >
-        <div
-          role="region"
-          aria-labelledby={`admin-alert-step-heading-${currentStep}`}
-        >
-          <h3
-            id={`admin-alert-step-heading-${currentStep}`}
-            ref={panelHeadingRef}
-            tabIndex={-1}
-            className="sr-only"
-          >
+      <form onSubmit={handleSubmit} className="mt-1" noValidate>
+        <div role="region" aria-labelledby={`admin-alert-step-heading-${currentStep}`}>
+          <h3 id={`admin-alert-step-heading-${currentStep}`} ref={panelHeadingRef} tabIndex={-1} className="sr-only">
             {WIZARD_STEPS[currentStep].label}
           </h3>
 
           {currentStep === 0 && (
-            <div className="grid gap-4 lg:grid-cols-[0.78fr_1.22fr]">
-              <div className="space-y-4">
-                <label className="block">
-                  <span className="mb-2 block text-xs font-black uppercase tracking-[0.16em] text-content-muted">
-                    Título
-                  </span>
-                  <input
-                    type="text"
-                    name="title"
-                    value={form.title}
-                    onChange={handleChange}
-                    maxLength={120}
-                    placeholder="Ensayo este jueves"
-                    className="h-12 w-full rounded-2xl border border-border bg-background px-4 text-sm text-content outline-none transition focus:border-action focus:ring-2 focus:ring-action/15"
-                  />
+            <div>
+              <p className="mx-4 mb-1.5 text-[13px] uppercase tracking-[0.02em] text-content-muted">Paso 1 de 3 · Mensaje</p>
+              <div className="overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E]">
+                <label className="flex min-h-[48px] items-center gap-3 px-4">
+                  <span className="w-[70px] shrink-0 text-[16px] text-content">Título</span>
+                  <input type="text" name="title" value={form.title} onChange={handleChange} maxLength={120} placeholder="Ensayo este jueves" className="w-full bg-transparent text-[16px] text-content outline-none placeholder:text-content-muted/70 h-12" />
                 </label>
-
-                <label className="block">
-                  <span className="mb-2 flex items-center justify-between gap-3 text-xs font-black uppercase tracking-[0.16em] text-content-muted">
-                    <span>Enlace <span className="normal-case tracking-normal">(opcional)</span></span>
-                    <Link2 className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                <label className="relative flex min-h-[48px] items-center gap-3 px-4">
+                  <span aria-hidden="true" className="absolute left-4 right-0 top-0 h-px bg-[#E5E8EE] dark:bg-white/10" />
+                  <span className="w-[70px] shrink-0 text-[16px] text-content">Enlace</span>
                   <input
                     type="text"
                     inputMode="url"
@@ -297,75 +218,52 @@ export default function PanelAdminPush({ isAdmin = false }) {
                     value={form.url}
                     onChange={handleChange}
                     maxLength={2048}
-                    placeholder="/programacion"
+                    placeholder="Opcional, ej. /programacion"
                     aria-invalid={!destinationIsValid}
                     aria-describedby={!destinationIsValid ? 'admin-alert-url-error' : undefined}
-                    className="h-12 w-full rounded-2xl border border-border bg-background px-4 text-sm text-content outline-none transition focus:border-action focus:ring-2 focus:ring-action/15"
+                    className="w-full bg-transparent text-[16px] text-content outline-none placeholder:text-content-muted/70 h-12"
                   />
-                  {!destinationIsValid && (
-                    <span id="admin-alert-url-error" className="mt-2 block text-xs font-semibold text-danger">
-                      Usa una ruta interna o una URL http/https.
-                    </span>
-                  )}
+                  <Link2 className="h-4 w-4 shrink-0 text-content-muted" aria-hidden="true" />
+                </label>
+                <label className="relative block px-4 py-3">
+                  <span aria-hidden="true" className="absolute left-4 right-0 top-0 h-px bg-[#E5E8EE] dark:bg-white/10" />
+                  <span className="sr-only">Mensaje</span>
+                  <textarea
+                    name="body"
+                    value={form.body}
+                    onChange={handleChange}
+                    maxLength={1200}
+                    placeholder="Músicos, recuerden traer sus partituras y llegar con tiempo."
+                    rows={6}
+                    className="w-full bg-transparent text-[16px] text-content outline-none placeholder:text-content-muted/70 min-h-36 resize-none leading-relaxed"
+                  />
                 </label>
               </div>
-
-              <label className="block">
-                <span className="mb-2 flex items-center justify-between gap-3 text-xs font-black uppercase tracking-[0.16em] text-content-muted">
-                  <span>Mensaje</span>
-                  <span className="normal-case tracking-normal">{form.body.length}/1200</span>
-                </span>
-                <textarea
-                  name="body"
-                  value={form.body}
-                  onChange={handleChange}
-                  maxLength={1200}
-                  placeholder="Músicos, recuerden traer sus partituras y llegar con tiempo."
-                  rows={7}
-                  className="min-h-48 w-full resize-none rounded-2xl border border-border bg-background px-4 py-3 text-sm leading-relaxed text-content outline-none transition focus:border-action focus:ring-2 focus:ring-action/15"
-                />
-              </label>
+              {!destinationIsValid
+                ? <p id="admin-alert-url-error" className="mx-4 mt-2 text-[13px] font-semibold text-danger">El enlace debe ser una ruta de la app (/programacion) o empezar con http.</p>
+                : <p className="mx-4 mt-2 text-[13px] leading-snug text-content-muted">{form.body.length}/1200 caracteres.</p>}
             </div>
           )}
 
           {currentStep === 1 && (
             <fieldset>
-              <legend className="text-lg font-black tracking-tight text-content">Canal de envío</legend>
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {DELIVERY_MODES.map((option) => {
+              <legend className="mx-4 mb-1.5 text-[13px] uppercase tracking-[0.02em] text-content-muted">Paso 2 de 3 · Cómo llega</legend>
+              <div className="overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E]">
+                {DELIVERY_MODES.map((option, index) => {
                   const Icon = option.icon;
                   const isSelected = form.mode === option.value;
                   return (
-                    <label
-                      key={option.value}
-                      className={`flex cursor-pointer items-center gap-4 rounded-2xl border p-4 transition ${
-                        isSelected
-                          ? 'border-action bg-action/10 shadow-[0_14px_28px_rgba(0,0,0,0.08)]'
-                          : 'border-border bg-background/70 hover:border-action/35'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="mode"
-                        value={option.value}
-                        checked={isSelected}
-                        onChange={handleChange}
-                        className="sr-only"
-                      />
-                      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
-                        isSelected ? 'bg-action text-white' : 'bg-surface text-content-muted'
-                      }`}>
-                        <Icon className="h-5 w-5" aria-hidden="true" />
+                    <label key={option.value} className="relative flex min-h-[60px] cursor-pointer items-center gap-3 px-4 py-2.5">
+                      {index > 0 && <span aria-hidden="true" className="absolute left-[58px] right-0 top-0 h-px bg-[#E5E8EE] dark:bg-white/10" />}
+                      <input type="radio" name="mode" value={option.value} checked={isSelected} onChange={handleChange} className="sr-only" />
+                      <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] bg-action text-white">
+                        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-black text-content">{option.label}</span>
-                        <span className="mt-0.5 block text-xs leading-relaxed text-content-muted">{option.description}</span>
+                        <span className="block text-[16px] text-content">{option.label}</span>
+                        <span className="block text-[13px] leading-snug text-content-muted">{option.description}</span>
                       </span>
-                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
-                        isSelected ? 'border-action bg-action text-white' : 'border-border text-transparent'
-                      }`} aria-hidden="true">
-                        <Check className="h-3.5 w-3.5" />
-                      </span>
+                      <Check className={`h-5 w-5 shrink-0 text-action ${isSelected ? '' : 'invisible'}`} aria-hidden="true" />
                     </label>
                   );
                 })}
@@ -374,113 +272,99 @@ export default function PanelAdminPush({ isAdmin = false }) {
           )}
 
           {currentStep === 2 && !completed && (
-            <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-              <div className="rounded-2xl border border-border bg-background/70 p-5">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-action/10 text-action">
-                    <Bell className="h-5 w-5" aria-hidden="true" />
+            <div>
+              <p className="mx-4 mb-1.5 text-[13px] uppercase tracking-[0.02em] text-content-muted">Paso 3 de 3 · Así se verá</p>
+              <div className="overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E]">
+                <div className="flex items-start gap-3 px-4 py-3.5">
+                  <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] bg-action text-white">
+                    <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
                   </span>
-                  <div className="min-w-0">
-                    <p className="text-lg font-black leading-tight text-content">{form.title.trim()}</p>
-                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-content-muted">{form.body.trim()}</p>
-                    {form.url.trim() && (
-                      <p className="mt-3 truncate text-xs font-bold text-action">{form.url.trim()}</p>
-                    )}
-                  </div>
+                  <span className="min-w-0">
+                    <span className="block text-[16px] font-semibold leading-snug text-content">{form.title.trim()}</span>
+                    <span className="mt-1 block whitespace-pre-line text-[15px] leading-relaxed text-content-muted">{form.body.trim()}</span>
+                    {form.url.trim() && <span className="mt-2 block truncate text-[13px] text-action">{form.url.trim()}</span>}
+                  </span>
+                </div>
+                <div className="relative flex min-h-[48px] items-center justify-between gap-3 px-4 py-2.5">
+                  <span aria-hidden="true" className="absolute left-4 right-0 top-0 h-px bg-[#E5E8EE] dark:bg-white/10" />
+                  <span className="text-[16px] text-content">Llega por</span>
+                  <span className="text-[16px] text-content-muted">{selectedMode.label}</span>
                 </div>
               </div>
-
-              <div className="flex flex-col justify-between gap-5 rounded-2xl border border-action/25 bg-action/10 p-5">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-content-muted">Envío</p>
-                  <p className="mt-2 text-xl font-black text-content">{selectedMode.label}</p>
-                  <p className="mt-1 text-sm text-content-muted">{selectedMode.description}</p>
-                </div>
-                <button
-                  type="submit"
-                  disabled={!canSubmit}
-                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-action/40 bg-action px-5 text-sm font-black text-white shadow-[0_16px_32px_rgba(0,0,0,0.14)] transition hover:bg-action/90 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSending ? (
-                    <>
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
-                      Enviando…
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-4 w-4" aria-hidden="true" />
-                      Enviar alerta
-                    </>
-                  )}
-                </button>
-              </div>
+              <p className="mx-4 mt-2 text-[13px] leading-snug text-content-muted">{selectedMode.description}</p>
+              <button
+                type="submit"
+                disabled={!canSubmit}
+                className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-action px-5 text-[17px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSending ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
+                    Enviando…
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                    Enviar alerta
+                  </>
+                )}
+              </button>
             </div>
           )}
 
           {currentStep === 2 && completed && feedback?.meta && (
-            <div className="space-y-4" role="status" aria-live="polite">
-              <div className={`rounded-2xl border p-5 ${
-                feedback.type === 'warning'
-                  ? 'border-amber-500/25 bg-amber-500/10'
-                  : 'border-success/25 bg-success/10'
-              }`}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-lg font-black text-content">{feedback.title}</p>
-                    <p className="mt-1 text-sm text-content-muted">{feedback.message}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={resetWizard}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 text-sm font-bold text-content transition hover:border-action/35"
-                  >
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                    Nueva alerta
-                  </button>
-                </div>
+            <div role="status" aria-live="polite">
+              <div className="px-4 pb-4 text-center">
+                <span className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full text-white ${feedback.type === 'warning' ? 'bg-[#FF9500]' : 'bg-[#34C759]'}`}>
+                  <Check className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <p className="mt-3 text-[20px] font-bold text-content">{feedback.title}</p>
+                <p className="mt-1 text-[15px] text-content-muted">{feedback.message}</p>
               </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {channelMetric('Campanita', feedback.meta.inApp?.inserted ?? 0, 'success')}
-                {channelMetric('Correos', feedback.meta.email?.sent ?? 0, 'success')}
-                {channelMetric('Push', feedback.meta.push?.sent ?? 0, 'success')}
-                {channelMetric('Destinatarios', feedback.meta.recipients ?? 0)}
+              <p className="mx-4 mb-1.5 text-[13px] uppercase tracking-[0.02em] text-content-muted">Enviadas</p>
+              <div className="overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E]">
+                {channelMetric('Campanita', feedback.meta.inApp?.inserted ?? 0)}
+                {channelMetric('Correos', feedback.meta.email?.sent ?? 0)}
+                {channelMetric('Push', feedback.meta.push?.sent ?? 0)}
+                {channelMetric('Personas', feedback.meta.recipients ?? 0)}
               </div>
+              <button
+                type="button"
+                onClick={resetWizard}
+                className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#EEF0F4] px-4 text-[17px] font-semibold text-action transition-opacity hover:opacity-90 dark:bg-white/10"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                Nueva alerta
+              </button>
             </div>
           )}
 
           {currentStep === 2 && !completed && feedback && (
-            <div
-              className="mt-4 rounded-2xl border border-danger/25 bg-danger/10 p-4"
-              role="alert"
-              aria-live="assertive"
-            >
-              <p className="text-sm font-black text-content">{feedback.title}</p>
-              <p className="mt-1 text-sm text-content-muted">{feedback.message}</p>
-            </div>
+            <p className="mx-4 mt-3 text-[13px] leading-snug text-danger" role="alert" aria-live="assertive">
+              <span className="font-semibold">{feedback.title}.</span> {feedback.message}
+            </p>
           )}
         </div>
 
         {!completed && (
-          <div className="mt-6 flex items-center justify-between gap-3 border-t border-border pt-5">
+          <div className="mt-5 flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => goToStep(currentStep - 1)}
               disabled={currentStep === 0 || isSending}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-bold text-content transition hover:border-action/35 disabled:pointer-events-none disabled:opacity-0"
+              className="inline-flex h-11 items-center justify-center gap-0.5 px-1 text-[17px] text-action transition-opacity hover:opacity-80 disabled:pointer-events-none disabled:opacity-0"
             >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
               Atrás
             </button>
-
             {currentStep < 2 && (
               <button
                 type="button"
                 onClick={() => goToStep(currentStep + 1)}
                 disabled={!contentIsReady}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-action px-5 text-sm font-black text-white transition hover:bg-action/90 disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex h-11 items-center justify-center gap-1 rounded-xl bg-action px-5 text-[16px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {currentStep === 0 ? 'Elegir canales' : 'Revisar alerta'}
+                {currentStep === 0 ? 'Elegir cómo llega' : 'Revisar'}
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
             )}

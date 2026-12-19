@@ -77,7 +77,9 @@ for (const size of [{}, { isToolbarCompactLandscape: true }, phone]) {
 
 // Qué botones salen, y en qué orden.
 assert.deepEqual(names(), ['live-broadcast', 'edit-song', 'stems']);
-assert.deepEqual(names(phone), ['live-broadcast', 'song-strip', 'edit-song', 'stems']);
+assert.deepEqual(names(phone), ['live-broadcast', 'song-strip', 'edit-song', 'stems', 'tutorials']);
+// La ayuda nace oculta (TutorialHelp la muestra si hay videos) y abre los tutoriales del Live Director.
+assert.deepEqual([control('tutorials', phone).hidden, control('tutorials', phone)['data-tutorial-help']], [true, 'LIVE']);
 for (const hidden of [{ experimentalTools: false }, { isManualTempoMode: true }]) assert.deepEqual(names(hidden), ['live-broadcast', 'stems']);
 assert.deepEqual(names({ showLiveBroadcastControl: false }), ['edit-song', 'stems']);
 
@@ -103,6 +105,8 @@ assert.deepEqual(press('stems'), [['stems']]);
 assert.deepEqual([true, false].map(canUseStemsToolbar => control('stems', { canUseStemsToolbar }).disabled), [false, true]);
 assert.deepEqual([true, false].map(isStemsToolbarActive => control('stems', { isStemsToolbarActive })['aria-pressed']), [true, false]);
 
-const fingerprint = createHash('sha256').update(html.join('\n')).digest('hex').slice(0, 16);
+// El botón de ayuda se añadió después, solo en el teléfono pequeño: quitándolo, el dibujo sigue siendo idéntico al original.
+const helpButton = /<button type="button" hidden="" data-live-director-control="tutorials"[^>]*>.*?<\/button>/g;
+const fingerprint = createHash('sha256').update(html.join('\n').replace(helpButton, '')).digest('hex').slice(0, 16);
 assert.equal(fingerprint, '0736cbe056988343', 'mismo HTML que el dibujo original de LiveDirectorView');
 console.log(`PASS: grupo derecho de la barra (${importLine ? 'componente' : 'dibujo dentro de la vista'}).`);

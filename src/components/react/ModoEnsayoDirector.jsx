@@ -493,9 +493,10 @@ export default function ModoEnsayoDirector({
   ]);
   const activeSongUsesTempoFallback = Boolean(fallbackTempoConfig);
   const activeSongSections = useMemo(
+    // Sin tiempos marcados va una lista vacía: con undefined, la vista dibuja sus secciones de ejemplo.
     () => activeSongIsManual
       ? []
-      : resolveLiveDirectorSessionSections(activeSongSession, buildLiveDirectorSectionsFromMarkers(activeSong?.sectionMarkers || [])) || undefined,
+      : resolveLiveDirectorSessionSections(activeSongSession, buildLiveDirectorSectionsFromMarkers(activeSong?.sectionMarkers || [])) || [],
     [activeSong?.sectionMarkers, activeSongSession, activeSongIsManual],
   );
   const queueSongs = useMemo(

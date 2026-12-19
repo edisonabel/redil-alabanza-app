@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BarChart3, Clock3, EyeOff, UsersRound } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 
 const APP_TIME_ZONE = 'America/Bogota';
 const getAppDateParts = (date, options) => Object.fromEntries(
@@ -48,6 +48,16 @@ const formatExactDate = (isoString) => {
     });
 };
 
+const formatShortDate = (isoString) => {
+    if (!isoString) return 'sin fecha';
+    const date = new Date(isoString);
+    if (Number.isNaN(date.getTime())) return 'sin fecha';
+    const parts = getAppDateParts(date, { day: 'numeric', month: 'short', year: 'numeric' });
+    const sameYear = parts.year === getAppDateParts(new Date(), { year: 'numeric' }).year;
+    const month = String(parts.month || '').replace('.', '');
+    return sameYear ? `${parts.day} ${month}` : `${parts.day} ${month} ${parts.year}`;
+};
+
 const formatMonthGroup = (isoString) => {
     if (!isoString) return { key: 'sin-fecha', label: 'Fecha por definir' };
     const date = new Date(isoString);
@@ -87,135 +97,90 @@ const getShortName = (fullName) => {
 
 function EmptyState({ children }) {
     return (
-        <div className="rounded-[2rem] border border-dashed border-border bg-surface/70 px-5 py-10 text-center text-sm font-medium text-content-muted">
-            {children}
-        </div>
+        <p className="px-4 py-10 text-center text-sm text-content-muted">{children}</p>
     );
 }
+
+const groupClass = 'overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E]';
+const rowDivider = 'border-t border-[#EEF1F6] dark:border-white/[0.08]';
 
 function SegmentedTabs({ activeTab, onTabChange }) {
     const tabs = [
-        { id: 'servicios', label: 'Servicios recientes', icon: Clock3 },
-        { id: 'ranking', label: 'Más repetidas', icon: BarChart3 },
+        { id: 'servicios', label: 'Servicios' },
+        { id: 'ranking', label: 'Más repetidas' },
     ];
 
     return (
-        <div className="inline-flex h-9 w-full rounded-full border border-slate-200 bg-white p-1 shadow-[0_4px_14px_rgba(15,23,42,0.08)] dark:border-white/[0.12] dark:bg-[#15161b]/90 dark:shadow-sm sm:w-auto">
-            {tabs.map((tab) => {
-                const Icon = tab.icon;
-                return (
-                    <button
-                        key={tab.id}
-                        type="button"
-                        aria-pressed={activeTab === tab.id}
-                        onClick={() => onTabChange(tab.id)}
-                        className={`ui-no-press inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-full px-2.5 text-[9px] font-black uppercase tracking-[0.12em] transition-colors sm:flex-none sm:px-3.5 ${
-                            activeTab === tab.id
-                                ? 'bg-action text-white shadow-sm dark:bg-white dark:text-action'
-                                : 'text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-content'
-                        }`}
-                    >
-                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="truncate">{tab.label}</span>
-                    </button>
-                );
-            })}
+        <div role="tablist" aria-label="Vista del historial" className="grid h-9 grid-cols-2 gap-0.5 rounded-[10px] bg-[#E3E7EE] p-0.5 dark:bg-white/[0.08] md:w-80">
+            {tabs.map((tab) => (
+                <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === tab.id}
+                    onClick={() => onTabChange(tab.id)}
+                    className={`ui-no-press rounded-lg text-[13px] transition-colors ${
+                        activeTab === tab.id
+                            ? '!font-bold bg-white text-content shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-white/[0.16]'
+                            : '!font-semibold text-content-muted hover:text-content'
+                    }`}
+                >
+                    {tab.label}
+                </button>
+            ))}
         </div>
     );
 }
 
-function ServiceCard({ service }) {
-    const [showTeam, setShowTeam] = useState(false);
+function ServiceRow({ service, first, expanded, onToggle }) {
     const date = formatServiceDate(service.dateIso);
     const songs = Array.isArray(service.songs) ? service.songs : [];
     const team = Array.isArray(service.team) ? service.team : [];
+    const summary = songs.map((song) => song.title || 'Canción sin título').join(' · ');
 
     return (
-        <article className="relative overflow-hidden rounded-[1.35rem] border border-slate-200 bg-white p-4 shadow-[0_12px_32px_rgba(15,23,42,0.08)] transition-all duration-300 dark:rounded-[1.7rem] dark:border-[#343946]/70 dark:bg-[#15161b] dark:shadow-[0_14px_44px_rgba(0,0,0,0.24)] sm:p-4 dark:sm:p-5 md:rounded-[1.55rem] md:p-5 dark:md:rounded-[2rem] dark:md:p-6">
-            <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(145deg,rgba(59,130,246,0.055),rgba(255,255,255,0)_38%)] dark:bg-[radial-gradient(circle_at_18%_0%,rgba(59,130,246,0.10),transparent_38%),radial-gradient(circle_at_100%_0%,rgba(59,130,246,0.07),transparent_32%),linear-gradient(145deg,rgba(255,255,255,0.035),rgba(255,255,255,0))]" />
-            <div className="relative">
-                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-4 border-b border-slate-200 pb-3 dark:border-white/[0.10] dark:pb-4 sm:gap-5">
-                    <div className="min-w-0">
-                        <span className="inline-flex h-7 items-center rounded-full border border-slate-200 bg-slate-50 px-3.5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 dark:border-white/[0.12] dark:bg-black/10 dark:px-4 dark:tracking-[0.24em] dark:text-zinc-400 dark:shadow-inner">
-                            {date.weekday}
-                        </span>
-                        <div className="mt-3 flex min-w-0 items-end gap-2 dark:gap-2.5">
-                            <span className="text-[2.75rem] font-black leading-[0.82] tracking-tight text-action dark:text-[3.1rem] dark:drop-shadow-[0_0_16px_rgba(59,130,246,0.30)] sm:text-[3.25rem] dark:sm:text-[3.7rem] md:text-[3.45rem] dark:md:text-[4.1rem]">
-                                {date.day}
-                            </span>
-                            <span className="mb-0.5 hidden h-9 w-px bg-slate-200 dark:h-11 dark:bg-white/[0.16] sm:block" aria-hidden="true" />
-                            <span className="mb-0.5 flex min-w-0 items-baseline gap-2">
-                                <span className="text-xl font-light leading-none text-slate-900 dark:text-2xl dark:text-white sm:text-2xl dark:sm:text-3xl">
-                                    {date.month}
-                                </span>
-                                <span className="text-base font-black leading-none text-slate-400 dark:text-lg dark:text-zinc-500 sm:text-lg dark:sm:text-xl">
-                                    {date.year}
-                                </span>
-                            </span>
-                        </div>
-                    </div>
+        <div className={first ? '' : rowDivider}>
+            <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={onToggle}
+                className="ui-no-press flex min-h-[76px] w-full items-center gap-3 px-4 text-left"
+            >
+                <span className="flex h-[52px] w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-[#F2F5FA] dark:bg-white/[0.08]">
+                    <span className="text-[10px] font-bold tracking-[0.06em] text-action">{date.weekday}</span>
+                    <span className="text-xl font-extrabold leading-[1.1] tracking-tight text-content">{date.day}</span>
+                </span>
+                <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-bold text-content">{service.title || 'Servicio'}</span>
+                    <span className="mt-px block truncate text-[13px] !font-normal text-content-muted">{summary}</span>
+                </span>
+                <ChevronRight
+                    className={`h-[18px] w-[18px] shrink-0 text-[#C2C8D2] transition-transform duration-200 dark:text-white/30 ${expanded ? 'rotate-90' : ''}`}
+                    aria-hidden="true"
+                />
+            </button>
 
-                    <div className="min-w-0 text-right">
-                        <h2 className="text-[1.6rem] font-black leading-[0.95] tracking-tight text-action dark:text-[1.85rem] dark:drop-shadow-[0_0_16px_rgba(59,130,246,0.24)] sm:text-[2.05rem] dark:sm:text-[2.55rem] md:text-[2.35rem] dark:md:text-[3rem]">
-                            {service.title || 'Servicio'}
-                        </h2>
-                        {team.length > 0 ? (
-                            <button
-                                type="button"
-                                aria-expanded={showTeam}
-                                onClick={() => setShowTeam((value) => !value)}
-                                className="ui-no-press mt-3 inline-flex h-8 items-center justify-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-600 transition-colors duration-200 hover:border-action/35 hover:bg-action/10 hover:text-action dark:h-9 dark:border-white/[0.18] dark:bg-black/10 dark:px-3.5 dark:text-zinc-400 dark:shadow-inner dark:hover:border-action/45 dark:hover:bg-black/10 dark:hover:text-white sm:px-3.5 dark:sm:px-4 dark:sm:text-sm"
-                            >
-                                {showTeam ? (
-                                    <>
-                                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                                        Ocultar equipo
-                                    </>
-                                ) : (
-                                    <>
-                                        <UsersRound className="h-3.5 w-3.5" aria-hidden="true" />
-                                        Equipo ({team.length})
-                                    </>
-                                )}
-                            </button>
-                        ) : null}
-                    </div>
-                </div>
+            {expanded ? (
+                <div className="px-4 pb-4 pl-[76px]">
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-content-muted">Se cantó</p>
+                    <ol className="mt-1.5">
+                        {songs.map((song, index) => (
+                            <li key={`${service.id}-${song.id}-${index}`} className="flex items-baseline gap-2.5 py-1 text-[15px] text-content">
+                                <span className="w-4 shrink-0 text-right text-[13px] font-semibold tabular-nums text-content-muted">{index + 1}</span>
+                                <span className="min-w-0">{song.title || 'Canción sin título'}</span>
+                            </li>
+                        ))}
+                    </ol>
 
-                <div className="transition-all duration-300 ease-out">
-                    {!showTeam ? (
-                        <ol className="grid grid-cols-2">
-                            {songs.map((song, index) => {
-                                const isRightColumn = index % 2 === 1;
-                                const hasTopBorder = index > 1;
-                                return (
-                                    <li
-                                        key={`${service.id}-${song.id}-${index}`}
-                                        className={`grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-start gap-2.5 py-2.5 dark:py-3 sm:grid-cols-[2.4rem_minmax(0,1fr)] dark:sm:grid-cols-[2.55rem_minmax(0,1fr)] sm:gap-3 sm:py-3 dark:sm:py-4 ${
-                                            hasTopBorder ? 'border-t border-slate-200 dark:border-white/[0.08]' : ''
-                                        } ${isRightColumn ? 'border-l border-slate-200 pl-3 dark:border-white/[0.08] sm:pl-4 dark:sm:pl-5' : 'pr-3 sm:pr-4 dark:sm:pr-5'}`}
-                                    >
-                                        <span className="inline-flex h-7 min-w-8 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 px-1.5 text-[12px] font-black leading-none text-action dark:border-[#273044] dark:bg-white/[0.035] dark:shadow-inner">
-                                            {String(index + 1).padStart(2, '0')}
-                                        </span>
-                                        <span className="min-w-0 text-[14px] font-light leading-tight text-slate-800 dark:text-white sm:text-base dark:sm:text-lg md:text-lg dark:md:text-xl">
-                                            {song.title || 'Canción sin título'}
-                                        </span>
-                                    </li>
-                                );
-                            })}
-                        </ol>
-                    ) : (
-                        <div className="pt-4">
-                            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-500 dark:tracking-[0.26em] dark:text-zinc-500">
-                                Equipo del servicio
-                            </p>
-                            <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-2.5">
+                    {team.length > 0 ? (
+                        <>
+                            <p className="mt-4 text-[12px] font-semibold uppercase tracking-[0.04em] text-content-muted">Quién sirvió</p>
+                            <ul className="mt-2 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
                                 {team.map((person) => (
-                                    <span
+                                    <li
                                         key={person.id}
                                         title={[person.name, ...(person.roles || [])].filter(Boolean).join(' · ')}
-                                        className="inline-flex h-10 min-w-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-1.5 pr-2 text-[11px] font-black text-slate-700 dark:border-white/[0.13] dark:bg-black/[0.18] dark:text-white dark:shadow-inner sm:h-11 dark:sm:h-12 sm:gap-2 sm:px-2 sm:pr-3 sm:text-sm"
+                                        className="flex min-w-0 items-center gap-2"
                                     >
                                         {person.avatarUrl ? (
                                             <img
@@ -224,90 +189,79 @@ function ServiceCard({ service }) {
                                                 crossOrigin="anonymous"
                                                 loading="lazy"
                                                 decoding="async"
-                                                className="h-7 w-7 shrink-0 rounded-full object-cover sm:h-8 sm:w-8"
+                                                className="h-9 w-9 shrink-0 rounded-full object-cover"
                                             />
                                         ) : (
-                                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-action/12 text-[9px] font-black text-action sm:h-8 sm:w-8 sm:text-[10px]">
+                                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#DCE3EE] text-[12px] font-bold text-[#3B4556] dark:bg-white/10 dark:text-white">
                                                 {getInitials(person.name)}
                                             </span>
                                         )}
-                                        <span className="min-w-0 truncate">{getShortName(person.name)}</span>
-                                    </span>
+                                        <span className="min-w-0 leading-tight">
+                                            <span className="block text-[15px] font-semibold text-content">{getShortName(person.name)}</span>
+                                            {person.roles?.length ? (
+                                                <span className="block text-[13px] text-content-muted">{person.roles.join(' · ')}</span>
+                                            ) : null}
+                                        </span>
+                                    </li>
                                 ))}
-                            </div>
-                        </div>
-                    )}
+                            </ul>
+                        </>
+                    ) : null}
+
+                    {service.href ? (
+                        <a href={service.href} className="mt-4 inline-flex text-[15px] font-semibold text-action">
+                            Ver servicio
+                        </a>
+                    ) : null}
                 </div>
-            </div>
-        </article>
+            ) : null}
+        </div>
     );
 }
 
-function SongRankCard({ song, index, maxCount, expanded, onToggle }) {
+function SongRankRow({ song, index, maxCount, first, expanded, onToggle }) {
     const history = Array.isArray(song.history) ? song.history : [];
     const lastUsage = history[0];
-    const barWidth = maxCount > 0 ? Math.max(16, Math.round((Number(song.count || 0) / maxCount) * 100)) : 0;
+    const barWidth = maxCount > 0 ? Math.max(8, Math.round((Number(song.count || 0) / maxCount) * 100)) : 0;
 
     return (
-        <article className="relative overflow-hidden rounded-[1.35rem] border border-slate-200 bg-white p-4 shadow-[0_10px_28px_rgba(15,23,42,0.07)] dark:rounded-[1.7rem] dark:border-[#343946]/65 dark:bg-[#15161b] dark:shadow-[0_12px_38px_rgba(0,0,0,0.20)] md:p-4 dark:md:p-5">
-            <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(145deg,rgba(59,130,246,0.05),rgba(255,255,255,0)_42%)] dark:bg-[radial-gradient(circle_at_12%_0%,rgba(59,130,246,0.09),transparent_34%),radial-gradient(circle_at_100%_0%,rgba(255,255,255,0.035),transparent_30%),linear-gradient(145deg,rgba(255,255,255,0.028),rgba(255,255,255,0))]" />
+        <div className={first ? '' : rowDivider}>
             <button
                 type="button"
                 aria-expanded={expanded}
                 onClick={onToggle}
-                className="ui-no-press relative flex w-full items-start gap-4 text-left outline-none focus-visible:outline-none"
+                className="ui-no-press flex min-h-[70px] w-full items-center gap-3 px-4 py-3 text-left"
             >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-base font-black text-slate-950 shadow-sm dark:h-12 dark:w-12 dark:border-white dark:bg-white dark:text-[#0b0b0f] dark:shadow-[0_8px_22px_rgba(255,255,255,0.10)]">
-                    {index + 1}
-                </span>
+                <span className="w-6 shrink-0 text-center text-[17px] font-extrabold text-action">{index + 1}</span>
                 <span className="min-w-0 flex-1">
-                    <span className="block text-lg font-semibold leading-tight tracking-tight text-slate-950 dark:text-content md:text-xl dark:md:text-2xl">
-                        {song.title || 'Canción sin título'}
+                    <span className="block truncate text-[15px] font-bold text-content">{song.title || 'Canción sin título'}</span>
+                    <span className="mt-px block truncate text-[13px] !font-normal text-content-muted">
+                        Última vez: {lastUsage ? formatShortDate(lastUsage.dateIso) : 'sin fecha'}
                     </span>
-                    <span className="mt-1 block text-sm font-medium leading-5 text-slate-500 dark:text-zinc-400">
-                        Última vez: {lastUsage ? formatExactDate(lastUsage.dateIso) : 'sin fecha'}
-                    </span>
-                    <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-black/35">
-                        <span
-                            className="block h-full rounded-full bg-action"
-                            style={{ width: `${barWidth}%` }}
-                        />
+                    <span className="mt-[7px] block h-1 overflow-hidden rounded-sm bg-[#EEF1F6] dark:bg-white/[0.08]">
+                        <span className="block h-full rounded-sm bg-action" style={{ width: `${barWidth}%` }} />
                     </span>
                 </span>
-                <span className="shrink-0 pt-1 text-right">
-                    <span className="block text-base font-bold text-action">
-                        {song.count} {song.count === 1 ? 'vez' : 'veces'}
-                    </span>
-                    <span className="mt-1 block text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-zinc-500">
-                        {expanded ? 'Ocultar' : 'Ver fechas'}
-                    </span>
+                <span className="shrink-0 text-[15px] font-bold tabular-nums text-content" aria-label={`${song.count} ${song.count === 1 ? 'vez' : 'veces'}`}>
+                    {song.count}
                 </span>
             </button>
 
             {expanded ? (
-                <div className="relative mt-5 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
-                    <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500 dark:text-zinc-500">
-                        Fechas exactas
-                    </p>
-                    <div className="mt-3 divide-y divide-slate-200 dark:divide-white/[0.08]">
-                        {history.map((usage) => (
-                            <a
-                                key={`${song.id}-${usage.eventId}`}
-                                href={usage.href}
-                                className="block py-3 transition-colors hover:text-action"
-                            >
-                                <span className="block text-base font-semibold capitalize leading-tight text-slate-950 dark:text-content">
-                                    {formatExactDate(usage.dateIso)}
-                                </span>
-                                <span className="mt-1 block text-sm font-medium text-slate-500 dark:text-zinc-400">
-                                    {usage.title || 'Servicio'}
-                                </span>
-                            </a>
-                        ))}
-                    </div>
+                <div className="pb-2 pl-[52px] pr-4">
+                    {history.map((usage) => (
+                        <a
+                            key={`${song.id}-${usage.eventId}`}
+                            href={usage.href}
+                            className={`block py-2.5 ${rowDivider}`}
+                        >
+                            <span className="block text-[14px] font-semibold text-content first-letter:uppercase">{formatExactDate(usage.dateIso)}</span>
+                            <span className="mt-px block truncate text-[13px] text-content-muted">{usage.title || 'Servicio'}</span>
+                        </a>
+                    ))}
                 </div>
             ) : null}
-        </article>
+        </div>
     );
 }
 
@@ -315,6 +269,7 @@ function SongRankCard({ song, index, maxCount, expanded, onToggle }) {
 export default function HistorialCantos({ recentServices = [], topSongs = [], meta = {} }) {
     const [activeTab, setActiveTab] = useState('servicios');
     const [expandedSongId, setExpandedSongId] = useState(null);
+    const [expandedServiceId, setExpandedServiceId] = useState(null);
     const serviceGroups = useMemo(() => {
         const groups = [];
         const groupsByKey = new Map();
@@ -341,73 +296,83 @@ export default function HistorialCantos({ recentServices = [], topSongs = [], me
         () => Math.max(0, ...topSongs.map((song) => Number(song?.count || 0))),
         [topSongs],
     );
+    const servicesCount = Number(meta.servicesAnalyzed || 0);
+    const songsCount = Number(meta.usedSongs || 0);
 
     return (
-        <div className="space-y-3.5 text-slate-950 dark:text-content">
-            <header className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:gap-5">
-                <div className="min-w-0">
-                    <h1 className="text-[1.9rem] font-black leading-[0.92] tracking-tight text-slate-950 dark:text-content md:text-[2.2rem] dark:md:text-[2.45rem]">
-                        Historial de cantos
-                    </h1>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] font-semibold leading-5 text-slate-600 dark:text-content-muted md:text-sm">
-                        <span>Servicios recientes y canciones repetidas</span>
-                        <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-black uppercase tracking-[0.1em] text-slate-400 dark:text-zinc-400 md:text-xs">
-                            <span>{Number(meta.servicesAnalyzed || 0)} servicios</span>
-                            <span className="text-slate-300 dark:text-zinc-600" aria-hidden="true">·</span>
-                            <span>{Number(meta.usedSongs || 0)} canciones</span>
-                        </span>
-                    </div>
+        <div className="text-content">
+            <header>
+                <div className="flex items-center justify-between gap-3">
+                    <h1 className="text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">Servicios pasados</h1>
+                    <button type="button" hidden data-tutorial-help="HIST" data-tutorial-label="Servicios pasados" aria-label="Ver tutoriales de Servicios pasados" className="tutorial-help-btn">?</button>
                 </div>
-                <SegmentedTabs activeTab={activeTab} onTabChange={setActiveTab} />
+                <p className="mt-0.5 text-[15px] text-content-muted">
+                    {servicesCount} servicio{servicesCount === 1 ? '' : 's'} · {songsCount} canci{songsCount === 1 ? 'ón' : 'ones'}
+                </p>
+                <div className="mt-4">
+                    <SegmentedTabs activeTab={activeTab} onTabChange={setActiveTab} />
+                </div>
             </header>
 
             {activeTab === 'servicios' ? (
-                <section className="mx-auto grid w-full max-w-5xl gap-5" aria-label="Últimos servicios publicados">
+                <section aria-label="Últimos servicios publicados">
                     {recentServices.length === 0 ? (
                         <EmptyState>Aún no hay servicios publicados con canciones cargadas.</EmptyState>
                     ) : (
-                        serviceGroups.map((group) => (
-                            <section
-                                key={group.key}
-                                className="grid gap-3"
-                                aria-labelledby={`historial-cantos-${group.key}`}
-                            >
-                                <div className="flex items-center gap-3 px-1">
+                        <>
+                            {serviceGroups.map((group) => (
+                                <section key={group.key} aria-labelledby={`historial-cantos-${group.key}`}>
                                     <h2
                                         id={`historial-cantos-${group.key}`}
-                                        className="text-[12px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-zinc-400"
+                                        className="mb-2 mt-6 px-4 text-[13px] font-medium uppercase tracking-[0.01em] text-content-muted"
                                     >
                                         {group.label}
                                     </h2>
-                                    <span className="h-px flex-1 bg-slate-200 dark:bg-white/[0.55]" aria-hidden="true" />
-                                    <span className="text-[11px] font-black uppercase tracking-[0.12em] text-slate-400 dark:text-zinc-400">
-                                        {group.services.length} servicio{group.services.length === 1 ? '' : 's'}
-                                    </span>
-                                </div>
-                                <div className="grid gap-4">
-                                    {group.services.map((service) => (
-                                        <ServiceCard key={service.id} service={service} />
-                                    ))}
-                                </div>
-                            </section>
-                        ))
+                                    <div className={groupClass}>
+                                        {group.services.map((service, index) => (
+                                            <ServiceRow
+                                                key={service.id}
+                                                service={service}
+                                                first={index === 0}
+                                                expanded={expandedServiceId === service.id}
+                                                onToggle={() => setExpandedServiceId(expandedServiceId === service.id ? null : service.id)}
+                                            />
+                                        ))}
+                                    </div>
+                                </section>
+                            ))}
+                            <p className="mt-2 px-4 text-[13px] leading-snug text-content-muted">
+                                Toca un servicio para ver qué se cantó y quién sirvió.
+                            </p>
+                        </>
                     )}
                 </section>
             ) : (
-                <section className="grid items-start gap-4 lg:grid-cols-2" aria-label="Canciones más cantadas">
+                <section aria-label="Canciones más cantadas">
+                    <h2 className="mb-2 mt-6 px-4 text-[13px] font-medium uppercase tracking-[0.01em] text-content-muted">
+                        Las que más se repiten este año
+                    </h2>
                     {topSongs.length === 0 ? (
                         <EmptyState>Aún no hay suficientes canciones para armar el ranking.</EmptyState>
                     ) : (
-                        topSongs.map((song, index) => (
-                            <SongRankCard
-                                key={song.id}
-                                song={song}
-                                index={index}
-                                maxCount={maxCount}
-                                expanded={expandedSongId === song.id}
-                                onToggle={() => setExpandedSongId(expandedSongId === song.id ? null : song.id)}
-                            />
-                        ))
+                        <>
+                            <div className={groupClass}>
+                                {topSongs.map((song, index) => (
+                                    <SongRankRow
+                                        key={song.id}
+                                        song={song}
+                                        index={index}
+                                        maxCount={maxCount}
+                                        first={index === 0}
+                                        expanded={expandedSongId === song.id}
+                                        onToggle={() => setExpandedSongId(expandedSongId === song.id ? null : song.id)}
+                                    />
+                                ))}
+                            </div>
+                            <p className="mt-2 px-4 text-[13px] leading-snug text-content-muted">
+                                Sirve para no repetir de más y para rescatar canciones olvidadas. Toca una para ver las fechas.
+                            </p>
+                        </>
                     )}
                 </section>
             )}

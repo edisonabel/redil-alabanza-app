@@ -1,0 +1,250 @@
+[
+{
+"id": "fc6cf4c3-1245-5d59-912d-558d53aedd41",
+"categoria": "Aprende",
+"objetivo": "Entiende cómo el aire y la vibración dan origen a tu sonido.",
+"resumen": "El profesor relaciona el canto con el habla sostenida. Explica cómo vibran los pliegues de la garganta y cómo la forma de la boca y otras cavidades da un color propio a cada voz.",
+"clase": "01",
+"segundos": 69.24
+},
+{
+"id": "89ad9aa9-25b9-5f8f-b79f-7bca6e824ba8",
+"categoria": "Aprende",
+"objetivo": "Reconoce qué puedes sentir al pasar de sonidos graves a agudos.",
+"resumen": "La voz de pecho se parece a la que usas al hablar y puedes sentirla al poner una mano sobre el pecho. El profesor contrasta esa sensación con la de la voz de cabeza y explica cómo conviven en las notas intermedias.",
+"clase": "01",
+"segundos": 80.28
+},
+{
+"id": "b5dac74b-974f-59a1-b04c-29c8ee69443a",
+"categoria": "Aprende",
+"objetivo": "Identifica en qué parte de tu voz puede aparecer un salto de sonido.",
+"resumen": "El profesor llama puente a la zona donde empiezas a combinar dos maneras de producir el sonido. Da notas de referencia para varias voces y explica por qué el cambio puede ocurrir a distintas alturas.",
+"clase": "01",
+"segundos": 77.4
+},
+{
+"id": "aa66151b-c9a8-5016-a265-349bd058901d",
+"categoria": "Aprende",
+"objetivo": "Entiende cómo conservar un sonido con cuerpo al subir de nota.",
+"resumen": "La mezcla permite que una nota alta conserve parte de la firmeza que oyes en los graves. El profesor describe cómo cambia la sensación de vibración desde la boca hacia la cabeza al subir.",
+"clase": "01 + 02",
+"segundos": 75.78
+},
+{
+"id": "8900ed51-5ac5-536d-be72-6b6a88b85504",
+"categoria": "Aprende",
+"objetivo": "Distingue el sonido suave y con aire del falsete de la voz de cabeza.",
+"resumen": "El profesor compara el sonido más ligero del falsete con la voz de cabeza. Propone usarlo como un recurso expresivo en momentos concretos y practicar también la unión de los registros.",
+"clase": "01 + 08",
+"segundos": 66.94
+},
+{
+"id": "a3ddc4f9-77dc-50ff-a9d3-d61a9c4f2e5f",
+"categoria": "Aprende",
+"objetivo": "Relaciona el movimiento de la garganta con un sonido apretado o hueco.",
+"resumen": "El profesor explica cómo ubicar la laringe y observar qué pasa al tragar o bostezar. Compara los dos extremos y propone buscar una posición cómoda sin empujar la garganta hacia abajo.",
+"clase": "01 + 03",
+"segundos": 160.58
+},
+{
+"id": "966f4772-918e-5133-8a70-97482832a0f3",
+"categoria": "Aprende",
+"objetivo": "Reconoce cómo cambia el sonido al dirigirlo demasiado hacia la nariz.",
+"resumen": "El profesor contrasta el sonido apagado con el exceso de resonancia nasal. Usa la voz hablada como referencia para encontrar un punto intermedio.",
+"clase": "01",
+"segundos": 79.74
+},
+{
+"id": "2d4c07fa-010f-5001-9403-f556708fa92b",
+"categoria": "Aprende",
+"objetivo": "Entiende por qué empujar más aire puede hacer que aprietes la voz.",
+"resumen": "El profesor describe el círculo que se forma al compensar un sonido con demasiado aire apretando la garganta. Explica por qué conviene coordinar la salida del aire con el inicio del sonido.",
+"clase": "01",
+"segundos": 69.5
+},
+{
+"id": "00c118ab-22ff-52ec-8081-956e1ac7802c",
+"categoria": "Aprende",
+"objetivo": "Distingue entre forzar el volumen y desarrollar una voz con más cuerpo.",
+"resumen": "El profesor compara el desarrollo de la potencia con una flor que se abre poco a poco. Explica cómo la coordinación y la resonancia ayudan a darle fuerza al sonido.",
+"clase": "01",
+"segundos": 91.69
+},
+{
+"id": "17d6e97c-99f9-5d2c-ab2a-8386ad3d8af0",
+"categoria": "Aprende",
+"objetivo": "Aprende a reconocer tu límite de hoy y a retomar una escala al bajar.",
+"resumen": "El profesor sugiere recordar la última nota cómoda y esperar a que la escala vuelva a ella. También aconseja moverse un poco antes de empezar y dar tiempo a cada etapa de la práctica.",
+"clase": "02",
+"segundos": 74.2
+},
+{
+"id": "b0c816cd-6144-59e2-a140-ae2f524a6f9c",
+"categoria": "Aprende",
+"objetivo": "Aprende cuándo cambiar de vocal, hacer una pausa o volver a algo más fácil.",
+"resumen": "Puedes usar la misma escala con distintos sonidos según cómo responda tu voz. Si una subida te tensa, el profesor propone volver a un ejercicio sencillo y recordar esa sensación de facilidad.",
+"clase": "07 + 04 + 06 + 03 + 05",
+"segundos": 65.56
+},
+{
+"id": "6d883f9e-2d71-57e6-ada1-838284bcb660",
+"categoria": "Aprende",
+"objetivo": "Descubre dónde apoyar la lengua y qué vibración buscar al tararear.",
+"resumen": "El profesor parte de un sonido familiar que pide poco esfuerzo. Indica cómo cerrar los labios, dejar la lengua abajo y unir las notas en una zona cómoda.",
+"clase": "02",
+"segundos": 66.55
+},
+{
+"id": "5ab6b6db-0d59-50f0-9581-b377f87244f8",
+"categoria": "Aprende",
+"objetivo": "Aprende a soltar los labios y a producir una erre que vibre con facilidad.",
+"resumen": "El profesor explica cómo sostener las mejillas y probar primero con la lengua afuera si cuesta hacer vibrar los labios. Luego contrasta una erre firme con una débil y explica cuándo alternar los dos sonidos.",
+"clase": "02",
+"segundos": 160.54
+},
+{
+"id": "e68c9df1-0ea4-5108-99d4-8e5dd5f729d6",
+"categoria": "Aprende",
+"objetivo": "Reconoce la tensión que aparece al intentar llegar más alto con más aire.",
+"resumen": "El profesor cuestiona la idea de que el límite actual de tu voz sea definitivo. Explica cómo empujar el aire puede dificultar las notas altas y propone una pequeña inclinación del cuerpo para soltar tensión.",
+"clase": "01 + 02",
+"segundos": 80.42
+},
+{
+"id": "159f6538-c2a2-558f-bb22-d5b83fc99d59",
+"categoria": "Aprende",
+"objetivo": "Entiende por qué cambiar el recorrido de una escala puede ayudarte a subir.",
+"resumen": "Una escala que vuelve por un camino distinto puede sentirse como un círculo. El profesor explica cómo los saltos inesperados entre notas ayudan a dejar de prepararse con tensión para cada agudo.",
+"clase": "03 + 04",
+"segundos": 73.68
+},
+{
+"id": "6b61fab9-d19e-5e58-b6aa-eef2e6b7f076",
+"categoria": "Aprende",
+"objetivo": "Entiende por qué se practica con una voz quejosa y luego con una más natural.",
+"resumen": "El profesor compara el «nei» con el sonido de un niño o un gato y explica su papel al cambiar de registro. Con «mum» busca mantener esa unión y acercarse al sonido de la voz hablada.",
+"clase": "02 + 03",
+"segundos": 79.27
+},
+{
+"id": "720e7e7e-6ab0-5bff-8a97-e27b649aa7a1",
+"categoria": "Aprende",
+"objetivo": "Aprende a conservar la ligereza de una nota alta mientras bajas.",
+"resumen": "El profesor plantea suavizar la llegada a la voz de pecho para evitar un cambio brusco de sonido. Si la voz se separa, propone empezar con «gui» y quitar poco a poco la consonante.",
+"clase": "05",
+"segundos": 82.45
+},
+{
+"id": "440a0e87-d428-52bb-8431-bc91b9f9f626",
+"categoria": "Aprende",
+"objetivo": "Aprende qué sensación conservar al abrir la boca para cantar una vocal.",
+"resumen": "La «m» sirve de apoyo para reconocer un sonido fácil de producir. El profesor propone recordar esa sensación al pasar a la vocal y dejar caer la mandíbula sin forzar la apertura.",
+"clase": "05",
+"segundos": 100.54
+},
+{
+"id": "2b9e5fed-5aed-524c-9108-e583114243da",
+"categoria": "Aprende",
+"objetivo": "Comprende cómo hacer un ajuste pequeño sin perder la vocal que quieres cantar.",
+"resumen": "El profesor compara cuánto se mueve la mandíbula al pronunciar la «a» y la «i». Explica cómo acercar un poco una vocal abierta a una cerrada al subir, de modo que la palabra siga sonando clara.",
+"clase": "06",
+"segundos": 116.3
+},
+{
+"id": "b1a8f437-04e7-58a5-badc-97ffc239f98d",
+"categoria": "Aprende",
+"objetivo": "Entiende cómo empieza la pequeña oscilación de una nota sostenida.",
+"resumen": "El profesor explica que puedes elegir cuándo dejar que una nota oscile y cuándo mantenerla estable. Recurre a la imitación de una sirena para ilustrar cómo un movimiento deliberado llega a sentirse natural.",
+"clase": "01",
+"segundos": 66.42
+},
+{
+"id": "8686aa16-efc0-5dd7-a33e-c1e215d00d72",
+"categoria": "Aprende",
+"objetivo": "Aprende a llevar una nota de la escala a la letra de una canción.",
+"resumen": "Primero identifica la nota alta y elige una escala que llegue a ella. El profesor propone sostenerla, ensayar la melodía con «mum» y volver a la letra conservando la misma facilidad.",
+"clase": "04",
+"segundos": 87.66
+},
+{
+"id": "18913638-488a-5cd6-8807-09650d082cd9",
+"categoria": "Aprende",
+"objetivo": "Entiende cómo tu manera de cantar puede transmitir la intención del autor.",
+"resumen": "El profesor relaciona el estilo con la cultura, las experiencias y la personalidad de cada cantante. Explica cómo darle un toque propio a la melodía y conectar al público con la historia de la canción.",
+"clase": "08",
+"segundos": 106.42
+},
+{
+"id": "a13e6c57-482d-5b54-8317-72225fc6f7e9",
+"categoria": "Aprende",
+"objetivo": "Identifica diferencias de sonido, ritmo y adornos entre estilos musicales.",
+"resumen": "El profesor compara el canto clásico, el teatro musical, el pop y el jazz. Señala cómo se usan los adornos en el góspel, el blues y otros estilos que influyen en el pop latino.",
+"clase": "08",
+"segundos": 190.12
+},
+{
+"id": "cc5acaec-a8f5-511b-affb-587026c7307c",
+"categoria": "Aprende",
+"objetivo": "Reconoce cómo tu pronunciación y tus gestos influyen en quien te escucha.",
+"resumen": "El profesor propone pronunciar la letra con la naturalidad de una conversación. También explica por qué reaccionar con la cara ante un error puede distraer al público más que el error mismo.",
+"clase": "08",
+"segundos": 70.39
+},
+{
+"id": "7705d9e0-4419-50da-b52e-358e25678923",
+"categoria": "Aprende",
+"objetivo": "Distingue entre añadir notas, deslizar la voz y cambiar una vocal.",
+"resumen": "El profesor describe distintas maneras de variar una melodía escrita. Explica cómo entrar a una nota desde abajo, desviarse un instante de ella o cambiar de vocal y volver a la original. También muestra cómo una vocal distinta le da otro matiz a una palabra.",
+"clase": "08 + 10",
+"segundos": 107.42
+},
+{
+"id": "f5e0c424-de15-5a26-af13-ac88ff22d5da",
+"categoria": "Aprende",
+"objetivo": "Aprende a distinguir las notas rápidas sin cortar la continuidad de la frase.",
+"resumen": "El profesor diferencia las notas cortas de las que se cantan unidas. Para oír con claridad cada paso de un adorno, propone bajar la velocidad y practicar en una zona cómoda.",
+"clase": "01 + 09",
+"segundos": 65.36
+},
+{
+"id": "b34d3922-9c2a-53e7-b1a1-55d63caf41f1",
+"categoria": "Aprende",
+"objetivo": "Aprende qué escuchar en otros cantantes para ampliar tus recursos.",
+"resumen": "Dos artistas pueden usar un mismo adorno de maneras muy distintas. El profesor propone escuchar varios géneros, imitar detalles y dedicar tiempo a convertirlos en elecciones propias.",
+"clase": "09 + 01 + 08",
+"segundos": 71.99
+},
+{
+"id": "f7695f67-2644-533c-b19b-d65a9e544800",
+"categoria": "Aprende",
+"objetivo": "Aprende a imaginar la escena de la canción antes de interpretarla.",
+"resumen": "El profesor invita a identificar quién habla, a quién se dirige y en qué situación se encuentra. Relacionar la escena con algo que hayas vivido puede ayudarte a transmitir la emoción de las palabras.",
+"clase": "10",
+"segundos": 131.34
+},
+{
+"id": "5900255a-4295-5de7-aca8-8c1a5a8d7b55",
+"categoria": "Aprende",
+"objetivo": "Descubre qué pasa cuando suavizas el sonido o adelantas una palabra.",
+"resumen": "El profesor explica cómo variar el volumen o dejar oír más aire para dar intimidad a una frase. También describe el efecto de cantar una palabra un poco antes o después del pulso esperado.",
+"clase": "10",
+"segundos": 100.88
+},
+{
+"id": "7a7bdafe-c267-5dc2-97dd-95fd7eb317af",
+"categoria": "Aprende",
+"objetivo": "Entiende cómo pasar de escuchar los acordes a imaginar una melodía propia.",
+"resumen": "El profesor propone escuchar el acompañamiento e imaginar una línea sencilla para la voz. A partir de ahí puedes variar las notas, jugar con la intensidad e incluso inventar una letra sin juzgar cada intento.",
+"clase": "11 + 10",
+"segundos": 84.86
+},
+{
+"id": "d53670a1-0fec-5347-99a9-75a3f2b7f84a",
+"categoria": "Aprende",
+"objetivo": "Entiende para qué sirve bajar la voz con un bostezo al terminar la práctica.",
+"resumen": "El profesor propone un descenso suave desde el bostezo hasta un sonido grave parecido al de la voz al despertar. Explica cómo pasar de un registro a otro y recomienda hacer una pausa al terminar.",
+"clase": "03 + 01",
+"segundos": 77.58
+}
+]

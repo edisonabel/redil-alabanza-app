@@ -72,6 +72,9 @@ html[data-native-app='true'] .app-safe-main {
 html[data-standalone-app='true'] #dashboard-scroll-root,
 html[data-native-app='true'] #dashboard-scroll-root {
   height: calc(100dvh - 80px - var(--app-safe-top-offset));
+  /* La zona segura de arriba ya la pone .app-safe-main: aquí no se suma otra vez.
+     Solo un respiro para que la cabecera no quede bajo el difuminado de la barra de estado. */
+  padding-top: calc(0.25rem + 10px);
 }
 
 html[data-live-director-active='true'] nav[data-bottom-nav='true'],
@@ -464,6 +467,9 @@ select {
   input[type='date'],
   input[type='time'],
   input[type='datetime-local'] {
+    /* Sin esto, Safari de iPhone ignora el ancho y el campo se sale por la derecha. */
+    -webkit-appearance: none;
+    appearance: none;
     width: 100%;
     min-width: 0;
     max-width: 100%;
@@ -614,4 +620,17 @@ select {
   --color-rol-let: rgb(var(--color-rol-let));
   --color-rol-ban: rgb(var(--color-rol-ban));
   --color-rol-voc: rgb(var(--color-rol-voc));
+}
+
+/* Ancho de página en PC: todas las pantallas igual que Inicio (1180 px de contenido, mismo margen).
+   Solo desde 1024 px; en el teléfono cada pantalla conserva su relleno. Live Director y Modo ensayo no la usan. */
+@media (min-width: 1024px) {
+  .app-page-width {
+    width: 100%;
+    max-width: calc(1180px + 4rem);
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
 }

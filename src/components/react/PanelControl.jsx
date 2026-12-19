@@ -1,1165 +1,768 @@
 import { useState } from 'react';
-import {
-  Activity,
-  AlertTriangle,
-  CalendarClock,
-  Clock3,
-  LayoutDashboard,
-  ListChecks,
-  Music4,
-  Repeat2,
-  ShieldCheck,
-  SlidersHorizontal,
-  Users2,
-} from 'lucide-react';
 
-const TABS = [
-  { id: 'operacion', label: 'Operacion', icon: LayoutDashboard },
-  { id: 'repertorio', label: 'Repertorio', icon: Music4 },
-  { id: 'equipo', label: 'Equipo', icon: Users2 },
-  { id: 'sistema', label: 'Sistema', icon: ShieldCheck },
+// Estadísticas del ministerio. Mismos datos del servidor que antes; solo cambia cómo se ven.
+
+const SECTIONS = [
+  { id: 'operacion', label: 'Servicios' },
+  { id: 'repertorio', label: 'Repertorio' },
+  { id: 'equipo', label: 'Equipo' },
+  { id: 'sistema', label: 'Sistema' },
 ];
-
-const SECTION_META = {
-  operacion: {
-    title: 'Operacion',
-    subtitle: 'Servicios, alertas y checks del periodo seleccionado.',
-  },
-  repertorio: {
-    title: 'Repertorio',
-    subtitle: 'Uso de canciones, rotacion y recursos para ensayo.',
-  },
-  equipo: {
-    title: 'Equipo',
-    subtitle: 'Carga, cobertura de roles, ausencias y disponibilidad.',
-  },
-  sistema: {
-    title: 'Sistema',
-    subtitle: 'Huecos operativos, catalogo, perfiles y warnings tecnicos.',
-  },
-};
 
 const SUBTABS = {
   operacion: [
-    { id: 'resumen', label: 'Resumen', icon: LayoutDashboard },
-    { id: 'servicios', label: 'Servicios', icon: CalendarClock },
-    { id: 'alertas', label: 'Alertas', icon: AlertTriangle },
-    { id: 'checks', label: 'Checks', icon: ListChecks },
+    { id: 'resumen', label: 'Resumen' },
+    { id: 'servicios', label: 'Servicios' },
+    { id: 'alertas', label: 'Alertas' },
+    { id: 'checks', label: 'Checks' },
   ],
   repertorio: [
-    { id: 'ranking', label: 'Ranking', icon: Music4 },
-    { id: 'rotacion', label: 'Rotacion', icon: Repeat2 },
-    { id: 'recursos', label: 'Recursos', icon: SlidersHorizontal },
-    { id: 'distribucion', label: 'Distribucion', icon: LayoutDashboard },
+    { id: 'ranking', label: 'Más cantadas' },
+    { id: 'rotacion', label: 'Rotación' },
+    { id: 'recursos', label: 'Recursos' },
+    { id: 'distribucion', label: 'Distribución' },
   ],
   equipo: [
-    { id: 'carga', label: 'Carga', icon: Users2 },
-    { id: 'roles', label: 'Roles', icon: ListChecks },
-    { id: 'ausencias', label: 'Ausencias', icon: CalendarClock },
-    { id: 'disponibles', label: 'Disponibles', icon: Clock3 },
+    { id: 'carga', label: 'Carga' },
+    { id: 'roles', label: 'Roles' },
+    { id: 'ausencias', label: 'Ausencias' },
+    { id: 'disponibles', label: 'Disponibles' },
   ],
   sistema: [
-    { id: 'eventos', label: 'Eventos', icon: CalendarClock },
-    { id: 'catalogo', label: 'Catalogo', icon: Music4 },
-    { id: 'perfiles', label: 'Perfiles', icon: Users2 },
-    { id: 'tecnico', label: 'Tecnico', icon: ShieldCheck },
+    { id: 'eventos', label: 'Eventos' },
+    { id: 'catalogo', label: 'Catálogo' },
+    { id: 'perfiles', label: 'Perfiles' },
+    { id: 'tecnico', label: 'Técnico' },
   ],
 };
 
-const toneMap = {
-  brand: 'from-blue-500/14 to-cyan-500/8 text-blue-700 dark:text-blue-200 border-blue-200/70 dark:border-blue-500/20',
-  blue: 'from-sky-500/14 to-blue-500/8 text-sky-700 dark:text-sky-200 border-sky-200/70 dark:border-sky-500/20',
-  amber: 'from-amber-500/18 to-orange-500/8 text-amber-700 dark:text-amber-200 border-amber-200/70 dark:border-amber-500/20',
-  emerald: 'from-emerald-500/18 to-teal-500/8 text-emerald-700 dark:text-emerald-200 border-emerald-200/70 dark:border-emerald-500/20',
-  danger: 'from-rose-500/18 to-red-500/8 text-rose-700 dark:text-rose-200 border-rose-200/70 dark:border-rose-500/20',
-  neutral: 'from-zinc-400/8 to-zinc-200/5 text-zinc-700 dark:text-zinc-200 border-zinc-200/70 dark:border-zinc-800',
+const PERIOD_SHORT = {
+  proximos_45: 'Próx. 45 d',
+  ultimos_30: '30 días',
+  ultimos_90: '90 días',
+  ultimos_365: '12 meses',
 };
 
-const statusTone = {
-  listo: 'bg-emerald-100 text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-500/12 dark:text-emerald-200 dark:ring-emerald-500/25',
-  riesgo: 'bg-amber-100 text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/12 dark:text-amber-200 dark:ring-amber-500/25',
-  incompleto: 'bg-rose-100 text-rose-700 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/12 dark:text-rose-200 dark:ring-rose-500/25',
+const TONE = {
+  brand: '#175FE6',
+  blue: '#0EA5E9',
+  amber: '#F59E0B',
+  emerald: '#10B981',
+  danger: '#F43F5E',
+  neutral: '#8A94A6',
 };
 
-const outerInteractiveCardClass =
-  'transition-[border-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_18px_45px_-32px_rgba(37,99,235,0.42)] focus-within:border-blue-300 focus-within:ring-2 focus-within:ring-blue-500/20 dark:hover:border-blue-500/30 dark:focus-within:border-blue-500/40 dark:focus-within:ring-blue-400/20';
+const STATUS = {
+  listo: { label: 'Listo', cls: 'bg-[#E2F6EA] text-[#1F7A4D] dark:bg-emerald-500/15 dark:text-emerald-300' },
+  riesgo: { label: 'Con pendientes', cls: 'bg-[#FFF3E0] text-[#B4610E] dark:bg-amber-500/15 dark:text-amber-300' },
+  incompleto: { label: 'Incompleto', cls: 'bg-[#FFE8EC] text-[#C0263F] dark:bg-rose-500/15 dark:text-rose-300' },
+};
 
-const clampPercent = (value) => Math.max(0, Math.min(100, Number(value || 0)));
 const APP_TIME_ZONE = 'America/Bogota';
-
-const formatDateTime = (value) => {
+const formatWith = (value, options) => {
   if (!value) return 'Sin fecha';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Sin fecha';
-  return new Intl.DateTimeFormat('es-CO', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: APP_TIME_ZONE,
-  }).format(date);
+  return new Intl.DateTimeFormat('es-CO', { ...options, timeZone: APP_TIME_ZONE }).format(date);
 };
-
-const formatShortDate = (value) => {
-  if (!value) return 'Sin fecha';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Sin fecha';
-  return new Intl.DateTimeFormat('es-CO', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: APP_TIME_ZONE,
-  }).format(date);
-};
-
-const formatFullDateTime = (value) => {
-  if (!value) return 'Sin fecha';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Sin fecha';
-  return new Intl.DateTimeFormat('es-CO', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: APP_TIME_ZONE,
-  }).format(date);
-};
+const formatDateTime = (value) => formatWith(value, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const formatShortDate = (value) => formatWith(value, { day: 'numeric', month: 'short' });
+const formatFullDateTime = (value) => formatWith(value, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 const getInitials = (name = '') =>
-  String(name)
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((chunk) => chunk[0]?.toUpperCase() || '')
-    .join('') || 'RD';
+  String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((chunk) => chunk[0]?.toUpperCase() || '').join('') || 'RD';
 
-const getShortName = (name = '') => {
-  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return 'Sin nombre';
-  if (parts.length === 1) return parts[0];
-  return `${parts[0]} ${parts[1][0]?.toUpperCase() || ''}.`;
+// "3/4" o "75%" se dibujan como anillo; un número solo, sin anillo.
+const parseRatio = (value) => {
+  const text = String(value ?? '');
+  const fraction = text.match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/);
+  if (fraction) return Number(fraction[2]) > 0 ? Number(fraction[1]) / Number(fraction[2]) : 0;
+  const percent = text.match(/^\s*(\d+(?:\.\d+)?)\s*%\s*$/);
+  if (percent) return Number(percent[1]) / 100;
+  return null;
 };
 
-function PanelCard({ title, subtitle, action, children, className = '' }) {
+/* ---------- piezas básicas ---------- */
+
+function Ring({ ratio = 0, color = TONE.brand, size = 44, stroke = 6, children }) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const safe = Math.max(0, Math.min(1, ratio));
   return (
-    <section data-panel-card={title || ''} className={`rounded-[28px] border border-zinc-200/80 bg-white/92 p-4 shadow-[0_20px_60px_-42px_rgba(15,23,42,0.45)] backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/92 dark:shadow-[0_26px_90px_-52px_rgba(0,0,0,0.7)] ${className}`}>
-      {(title || subtitle || action) && (
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            {title ? (
-              <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-zinc-950 dark:text-zinc-50">{title}</h2>
-            ) : null}
-            {subtitle ? (
-              <p className="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{subtitle}</p>
-            ) : null}
-          </div>
-          {action ? <div className="shrink-0">{action}</div> : null}
-        </div>
-      )}
-      {children}
-    </section>
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeOpacity="0.16" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - safe)}
+          style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(.2,.8,.2,1)' }}
+        />
+      </svg>
+      {children ? <span className="absolute inset-0 flex items-center justify-center">{children}</span> : null}
+    </span>
   );
 }
 
-function MetricCard({ metric }) {
-  const tone = toneMap[metric?.tone] || toneMap.neutral;
+const Label = ({ children }) => (
+  <p className="mb-2 mt-6 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted">{children}</p>
+);
+const Foot = ({ children }) => <p className="mt-2 px-4 text-[13px] leading-5 text-content-muted">{children}</p>;
+const Group = ({ children }) => (
+  <div className="divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E]">{children}</div>
+);
+
+function Empty({ title, detail }) {
   return (
-    <article data-panel-metric={metric?.label || 'Metrica'} className={`rounded-[20px] border bg-gradient-to-br p-3 ${tone}`}>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] opacity-80">{metric?.label || 'Metrica'}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-[-0.04em]">{metric?.value || '--'}</p>
-      <p className="mt-1 text-[11px] leading-5 text-zinc-500 dark:text-zinc-300/80">{metric?.detail || ''}</p>
-    </article>
-  );
-}
-
-function StatusBadge({ status = 'riesgo' }) {
-  const label = status === 'listo' ? 'Listo' : status === 'incompleto' ? 'Incompleto' : 'Con riesgo';
-  return <span className={`inline-flex h-8 items-center rounded-full px-3 text-[11px] font-semibold uppercase tracking-[0.16em] ${statusTone[status] || statusTone.riesgo}`}>{label}</span>;
-}
-
-function AvatarCell({ name, avatarUrl, subtitle = '', size = 'md' }) {
-  const isLarge = size === 'lg';
-  const avatarClassName = isLarge ? 'h-12 w-12 text-sm' : 'h-10 w-10 text-xs';
-  const nameClassName = isLarge ? 'text-base sm:text-lg' : 'text-sm';
-
-  return (
-    <div className="flex min-w-0 items-center gap-3">
-      {avatarUrl ? (
-        <img src={avatarUrl} alt={name || 'Avatar'} crossOrigin="anonymous" className={`${avatarClassName} shrink-0 rounded-full border border-white/70 object-cover shadow-sm dark:border-zinc-800`} />
-      ) : (
-        <div className={`flex ${avatarClassName} shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 font-semibold text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300`}>
-          {getInitials(name)}
-        </div>
-      )}
-      <div className="min-w-0">
-        <span className={`block truncate font-semibold text-zinc-900 dark:text-zinc-100 ${nameClassName}`}>{name || 'Sin nombre'}</span>
-        {subtitle ? <p className="mt-1 truncate text-xs leading-5 text-zinc-500 dark:text-zinc-400">{subtitle}</p> : null}
+    <Group>
+      <div className="px-4 py-7 text-center">
+        <p className="text-[17px] font-semibold text-content">{title}</p>
+        {detail ? <p className="mt-1 text-[15px] text-content-muted">{detail}</p> : null}
       </div>
-    </div>
+    </Group>
   );
 }
 
-function PersonBubble({ person }) {
-  const name = person?.name || person || 'Sin nombre';
-  const avatarUrl = person?.avatarUrl || '';
-
+function Bar({ ratio = 0, color = TONE.brand }) {
   return (
-    <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-zinc-200 bg-white py-1 pl-1 pr-3 dark:border-zinc-800 dark:bg-zinc-950">
-      {avatarUrl ? (
-        <img src={avatarUrl} alt={name} crossOrigin="anonymous" className="h-8 w-8 shrink-0 rounded-full object-cover" />
-      ) : (
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[10px] font-semibold text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300">
-          {getInitials(name)}
-        </span>
-      )}
-      <span className="min-w-0 truncate text-xs font-semibold text-zinc-700 dark:text-zinc-200" title={name}>
-        {getShortName(name)}
-      </span>
-    </div>
+    <span className="mt-2 block h-1.5 overflow-hidden rounded-full" style={{ background: `${color}22` }}>
+      <span className="block h-full rounded-full" style={{ width: `${Math.max(2, Math.min(100, ratio * 100))}%`, background: color, transition: 'width 500ms ease' }} />
+    </span>
   );
 }
 
-function MiniProgress({ percent, tone = 'brand' }) {
-  const fillTone =
-    tone === 'emerald'
-      ? 'bg-emerald-500'
-      : tone === 'amber'
-        ? 'bg-amber-500'
-        : tone === 'danger'
-          ? 'bg-rose-500'
-          : 'bg-blue-500';
-
+function Chevron({ open }) {
   return (
-    <div className="h-2.5 rounded-full bg-zinc-100 dark:bg-zinc-900">
-      <div className={`h-full rounded-full ${fillTone}`} style={{ width: `${clampPercent(percent)}%` }} />
-    </div>
+    <svg className={`h-4 w-4 shrink-0 text-[#C2C8D2] transition-transform ${open ? 'rotate-90' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
   );
 }
 
-function EmptyState({ title, detail }) {
-  return (
-    <div className="rounded-[22px] border border-dashed border-zinc-200 px-4 py-6 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-      <p className="font-medium text-zinc-800 dark:text-zinc-200">{title}</p>
-      <p className="mt-1 leading-6">{detail}</p>
-    </div>
+function Avatar({ name, url, size = 36 }) {
+  return url ? (
+    <img src={url} alt="" crossOrigin="anonymous" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
+  ) : (
+    <span className="flex shrink-0 items-center justify-center rounded-full bg-[#EEF1F6] text-[12px] font-bold text-content-muted dark:bg-white/[0.08]" style={{ width: size, height: size }}>
+      {getInitials(name)}
+    </span>
   );
 }
 
-function LoadingState({ title = 'Cargando datos', detail = 'Estamos preparando la informacion del panel.' }) {
-  return (
-    <div className="rounded-[22px] border border-zinc-200 bg-zinc-50/80 px-4 py-6 dark:border-zinc-800 dark:bg-zinc-900/65">
-      <div className="h-3 w-32 animate-pulse rounded-full bg-zinc-200 dark:bg-zinc-800" />
-      <div className="mt-4 h-2.5 w-full animate-pulse rounded-full bg-zinc-200 dark:bg-zinc-800" />
-      <div className="mt-2 h-2.5 w-2/3 animate-pulse rounded-full bg-zinc-200 dark:bg-zinc-800" />
-      <p className="mt-4 text-sm font-medium text-zinc-800 dark:text-zinc-200">{title}</p>
-      <p className="mt-1 text-sm leading-6 text-zinc-500 dark:text-zinc-400">{detail}</p>
-    </div>
-  );
+function Pill({ status }) {
+  const meta = STATUS[status] || STATUS.riesgo;
+  return <span className={`inline-flex h-[22px] shrink-0 items-center rounded-md px-2 text-[11px] font-bold ${meta.cls}`}>{meta.label}</span>;
 }
 
-function SubtabNav({ tabs = [], activeId, onChange }) {
-  if (!tabs.length) return null;
-
+function Segmented({ items, value, onChange, label }) {
   return (
-    <div data-panel-subtabs className="mt-4 rounded-[22px] border border-zinc-200/80 bg-zinc-50/85 p-1.5 dark:border-zinc-800 dark:bg-zinc-900/60">
-      <div className="flex gap-1.5 overflow-x-auto">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeId === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onChange(tab.id)}
-              className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-[20px] px-3 text-sm font-semibold transition-colors sm:px-4 ${
-                active
-                  ? 'bg-zinc-950 text-white shadow-lg shadow-zinc-950/12 dark:bg-white dark:text-zinc-950'
-                  : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function ResourceCoverageList({ items = [] }) {
-  if (!items.length) {
-    return <EmptyState title="Sin recursos medibles" detail="No hay canciones suficientes para calcular cobertura." />;
-  }
-
-  return (
-    <div className="space-y-4">
+    <div className="grid h-9 gap-0.5 rounded-[10px] bg-[#E3E7EE] p-0.5 dark:bg-white/[0.08]" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} role="tablist" aria-label={label}>
       {items.map((item) => (
-        <div key={item.label} className="space-y-2">
-          <div className="flex items-start justify-between gap-3 text-sm">
-            <div className="min-w-0">
-              <span className="font-medium text-zinc-900 dark:text-zinc-100">{item.label}</span>
-              {item.detail ? <p className="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{item.detail}</p> : null}
-            </div>
-            <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">{item.count}/{item.total}</span>
-          </div>
-          <MiniProgress percent={item.percent} tone={item.percent >= 80 ? 'emerald' : item.percent >= 50 ? 'amber' : 'danger'} />
-        </div>
+        <button
+          key={item.id}
+          type="button"
+          role="tab"
+          aria-selected={item.id === value}
+          onClick={() => onChange(item.id)}
+          className={`ui-no-press truncate rounded-lg px-1 text-[13px] transition-colors ${item.id === value ? '!font-bold bg-white text-content shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-white/[0.16]' : '!font-semibold text-content-muted hover:text-content'}`}
+        >
+          {item.label}
+        </button>
       ))}
     </div>
   );
 }
 
-function SequenceBreakdown({ breakdown = [], gaps = [] }) {
+function Chips({ items, value, onChange }) {
   return (
-    <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2">
-        {breakdown.map((item) => (
-          <div key={item.type} className="rounded-[22px] border border-zinc-200/80 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/65">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">{item.label}</p>
-            <p className="mt-3 text-2xl font-semibold tracking-[-0.04em] text-zinc-950 dark:text-zinc-50">{item.count}</p>
-            <p className="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{item.detail}</p>
-          </div>
-        ))}
-      </div>
-
-      <div>
-        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">Por completar</p>
-        <SimpleList
-          items={gaps}
-          emptyTitle="Secuencias sanas"
-          emptyDetail="Las canciones del rango ya tienen una cobertura util de secuencias."
-          renderItem={(item) => (
-            <div key={item.id} className="rounded-[20px] border border-zinc-200/80 bg-zinc-50/90 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/65">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="break-words text-sm font-semibold text-zinc-900 dark:text-zinc-50">{item.title}</p>
-                  <p className="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{item.detail}</p>
-                </div>
-                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${
-                  item.type === 'missing'
-                    ? statusTone.incompleto
-                    : item.type === 'simple'
-                      ? statusTone.riesgo
-                      : statusTone.listo
-                }`}>
-                  {item.label}
-                </span>
-              </div>
-            </div>
-          )}
-        />
-      </div>
+    <div className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          aria-pressed={item.id === value}
+          onClick={() => onChange(item.id)}
+          className={`ui-no-press h-9 shrink-0 rounded-full px-4 text-[15px] !font-semibold transition-colors ${item.id === value ? 'bg-action text-white' : 'bg-white text-content hover:bg-[#EEF1F6] dark:bg-[#1C1C1E] dark:hover:bg-white/[0.08]'}`}
+        >
+          {item.label}
+        </button>
+      ))}
     </div>
   );
 }
 
-function RepeatWatchList({ items = [] }) {
-  if (!items.length) {
-    return <EmptyState title="Sin repeticiones sensibles" detail="No hay canciones repetidas tres veces dentro de una ventana de 60 dias." />;
-  }
+/* ---------- bloques ---------- */
 
+function Kpi({ metric }) {
+  const color = TONE[metric?.tone] || TONE.neutral;
+  const ratio = parseRatio(metric?.value);
   return (
-    <div className="space-y-3">
-      {items.map((item) => (
-        <article key={item.song_id || item.id} className="rounded-[22px] border border-amber-200 bg-amber-50/75 p-4 dark:border-amber-500/20 dark:bg-amber-500/10">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="break-words text-base font-semibold leading-6 text-zinc-950 dark:text-zinc-50">{item.title}</h3>
-              <p className="mt-1 text-xs leading-5 text-amber-800 dark:text-amber-100">{item.repeatAlert?.detail || 'Revisar rotacion.'}</p>
-            </div>
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/15 dark:text-amber-100 dark:ring-amber-500/25">
-              {item.repeatAlert?.label || 'Repetida'}
+    <article className="flex flex-col rounded-2xl bg-white p-4 dark:bg-[#1C1C1E]">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[13px] font-semibold leading-4 text-content-muted">{metric?.label || 'Métrica'}</p>
+        {ratio !== null ? <Ring ratio={ratio} color={color} size={30} stroke={4.5} /> : <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />}
+      </div>
+      <p className="mt-2 text-[30px] font-extrabold leading-none tracking-[-0.03em] text-content tabular-nums">{metric?.value || '—'}</p>
+      {metric?.detail ? <p className="mt-1.5 text-[13px] leading-4 text-content-muted">{metric.detail}</p> : null}
+    </article>
+  );
+}
+
+function Checks({ service }) {
+  const checks = service?.readinessChecks || [];
+  if (!checks.length) return null;
+  return (
+    <>
+      <Label>Para estar listos</Label>
+      <Group>
+        {checks.map((check) => (
+          <div key={check.key} className="flex min-h-[52px] items-center gap-3 px-4 py-2.5">
+            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${check.ok ? 'bg-emerald-500 text-white' : 'bg-[#FFF3E0] text-[#B4610E] dark:bg-amber-500/15 dark:text-amber-300'}`}>
+              {check.ok ? (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
+              ) : (
+                <span className="text-[13px] font-extrabold leading-none">!</span>
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[17px] text-content">{check.label}</span>
+              {check.detail ? <span className="block text-[13px] text-content-muted">{check.detail}</span> : null}
             </span>
           </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(item.history || []).slice(0, 5).map((usage) => (
-              <a
-                key={`${item.song_id}-${usage.eventId}`}
-                href={usage.href}
-                className="rounded-full border border-amber-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-amber-900 transition-colors hover:bg-white dark:border-amber-500/20 dark:bg-zinc-950/40 dark:text-amber-100 dark:hover:bg-zinc-950/70"
-              >
-                {formatShortDate(usage.dateIso)}
-              </a>
+        ))}
+      </Group>
+    </>
+  );
+}
+
+function NextService({ data }) {
+  const service = data?.nextService;
+  if (!service) return <Empty title={data?.emptyFocusTitle || 'Sin servicios cercanos'} detail={data?.emptyFocusDetail} />;
+  const score = Number(service.readinessScore || 0);
+  const color = score >= 80 ? TONE.emerald : score >= 50 ? TONE.amber : TONE.danger;
+  return (
+    <>
+      <section className="rounded-3xl bg-white p-5 dark:bg-[#1C1C1E]">
+        <div className="flex items-center gap-4">
+          <Ring ratio={score / 100} color={color} size={92} stroke={10}>
+            <span className="text-center">
+              <span className="block text-[24px] font-extrabold leading-none tracking-[-0.03em] text-content">{score}%</span>
+              <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.04em] text-content-muted">listo</span>
+            </span>
+          </Ring>
+          <div className="min-w-0 flex-1">
+            <Pill status={service.status} />
+            <p className="mt-1.5 text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-content">{service.title}</p>
+            <p className="mt-0.5 text-[15px] text-content-muted">{formatDateTime(service.dateIso)}</p>
+            {service.leaderName ? <p className="text-[15px] text-content-muted">Dirige <span className="font-semibold text-content">{service.leaderName}</span></p> : null}
+          </div>
+        </div>
+        {(service.summary || []).length ? (
+          <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-[#E5E8EE] pt-4 dark:border-white/10 md:grid-cols-4">
+            {service.summary.map((item) => (
+              <div key={item.label} className="min-w-0">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.02em] text-content-muted">{item.label}</p>
+                <p className="mt-0.5 text-[22px] font-extrabold tracking-[-0.02em] text-content">{item.value}</p>
+                {item.detail ? <p className="text-[13px] leading-4 text-content-muted">{item.detail}</p> : null}
+              </div>
             ))}
           </div>
-        </article>
-      ))}
-    </div>
-  );
-}
-
-function RoleRiskList({ items = [] }) {
-  if (!items.length) {
-    return <EmptyState title="Cobertura sana" detail="No hay roles musicales con cobertura fragil en este rango." />;
-  }
-
-  return (
-    <div className="space-y-3">
-      {items.map((item) => (
-        <div key={item.id} className="rounded-[22px] border border-zinc-200/80 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/65">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{item.label}</p>
-              <p className="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{item.detail || `Codigo: ${item.code || 'sin codigo'}`}</p>
-            </div>
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${item.risk === 'critico' ? statusTone.incompleto : statusTone.riesgo}`}>
-              {item.count} {item.count === 1 ? 'persona' : 'personas'}
-            </span>
-          </div>
-          {(item.members || []).length ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {item.members.map((member) => (
-                <PersonBubble key={`${item.id}-${member?.id || member?.name || member}`} person={member} />
-              ))}
-            </div>
+        ) : null}
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          {service.programacionHref ? <a href={service.programacionHref} className="flex h-11 items-center justify-center rounded-xl bg-[#EEF1F6] text-[15px] font-semibold text-content dark:bg-white/[0.08]">Programación</a> : null}
+          {service.ensayoHref ? (
+            <a href={service.ensayoHref} className="flex h-11 items-center justify-center rounded-xl bg-action text-[15px] font-semibold text-white">Abrir ensayo</a>
+          ) : service.repertorioHref ? (
+            <a href={service.repertorioHref} className="flex h-11 items-center justify-center rounded-xl bg-action text-[15px] font-semibold text-white">Cargar setlist</a>
           ) : null}
         </div>
+      </section>
+      <Checks service={service} />
+    </>
+  );
+}
+
+function ServiceRows({ items = [], data }) {
+  if (!items.length) return <Empty title={data?.emptyListTitle || 'Sin servicios'} detail={data?.emptyListDetail} />;
+  return (
+    <Group>
+      {items.map((item) => (
+        <a key={item.id} href={item.ensayoHref || item.programacionHref || '#'} className="flex min-h-[64px] items-center gap-3 px-4 py-3 transition-colors hover:bg-[#F5F7FB] dark:hover:bg-white/[0.04]">
+          <span className="flex w-11 shrink-0 flex-col items-center rounded-xl bg-[#EEF3FF] py-1 text-action dark:bg-action/20">
+            <span className="text-[10px] font-bold uppercase leading-none">{formatWith(item.dateIso, { month: 'short' }).replace('.', '')}</span>
+            <span className="text-[19px] font-extrabold leading-tight">{formatWith(item.dateIso, { day: 'numeric' })}</span>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[17px] font-semibold text-content">{item.title}</span>
+            <span className="block truncate text-[13px] text-content-muted">
+              {item.leaderName || 'Sin líder'} · {item.setlistCount || 0} canciones · {item.rosterCount || 0} personas
+            </span>
+          </span>
+          <Pill status={item.status} />
+        </a>
       ))}
-    </div>
+    </Group>
   );
 }
 
-function RoleCoverageList({ items = [], tone = 'blue', emptyTitle = 'Sin roles cargados', emptyDetail = 'No hay roles suficientes para medir cobertura.' }) {
-  const [expandedRoleId, setExpandedRoleId] = useState(null);
-
-  if (!items.length) {
-    return <EmptyState title={emptyTitle} detail={emptyDetail} />;
-  }
-
-  const maxValue = Math.max(...items.map((item) => Number(item?.count || 0)), 1);
+function AlertRows({ items = [] }) {
+  if (!items.length) return <Empty title="Sin alertas" detail="No hay pendientes que frenen un ensayo o un servicio." />;
   return (
-    <div className="space-y-3">
-      {items.map((item) => {
-        const count = Number(item?.count || 0);
-        const percent = (count / maxValue) * 100;
-        const roleId = item?.id || item?.label;
-        const expanded = expandedRoleId === roleId;
-
-        return (
-          <article key={`${roleId}-${count}`} className={`rounded-[22px] border border-zinc-200/80 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/65 ${outerInteractiveCardClass}`}>
-            <button
-              type="button"
-              aria-expanded={expanded}
-              onClick={() => setExpandedRoleId(expanded ? null : roleId)}
-              className="ui-no-press w-full text-left outline-none focus:outline-none focus-visible:outline-none"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate text-base font-semibold text-zinc-950 dark:text-zinc-50">{item?.label || 'Sin definir'}</p>
-                  <p className="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">
-                    {count} {count === 1 ? 'persona disponible' : 'personas disponibles'}
-                  </p>
-                </div>
-                <span className="shrink-0 rounded-full border border-zinc-200 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
-                  {expanded ? 'Ocultar' : 'Ver equipo'}
-                </span>
-              </div>
-              <div className="mt-3">
-                <MiniProgress percent={percent} tone={tone} />
-              </div>
-            </button>
-
-            {expanded ? (
-              <div className="mt-4 rounded-[18px] border border-zinc-200 bg-white/80 p-3 dark:border-zinc-800 dark:bg-zinc-950/55">
-                <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">Personas en este rol</p>
-                {(item.members || []).length ? (
-                  <div className="flex flex-wrap gap-2">
-                    {item.members.map((member) => (
-                      <PersonBubble key={`${roleId}-${member?.id || member?.name || member}`} person={member} />
-                    ))}
-                  </div>
-                ) : (
-                  <EmptyState title="Sin personas asignadas" detail="Este rol no tiene miembros visibles todavia." />
-                )}
-              </div>
-            ) : null}
-          </article>
-        );
-      })}
-    </div>
+    <Group>
+      {items.map((item) => (
+        <div key={item.id} className="flex items-start gap-3 px-4 py-3">
+          <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${item.level === 'danger' ? 'bg-rose-500' : 'bg-amber-500'}`} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[17px] text-content">{item.title}</span>
+            <span className="block text-[13px] text-content-muted">
+              {item.serviceTitle ? `${item.serviceTitle} · ${formatShortDate(item.dateIso)} · ` : ''}{item.detail}
+            </span>
+          </span>
+        </div>
+      ))}
+    </Group>
   );
 }
 
-function BarList({ items = [], tone = 'brand', valueSuffix = '', emptyTitle = 'Sin datos', emptyDetail = 'No hay suficientes registros para mostrar este bloque.' }) {
-  if (!items.length) {
-    return <EmptyState title={emptyTitle} detail={emptyDetail} />;
-  }
-
-  const maxValue = Math.max(...items.map((item) => Number(item?.count || 0)), 1);
+function SongRanking({ items = [], meta = {}, errors = [] }) {
+  const [open, setOpen] = useState(null);
+  if (errors.length) return <Empty title="No se pudo cargar el ranking" detail={errors[0]} />;
+  if (!items.length) return <Empty title={meta?.emptyTitle || 'Sin canciones usadas este año'} detail={meta?.emptyDetail} />;
+  const max = Math.max(...items.map((item) => Number(item?.usage_count || item?.count || 0)), 1);
   return (
-    <div className="space-y-3">
-      {items.map((item) => {
-        const percent = (Number(item?.count || 0) / maxValue) * 100;
-        const label = item?.label || item?.title || 'Sin definir';
-        return (
-          <div key={`${label}-${item.count}`} className="space-y-2">
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="min-w-0 truncate font-medium text-zinc-900 dark:text-zinc-100">{label}</span>
-              <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">{item.count}{valueSuffix}</span>
-            </div>
-            <MiniProgress percent={percent} tone={tone} />
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function SongRankingList({ items = [], meta = {}, errors = [], loading = false }) {
-  const [expandedSongId, setExpandedSongId] = useState(null);
-
-  if (loading) {
-    return <LoadingState title="Cargando canciones" detail="Estamos calculando el ranking desde servicios reales." />;
-  }
-
-  if (errors.length) {
-    return <EmptyState title="No se pudo cargar el ranking" detail={errors[0]} />;
-  }
-
-  if (!items.length) {
-    return <EmptyState title={meta?.emptyTitle || 'Sin canciones usadas este ano'} detail={meta?.emptyDetail || 'Todavia no hay canciones registradas como usadas este ano.'} />;
-  }
-
-  const maxValue = Math.max(...items.map((item) => Number(item?.usage_count || item?.count || 0)), 1);
-  return (
-    <div className="space-y-3">
+    <Group>
       {items.map((item, index) => {
         const count = Number(item?.usage_count || item?.count || 0);
-        const percent = (count / maxValue) * 100;
-        const title = item?.title || item?.label || 'Cancion sin titulo';
-        const rank = Number(item?.rank || index + 1);
-        const songKey = item?.song_id || item?.id || `${title}-${rank}`;
-        const expanded = expandedSongId === songKey;
+        const key = item?.song_id || item?.id || index;
+        const expanded = open === key;
+        const color = item?.repeatAlert ? TONE.amber : TONE.brand;
         return (
-          <article key={songKey} className={`rounded-[22px] border p-4 ${outerInteractiveCardClass} ${
-            item?.repeatAlert
-              ? 'border-amber-200 bg-amber-50/70 dark:border-amber-500/20 dark:bg-amber-500/10'
-              : 'border-zinc-200/80 bg-zinc-50/90 dark:border-zinc-800 dark:bg-zinc-900/65'
-          }`}>
-            <button
-              type="button"
-              aria-expanded={expanded}
-              onClick={() => setExpandedSongId(expanded ? null : songKey)}
-              className="ui-no-press w-full text-left outline-none focus:outline-none focus-visible:outline-none"
-            >
-              <div className="flex items-start gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950">
-                  {rank}
+          <div key={key}>
+            <button type="button" onClick={() => setOpen(expanded ? null : key)} aria-expanded={expanded} className="ui-no-press flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F5F7FB] dark:hover:bg-white/[0.04]">
+              <span className={`w-6 shrink-0 text-center text-[17px] !font-extrabold tabular-nums ${index < 3 ? 'text-action' : 'text-content-muted'}`}>{item?.rank || index + 1}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="truncate text-[17px] !font-semibold text-content">{item?.title || item?.label || 'Canción'}</span>
+                  <span className="shrink-0 text-[15px] !font-bold tabular-nums" style={{ color }}>{count}×</span>
                 </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                    <div className="min-w-0">
-                      <h3 className="break-words text-base font-semibold leading-6 text-zinc-950 dark:text-zinc-50 sm:text-lg">{title}</h3>
-                      {item?.last_used_at ? (
-                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Ultima vez: {formatShortDate(item.last_used_at)}</p>
-                      ) : null}
-                      {item?.repeatAlert ? (
-                        <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-100">{item.repeatAlert.label}</p>
-                      ) : null}
-                    </div>
-                    <div className="shrink-0 text-left sm:text-right">
-                      <p className="text-sm font-semibold text-blue-700 dark:text-blue-200">
-                        {count} {count === 1 ? 'vez' : 'veces'}
-                      </p>
-                      <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500">
-                        {expanded ? 'Ocultar historial' : 'Ver fechas'}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-3">
-                    <MiniProgress percent={percent} tone={item?.repeatAlert ? 'amber' : 'brand'} />
-                  </div>
-                </div>
-              </div>
+                <span className="block text-[13px] !font-normal text-content-muted">
+                  {item?.repeatAlert ? `${item.repeatAlert.label} · ` : ''}{item?.last_used_at ? `Última vez ${formatShortDate(item.last_used_at)}` : ''}
+                </span>
+                <Bar ratio={count / max} color={color} />
+              </span>
+              <Chevron open={expanded} />
             </button>
-
             {expanded ? (
-              <div className="mt-4 rounded-[18px] border border-zinc-200 bg-white/80 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-                <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">Fechas cantadas</p>
-                <SimpleList
-                  items={item?.history || []}
-                  emptyTitle="Sin historial detallado"
-                  emptyDetail="No hay servicios vinculados a esta cancion en el rango cargado."
-                  renderItem={(usage) => (
-                    <a
-                      key={`${songKey}-${usage.eventId}`}
-                      href={usage.href}
-                      className="block rounded-[16px] border border-zinc-200 bg-zinc-50/80 px-3 py-2 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900/70 dark:hover:bg-zinc-900"
-                    >
-                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{formatFullDateTime(usage.dateIso)}</p>
-                      <p className="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{usage.serviceTitle}</p>
-                    </a>
-                  )}
-                />
+              <div className="bg-[#F8F9FB] px-4 pb-3 pl-[52px] pt-1 dark:bg-white/[0.03]">
+                {(item?.history || []).length ? item.history.map((usage) => (
+                  <a key={usage.eventId} href={usage.href} className="flex items-center justify-between gap-3 py-2 text-[15px]">
+                    <span className="min-w-0 truncate text-content">{usage.serviceTitle}</span>
+                    <span className="shrink-0 text-content-muted">{formatShortDate(usage.dateIso)}</span>
+                  </a>
+                )) : <p className="py-2 text-[15px] text-content-muted">Sin fechas en el rango.</p>}
               </div>
             ) : null}
-          </article>
-        );
-      })}
-    </div>
-  );
-}
-
-function LinkButton({ href, label, tone = 'neutral' }) {
-  const styles =
-    tone === 'brand'
-      ? 'bg-blue-600 text-white hover:bg-blue-500'
-      : 'bg-zinc-100 text-zinc-800 hover:bg-zinc-200 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800';
-
-  return (
-    <a href={href} className={`inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold transition-colors ${styles}`}>
-      {label}
-    </a>
-  );
-}
-
-function UpcomingServiceItem({ item }) {
-  return (
-    <article className="rounded-[22px] border border-zinc-200/80 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/65">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">{item.title}</p>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{formatDateTime(item.dateIso)}</p>
-        </div>
-        <StatusBadge status={item.status} />
-      </div>
-      <div className="mt-4 grid gap-3 text-sm text-zinc-600 dark:text-zinc-300 sm:grid-cols-3">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400 dark:text-zinc-500">Lider</p>
-          <p className="mt-1 font-medium text-zinc-900 dark:text-zinc-100">{item.leaderName || 'Sin definir'}</p>
-        </div>
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400 dark:text-zinc-500">Setlist</p>
-          <p className="mt-1 font-medium text-zinc-900 dark:text-zinc-100">{item.setlistCount} canciones</p>
-        </div>
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400 dark:text-zinc-500">Roster</p>
-          <p className="mt-1 font-medium text-zinc-900 dark:text-zinc-100">{item.rosterCount} asignaciones</p>
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <LinkButton href={item.programacionHref} label="Abrir programacion" />
-        {item.ensayoHref ? <LinkButton href={item.ensayoHref} label="Abrir ensayo" tone="brand" /> : null}
-        {!item.ensayoHref ? <LinkButton href={item.repertorioHref} label="Cargar setlist" /> : null}
-      </div>
-    </article>
-  );
-}
-
-function AlertList({ items = [] }) {
-  if (!items.length) {
-    return <EmptyState title="Sin alertas activas" detail="La ventana actual no muestra riesgos operativos relevantes." />;
-  }
-
-  return (
-    <div className="space-y-3">
-      {items.map((item) => (
-        <div
-          key={item.id}
-          className={`rounded-[20px] border px-4 py-3 ${
-            item.level === 'danger'
-              ? 'border-rose-200 bg-rose-50/70 dark:border-rose-500/20 dark:bg-rose-500/10'
-              : 'border-amber-200 bg-amber-50/70 dark:border-amber-500/20 dark:bg-amber-500/10'
-          }`}
-        >
-          <div className="flex items-start gap-3">
-            <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${item.level === 'danger' ? 'text-rose-500' : 'text-amber-500'}`} />
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{item.title}</p>
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                {item.serviceTitle ? `${item.serviceTitle} | ${formatShortDate(item.dateIso)} | ` : ''}
-                {item.detail}
-              </p>
-            </div>
           </div>
-        </div>
-      ))}
-    </div>
+        );
+      })}
+    </Group>
   );
 }
 
-function SectionSummary({ items = [] }) {
-  if (!items.length) {
-    return <EmptyState title="Sin resumen operativo" detail="Aun no hay un proximo servicio en la ventana seleccionada." />;
-  }
+function BarRows({ items = [], color = TONE.brand }) {
+  if (!items.length) return <Empty title="Sin datos" />;
+  const max = Math.max(...items.map((item) => Number(item?.count || 0)), 1);
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <Group>
       {items.map((item) => (
-        <div key={item.label} className="rounded-[22px] border border-zinc-200/80 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/65">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">{item.label}</p>
-          <p className="mt-3 text-2xl font-semibold tracking-[-0.03em] text-zinc-950 dark:text-zinc-50">{item.value}</p>
-          <p className="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{item.detail}</p>
+        <div key={`${item.label || item.title}-${item.count}`} className="px-4 py-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 truncate text-[17px] text-content">{item.label || item.title || 'Sin definir'}</span>
+            <span className="shrink-0 text-[15px] font-semibold tabular-nums text-content-muted">{item.count}</span>
+          </div>
+          <Bar ratio={Number(item.count || 0) / max} color={color} />
         </div>
       ))}
-    </div>
+    </Group>
   );
 }
 
-function WorkloadList({ items = [] }) {
-  const [expandedProfileId, setExpandedProfileId] = useState(null);
-
-  if (!items.length) {
-    return <EmptyState title="Sin carga detectada" detail="No hay asignaciones futuras dentro de la ventana actual." />;
-  }
-
+function CoverageRows({ items = [] }) {
+  if (!items.length) return <Empty title="Sin recursos medibles" />;
   return (
-    <div className="space-y-3">
+    <Group>
       {items.map((item) => {
-        const expanded = expandedProfileId === item.id;
-        const rolesLabel = (item.roles || []).join(' | ') || 'Sin roles visibles';
-
+        const pct = Number(item.percent || 0);
+        const color = pct >= 80 ? TONE.emerald : pct >= 50 ? TONE.amber : TONE.danger;
         return (
-          <article key={item.id} className={`rounded-[22px] border border-zinc-200/80 bg-zinc-50/80 p-4 dark:border-zinc-800 dark:bg-zinc-900/65 ${outerInteractiveCardClass}`}>
-            <button
-              type="button"
-              aria-expanded={expanded}
-              onClick={() => setExpandedProfileId(expanded ? null : item.id)}
-              className="ui-no-press w-full text-left outline-none focus:outline-none focus-visible:outline-none"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <AvatarCell name={item.name} avatarUrl={item.avatarUrl} subtitle={rolesLabel} size="lg" />
-                <div className="shrink-0 text-right">
-                  <p className="text-3xl font-semibold tracking-[-0.04em] text-zinc-950 dark:text-zinc-50">{item.services}</p>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">servicios</p>
-                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-300">
-                    {expanded ? 'Ocultar' : 'Ver detalle'}
-                  </p>
-                </div>
-              </div>
-            </button>
+          <div key={item.label} className="flex items-center gap-3 px-4 py-3">
+            <Ring ratio={pct / 100} color={color} size={40} stroke={5}>
+              <span className="text-[10px] font-bold text-content">{Math.round(pct)}</span>
+            </Ring>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[17px] text-content">{item.label}</span>
+              {item.detail ? <span className="block text-[13px] text-content-muted">{item.detail}</span> : null}
+            </span>
+            <span className="shrink-0 text-[15px] tabular-nums text-content-muted">{item.count}/{item.total}</span>
+          </div>
+        );
+      })}
+    </Group>
+  );
+}
 
-            {expanded ? (
-              <div className="mt-4 rounded-[18px] border border-zinc-200 bg-white/80 p-3 dark:border-zinc-800 dark:bg-zinc-950/55">
-                <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">Servicios asignados</p>
-                <SimpleList
-                  items={item.assignedServices || []}
-                  emptyTitle="Sin historial visible"
-                  emptyDetail="No hay servicios detallados para esta persona en el rango."
-                  renderItem={(service) => (
-                    <a
-                      key={`${item.id}-${service.id}`}
-                      href={service.href}
-                      className="block rounded-[16px] border border-zinc-200 bg-zinc-50/80 px-3 py-2 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900/70 dark:hover:bg-zinc-900"
-                    >
-                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{service.title}</p>
-                      <p className="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">
-                        {formatFullDateTime(service.dateIso)}
-                        {(service.roles || []).length ? ` | ${(service.roles || []).join(' | ')}` : ''}
-                      </p>
-                    </a>
-                  )}
-                />
-              </div>
-            ) : null}
-          </article>
+function PeopleWrap({ members = [] }) {
+  if (!members.length) return <p className="py-2 text-[15px] text-content-muted">Sin personas visibles.</p>;
+  return (
+    <div className="flex flex-wrap gap-1.5 py-1">
+      {members.map((member) => {
+        const name = member?.name || member || 'Sin nombre';
+        return (
+          <span key={member?.id || name} className="inline-flex items-center gap-1.5 rounded-full bg-white py-1 pl-1 pr-3 dark:bg-white/[0.06]">
+            <Avatar name={name} url={member?.avatarUrl} size={24} />
+            <span className="text-[13px] font-semibold text-content">{String(name).split(/\s+/).slice(0, 2).join(' ')}</span>
+          </span>
         );
       })}
     </div>
   );
 }
 
-function SimpleList({ items = [], renderItem, emptyTitle, emptyDetail }) {
-  if (!items.length) return <EmptyState title={emptyTitle} detail={emptyDetail} />;
-  return <div className="space-y-3">{items.map(renderItem)}</div>;
+function RoleRows({ items = [], risky = false }) {
+  const [open, setOpen] = useState(null);
+  if (!items.length) return <Empty title={risky ? 'Cobertura sana' : 'Sin roles cargados'} detail={risky ? 'Ningún rol depende de muy pocas personas.' : ''} />;
+  const max = Math.max(...items.map((item) => Number(item?.count || 0)), 1);
+  return (
+    <Group>
+      {items.map((item) => {
+        const key = item.id || item.label;
+        const expanded = open === key;
+        const count = Number(item.count || 0);
+        const color = risky ? (item.risk === 'critico' ? TONE.danger : TONE.amber) : TONE.blue;
+        return (
+          <div key={key}>
+            <button type="button" onClick={() => setOpen(expanded ? null : key)} aria-expanded={expanded} className="ui-no-press flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F5F7FB] dark:hover:bg-white/[0.04]">
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="truncate text-[17px] !font-normal text-content">{item.label || 'Sin definir'}</span>
+                  <span className="shrink-0 text-[15px] !font-semibold tabular-nums" style={{ color }}>{count} {count === 1 ? 'persona' : 'personas'}</span>
+                </span>
+                {risky && item.detail ? <span className="block text-[13px] !font-normal text-content-muted">{item.detail}</span> : null}
+                {!risky ? <Bar ratio={count / max} color={color} /> : null}
+              </span>
+              <Chevron open={expanded} />
+            </button>
+            {expanded ? <div className="bg-[#F8F9FB] px-4 pb-3 dark:bg-white/[0.03]"><PeopleWrap members={item.members || []} /></div> : null}
+          </div>
+        );
+      })}
+    </Group>
+  );
 }
+
+function WorkloadRows({ items = [] }) {
+  const [open, setOpen] = useState(null);
+  if (!items.length) return <Empty title="Sin carga detectada" detail="No hay asignaciones en el periodo." />;
+  const max = Math.max(...items.map((item) => Number(item?.services || 0)), 1);
+  return (
+    <Group>
+      {items.map((item) => {
+        const expanded = open === item.id;
+        const services = Number(item.services || 0);
+        return (
+          <div key={item.id}>
+            <button type="button" onClick={() => setOpen(expanded ? null : item.id)} aria-expanded={expanded} className="ui-no-press flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F5F7FB] dark:hover:bg-white/[0.04]">
+              <Avatar name={item.name} url={item.avatarUrl} size={40} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="truncate text-[17px] !font-semibold text-content">{item.name}</span>
+                  <span className="shrink-0 text-[15px] !font-bold tabular-nums text-action">{services} {services === 1 ? 'servicio' : 'servicios'}</span>
+                </span>
+                <span className="block truncate text-[13px] !font-normal text-content-muted">{(item.roles || []).join(' · ') || 'Sin roles'}</span>
+                <Bar ratio={services / max} color={TONE.brand} />
+              </span>
+              <Chevron open={expanded} />
+            </button>
+            {expanded ? (
+              <div className="bg-[#F8F9FB] px-4 pb-3 pl-[68px] pt-1 dark:bg-white/[0.03]">
+                {(item.assignedServices || []).length ? item.assignedServices.map((service) => (
+                  <a key={service.id} href={service.href} className="block py-2">
+                    <span className="block text-[15px] text-content">{service.title}</span>
+                    <span className="block text-[13px] text-content-muted">{formatFullDateTime(service.dateIso)}{(service.roles || []).length ? ` · ${service.roles.join(' · ')}` : ''}</span>
+                  </a>
+                )) : <p className="py-2 text-[15px] text-content-muted">Sin servicios en el rango.</p>}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </Group>
+  );
+}
+
+function TextRows({ items = [], empty = [], render }) {
+  if (!items.length) return <Empty title={empty[0]} detail={empty[1]} />;
+  return <Group>{items.map(render)}</Group>;
+}
+
+const rowCls = 'px-4 py-3';
+const t1 = 'block text-[17px] text-content';
+const t2 = 'block text-[13px] text-content-muted';
+
+/* ---------- página ---------- */
 
 export default function PanelControl({ data }) {
-  const [activeTab, setActiveTab] = useState('operacion');
-  const [activeSubtabs, setActiveSubtabs] = useState({});
-  const [activePeriod, setActivePeriod] = useState(data?.activePeriod || data?.periods?.[0]?.id || 'proximos_45');
-  const activeSnapshot = data?.snapshots?.[activePeriod] || {};
-  const activeData = activeSnapshot?.[activeTab] || {};
-  const activePeriodMeta = activeSnapshot?.meta || {};
-  const activeSubtab = activeSubtabs[activeTab] || SUBTABS[activeTab]?.[0]?.id || 'resumen';
-  const activeTabMeta = SECTION_META[activeTab] || SECTION_META.operacion;
-  const activeTabConfig = TABS.find((tab) => tab.id === activeTab) || TABS[0];
-  const ActiveTabIcon = activeTabConfig.icon || LayoutDashboard;
+  const [section, setSection] = useState('operacion');
+  const [subtabs, setSubtabs] = useState({});
+  const [period, setPeriod] = useState(data?.activePeriod || data?.periods?.[0]?.id || 'proximos_45');
+  const snapshot = data?.snapshots?.[period] || {};
+  const d = snapshot?.[section] || {};
+  const sub = subtabs[section] || SUBTABS[section][0].id;
+  const setSub = (id) => setSubtabs((prev) => ({ ...prev, [section]: id }));
+  const periods = (data?.periods || []).map((p) => ({ id: p.id, label: PERIOD_SHORT[p.id] || p.label }));
 
   return (
-    <div className="relative z-10">
-      <section className="rounded-[28px] border border-zinc-200/80 bg-white/94 px-4 py-4 shadow-[0_18px_60px_-48px_rgba(15,23,42,0.42)] backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/94 dark:shadow-[0_24px_90px_-58px_rgba(0,0,0,0.78)] sm:px-5">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/70 bg-blue-50/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-700 dark:border-blue-500/25 dark:bg-blue-500/10 dark:text-blue-200">
-              <Activity className="h-3.5 w-3.5" />
-              {data?.header?.title || 'Panel'}
-            </div>
-            <h1 className="mt-3 text-2xl font-semibold tracking-[-0.04em] text-zinc-950 dark:text-zinc-50 sm:text-3xl">
-              {data?.header?.subtitle || 'Estado del ministerio'}
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500 dark:text-zinc-400">
-              {data?.header?.helper || 'Vista operativa del sistema.'}
-            </p>
-          </div>
-
-          <div className="inline-flex max-w-full items-center gap-1 rounded-[22px] border border-zinc-200 bg-zinc-50 p-1 dark:border-zinc-800 dark:bg-zinc-900/70">
-            <span className="hidden px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400 sm:inline">Rango</span>
-            <div className="flex gap-1 overflow-x-auto">
-              {(data?.periods || []).map((period) => {
-                const isActive = activePeriod === period.id;
-                return (
-                  <button
-                    key={period.id}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => setActivePeriod(period.id)}
-                    className={`inline-flex h-9 shrink-0 items-center rounded-[18px] px-3 text-xs font-semibold transition-colors sm:text-sm ${
-                      isActive
-                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
-                        : 'text-zinc-600 hover:bg-white hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-950 dark:hover:text-zinc-50'
-                    }`}
-                  >
-                    {period.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+    <div className="app-page-width mx-auto max-w-6xl">
+      <header>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <h1 className="text-[34px] font-extrabold leading-tight tracking-[-0.03em] text-content">Estadísticas</h1>
+          <button type="button" hidden data-tutorial-help="EST" data-tutorial-label="Estadísticas" aria-label="Ver tutoriales de Estadísticas" className="tutorial-help-btn">?</button>
         </div>
+        <p className="mt-0.5 text-[15px] text-content-muted">{data?.header?.helper}</p>
+      </header>
 
-        <div className="mt-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex h-12 items-center justify-center gap-2 rounded-[20px] px-4 text-sm font-semibold transition-colors ${
-                  active
-                    ? 'bg-zinc-950 text-white shadow-lg shadow-zinc-950/15 dark:bg-white dark:text-zinc-950'
-                    : 'border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-zinc-50'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="mt-5 rounded-[28px] border border-zinc-200/80 bg-white/92 p-4 shadow-[0_16px_55px_-48px_rgba(15,23,42,0.42)] dark:border-zinc-800 dark:bg-zinc-950/92">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[18px] bg-zinc-950 text-white dark:bg-white dark:text-zinc-950">
-              <ActiveTabIcon className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-xl font-semibold tracking-[-0.03em] text-zinc-950 dark:text-zinc-50">{activeTabMeta.title}</h2>
-              <p className="mt-1 text-sm leading-6 text-zinc-500 dark:text-zinc-400">{activeTabMeta.subtitle}</p>
-            </div>
-          </div>
-
-          <div className="grid gap-2 text-xs text-zinc-500 dark:text-zinc-400 sm:grid-cols-3 xl:min-w-[520px]">
-            <div className="rounded-[18px] border border-zinc-200/80 bg-zinc-50/90 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900/70">
-              <p className="font-semibold uppercase tracking-[0.14em]">Periodo</p>
-              <p className="mt-1 font-semibold text-zinc-900 dark:text-zinc-100">{activePeriodMeta?.label || 'Actual'}</p>
-            </div>
-            <div className="rounded-[18px] border border-zinc-200/80 bg-zinc-50/90 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900/70">
-              <p className="font-semibold uppercase tracking-[0.14em]">{activePeriodMeta?.serviceLabel || 'Servicios'}</p>
-              <p className="mt-1 font-semibold text-zinc-900 dark:text-zinc-100">{activePeriodMeta?.serviceValue || '--'} · {activePeriodMeta?.serviceDetail || 'Sin resumen'}</p>
-            </div>
-            <div className="rounded-[18px] border border-zinc-200/80 bg-zinc-50/90 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900/70">
-              <p className="font-semibold uppercase tracking-[0.14em]">Actualizado</p>
-              <p className="mt-1 font-semibold text-zinc-900 dark:text-zinc-100">{formatDateTime(data?.generatedAt)}</p>
-            </div>
-          </div>
-        </div>
-
-      </section>
-
-      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {(activeData?.kpis || []).map((metric) => (
-          <MetricCard key={metric.label} metric={metric} />
-        ))}
+      <div className="mt-4 grid gap-2 md:grid-cols-2">
+        <Segmented items={periods} value={period} onChange={setPeriod} label="Periodo" />
+        <Segmented items={SECTIONS} value={section} onChange={setSection} label="Sección" />
       </div>
 
-      <SubtabNav
-        tabs={SUBTABS[activeTab] || []}
-        activeId={activeSubtab}
-        onChange={(nextSubtab) => setActiveSubtabs((prev) => ({ ...prev, [activeTab]: nextSubtab }))}
-      />
+      <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+        {(d?.kpis || []).map((metric) => <Kpi key={metric.label} metric={metric} />)}
+      </div>
 
-      {activeTab === 'operacion' && activeSubtab === 'resumen' ? (
-        <div className="mt-4">
-          <PanelCard title={activeData?.heroTitle || 'Proximo servicio'} subtitle={activeData?.heroSubtitle || 'Lo mas importante para alinear en el siguiente evento.'} action={activeData?.nextService ? <StatusBadge status={activeData.nextService.status} /> : null}>
-            {activeData?.nextService ? (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <h3 className="text-2xl font-semibold tracking-[-0.04em] text-zinc-950 dark:text-zinc-50">{activeData.nextService.title}</h3>
-                    <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-                      {formatDateTime(activeData.nextService.dateIso)}
-                      {activeData.nextService.leaderName ? ` | Lider: ${activeData.nextService.leaderName}` : ''}
-                    </p>
-                  </div>
-                  <div className="rounded-[24px] border border-blue-200/80 bg-blue-50/80 px-4 py-3 text-right dark:border-blue-500/20 dark:bg-blue-500/10">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-700 dark:text-blue-200">Readiness</p>
-                    <p className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-blue-700 dark:text-blue-100">{activeData.nextService.readinessScore}%</p>
-                  </div>
-                </div>
-                <SectionSummary items={activeData.nextService.summary || []} />
-              </div>
-            ) : (
-              <EmptyState title={activeData?.emptyFocusTitle || 'Sin servicios cercanos'} detail={activeData?.emptyFocusDetail || 'No hay eventos publicados o visibles en la ventana actual.'} />
-            )}
-          </PanelCard>
-        </div>
-      ) : null}
+      <Chips items={SUBTABS[section]} value={sub} onChange={setSub} />
 
-      {activeTab === 'operacion' && activeSubtab === 'servicios' ? (
-        <div className="mt-4">
-          <PanelCard title={activeData?.listTitle || 'Servicios proximos'} subtitle={activeData?.listSubtitle || 'Acceso rapido a los eventos que requieren atencion.'}>
-            <SimpleList items={activeData?.upcomingServices || []} emptyTitle={activeData?.emptyListTitle || 'Sin servicios en la ventana'} emptyDetail={activeData?.emptyListDetail || 'Cuando haya programacion proxima, aparecera aqui.'} renderItem={(item) => <UpcomingServiceItem key={item.id} item={item} />} />
-          </PanelCard>
-        </div>
-      ) : null}
+      <div className="md:max-w-3xl">
+        {section === 'operacion' && sub === 'resumen' && (
+          <>
+            <Label>{d?.heroTitle || 'Próximo servicio'}</Label>
+            <NextService data={d} />
+          </>
+        )}
+        {section === 'operacion' && sub === 'servicios' && (
+          <>
+            <Label>{d?.listTitle || 'Servicios'}</Label>
+            <ServiceRows items={d?.upcomingServices || []} data={d} />
+          </>
+        )}
+        {section === 'operacion' && sub === 'alertas' && (
+          <>
+            <Label>Alertas</Label>
+            <AlertRows items={d?.alerts || []} />
+            <Foot>Pendientes que pueden frenar un ensayo o un servicio.</Foot>
+          </>
+        )}
+        {section === 'operacion' && sub === 'checks' && (d?.nextService
+          ? <Checks service={d.nextService} />
+          : <><Label>Checks</Label><Empty title="Sin servicio para revisar" /></>)}
 
-      {activeTab === 'operacion' && activeSubtab === 'alertas' ? (
-        <div className="mt-4">
-          <PanelCard title="Alertas operativas" subtitle="Pendientes que pueden bloquear un ensayo o un servicio.">
-            <AlertList items={activeData?.alerts || []} />
-          </PanelCard>
-        </div>
-      ) : null}
-
-      {activeTab === 'operacion' && activeSubtab === 'checks' ? (
-        <div className="mt-4">
-          <PanelCard title="Checks del servicio" subtitle="Detalle de readiness para el evento enfocado.">
-            {activeData?.nextService ? (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {(activeData.nextService.readinessChecks || []).map((check) => (
-                  <div key={check.key} className="rounded-[22px] border border-zinc-200/80 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/70">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">{check.label}</p>
-                      <span className={`inline-flex h-7 items-center rounded-full px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] ${check.ok ? statusTone.listo : statusTone.riesgo}`}>
-                        {check.ok ? 'OK' : 'Pendiente'}
-                      </span>
-                    </div>
-                    <p className="mt-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">{check.detail}</p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <EmptyState title="Sin servicio enfocado" detail="No hay un evento cercano para revisar checks." />
-            )}
-          </PanelCard>
-        </div>
-      ) : null}
-
-      {activeTab === 'repertorio' && activeSubtab === 'ranking' ? (
-        <div className="mt-4">
-          <PanelCard
-            title={`Canciones mas usadas ${activeData?.topSongsMeta?.year || ''}`}
-            subtitle={`${activeData?.topSongsMeta?.servicesCount || 0} servicios realizados analizados | ${(activeData?.topSongsMeta?.usedSongsCount || 0)} canciones usadas`}
-          >
-            <SongRankingList
-              items={activeData?.topSongs || []}
-              meta={activeData?.topSongsMeta || {}}
-              errors={activeData?.errors || []}
-              loading={Boolean(activeData?.loading)}
-            />
-          </PanelCard>
-        </div>
-      ) : null}
-
-      {activeTab === 'repertorio' && activeSubtab === 'rotacion' ? (
-        <div className="mt-4 grid gap-6 xl:grid-cols-[1fr_0.9fr]">
-          <PanelCard title="Repeticiones sensibles" subtitle="Canciones que se repitieron tres veces dentro de 60 dias.">
-            <RepeatWatchList items={activeData?.repeatWatch || []} />
-          </PanelCard>
-          <PanelCard title="Sin uso en el rango" subtitle="Opciones para refrescar sin perder el pulso del repertorio.">
-            <SimpleList
-              items={activeData?.unusedSongs || []}
-              emptyTitle="Todo el catalogo aparece en el rango"
-              emptyDetail="No hay canciones activas sin uso dentro de esta ventana."
-              renderItem={(item) => (
-                <div key={item.id} className="rounded-[20px] border border-zinc-200/80 bg-zinc-50/90 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/65">
-                  <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{item.title}</p>
-                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{item.detail}</p>
-                </div>
-              )}
-            />
-          </PanelCard>
-        </div>
-      ) : null}
-
-      {activeTab === 'repertorio' && activeSubtab === 'recursos' ? (
-        <div className="mt-4 grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
-          <PanelCard title="Cobertura de recursos" subtitle="Que tan listo esta el repertorio para ensayo y montaje.">
-            <ResourceCoverageList items={activeData?.resourceCoverage || []} />
-          </PanelCard>
-          <PanelCard title="Secuencias" subtitle="Separacion entre secuencia simple, parcial y multitrack completa.">
-            <SequenceBreakdown breakdown={activeData?.sequenceBreakdown || []} gaps={activeData?.sequenceGaps || []} />
-          </PanelCard>
-        </div>
-      ) : null}
-
-      {activeTab === 'repertorio' && activeSubtab === 'distribucion' ? (
-        <div className="mt-4">
-          <PanelCard title="Distribucion del repertorio" subtitle="Balance real del catalogo para tomar decisiones de refresh.">
-            <div className="grid gap-6 lg:grid-cols-3">
-              <div>
-                <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">Categoria</p>
-                <BarList items={activeData?.categoryDistribution || []} tone="amber" emptyTitle="Sin categorias" emptyDetail="No hay categorias suficientes para mostrar." />
-              </div>
-              <div>
-                <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">Voz</p>
-                <BarList items={activeData?.voiceDistribution || []} tone="blue" emptyTitle="Sin perfiles vocales" emptyDetail="No hay datos vocales para mostrar." />
-              </div>
-              <div>
-                <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">Tema</p>
-                <BarList items={activeData?.themeDistribution || []} tone="emerald" emptyTitle="Sin temas" emptyDetail="No hay temas suficientes para mostrar." />
-              </div>
-            </div>
-          </PanelCard>
-        </div>
-      ) : null}
-
-      {activeTab === 'equipo' && activeSubtab === 'carga' ? (
-        <div className="mt-4">
-          <PanelCard title="Carga por miembro" subtitle="Quien esta sosteniendo mas servicios en la ventana actual.">
-            <WorkloadList items={activeData?.workload || []} />
-          </PanelCard>
-        </div>
-      ) : null}
-
-      {activeTab === 'equipo' && activeSubtab === 'roles' ? (
-        <div className="mt-4 grid gap-6 xl:grid-cols-[1fr_0.95fr]">
-          <PanelCard title="Cobertura por rol" subtitle="Cuantas personas hay disponibles para cada rol.">
-            <RoleCoverageList items={activeData?.roleCoverage || []} tone="blue" emptyTitle="Sin roles cargados" emptyDetail="No hay roles suficientes para medir cobertura." />
-          </PanelCard>
-          <PanelCard title="Roles con baja cobertura" subtitle="Puntos fragiles del equipo para reforzar.">
-            <RoleRiskList items={activeData?.lowCoverageRoles || []} />
-          </PanelCard>
-        </div>
-      ) : null}
-
-      {activeTab === 'equipo' && activeSubtab === 'ausencias' ? (
-        <div className="mt-4">
-          <PanelCard title="Conflictos por ausencias" subtitle="Cruces reales entre disponibilidad y servicios proximos.">
-            <SimpleList
-              items={activeData?.conflicts || []}
-              emptyTitle="Sin conflictos detectados"
-              emptyDetail="No hay ausencias que choquen con eventos visibles."
-              renderItem={(item) => (
-                <div key={item.id} className="rounded-[20px] border border-zinc-200/80 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/65">
-                  <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{item.name}</p>
-                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{item.serviceTitle} | {formatShortDate(item.dateIso)} | {item.detail}</p>
-                </div>
-              )}
-            />
-          </PanelCard>
-        </div>
-      ) : null}
-
-      {activeTab === 'equipo' && activeSubtab === 'disponibles' ? (
-        <div className="mt-4">
-          <PanelCard title="Personas sin asignacion proxima" subtitle="Buen lugar para repartir mejor la carga.">
-            <SimpleList
-              items={activeData?.idleProfiles || []}
-              emptyTitle="Todos estan sirviendo"
-              emptyDetail="No hay perfiles ociosos en la ventana actual."
-              renderItem={(item) => (
-                <div key={item.id} className="rounded-[20px] border border-zinc-200/80 bg-zinc-50/90 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/65">
-                  <AvatarCell name={item.name} avatarUrl={item.avatarUrl} subtitle={(item.roles || []).join(' | ') || 'Sin roles'} />
-                </div>
-              )}
-            />
-          </PanelCard>
-        </div>
-      ) : null}
-
-      {activeTab === 'sistema' && activeSubtab === 'eventos' ? (
-        <div className="mt-4">
-          <PanelCard title="Eventos con huecos" subtitle="Servicios que aun no llegan a un estado sano.">
-            <SimpleList
-              items={activeData?.eventGaps || []}
-              emptyTitle="Eventos sanos"
-              emptyDetail="No hay huecos importantes en la ventana actual."
-              renderItem={(item) => (
-                <div key={item.id} className="rounded-[20px] border border-zinc-200/80 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/65">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{item.title}</p>
-                      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{formatDateTime(item.dateIso)}</p>
-                    </div>
-                    <CalendarClock className="h-4 w-4 text-zinc-400 dark:text-zinc-500" />
-                  </div>
-                  <p className="mt-3 text-sm leading-6 text-zinc-600 dark:text-zinc-300">{item.detail}</p>
-                </div>
-              )}
-            />
-          </PanelCard>
-        </div>
-      ) : null}
-
-      {activeTab === 'sistema' && activeSubtab === 'catalogo' ? (
-        <div className="mt-4">
-          <PanelCard title="Huecos del catalogo" subtitle="Canciones que siguen incompletas dentro del sistema.">
-            <SimpleList
-              items={activeData?.songGaps || []}
-              emptyTitle="Catalogo sano"
-              emptyDetail="No hay huecos relevantes detectados en canciones."
-              renderItem={(item) => (
-                <div key={item.title} className="rounded-[20px] border border-zinc-200/80 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/65">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{item.title}</p>
-                    <span className="rounded-full bg-zinc-950 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white dark:bg-white dark:text-zinc-950">{item.count}</span>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {(item.items || []).map((name) => (
-                      <span key={`${item.title}-${name}`} className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">{name}</span>
+        {section === 'repertorio' && sub === 'ranking' && (
+          <>
+            <Label>Más cantadas en {d?.topSongsMeta?.year || ''}</Label>
+            <SongRanking items={d?.topSongs || []} meta={d?.topSongsMeta || {}} errors={d?.errors || []} />
+            <Foot>{d?.topSongsMeta?.servicesCount || 0} servicios analizados · {d?.topSongsMeta?.usedSongsCount || 0} canciones distintas. Toca una para ver las fechas.</Foot>
+          </>
+        )}
+        {section === 'repertorio' && sub === 'rotacion' && (
+          <>
+            <Label>Repetidas muy seguido</Label>
+            <TextRows
+              items={d?.repeatWatch || []}
+              empty={['Sin repeticiones', 'Ninguna canción se repitió 3 veces en 60 días.']}
+              render={(item) => (
+                <div key={item.song_id || item.id} className={rowCls}>
+                  <span className={t1}>{item.title}</span>
+                  <span className={t2}>{item.repeatAlert?.detail || 'Revisar rotación.'}</span>
+                  <span className="mt-2 flex flex-wrap gap-1.5">
+                    {(item.history || []).slice(0, 5).map((usage) => (
+                      <a key={usage.eventId} href={usage.href} className="rounded-full bg-[#FFF3E0] px-2.5 py-1 text-[13px] font-semibold text-[#B4610E] dark:bg-amber-500/15 dark:text-amber-300">{formatShortDate(usage.dateIso)}</a>
                     ))}
-                  </div>
+                  </span>
                 </div>
               )}
             />
-          </PanelCard>
-        </div>
-      ) : null}
+            <Label>Sin usar en el periodo</Label>
+            <TextRows
+              items={d?.unusedSongs || []}
+              empty={['Todo el catálogo se usó']}
+              render={(item) => (
+                <div key={item.id} className={rowCls}>
+                  <span className={t1}>{item.title}</span>
+                  <span className={t2}>{item.detail}</span>
+                </div>
+              )}
+            />
+          </>
+        )}
+        {section === 'repertorio' && sub === 'recursos' && (
+          <>
+            <Label>Listas para ensayo</Label>
+            <CoverageRows items={d?.resourceCoverage || []} />
+            <Label>Secuencias</Label>
+            <div className="grid grid-cols-2 gap-2">
+              {(d?.sequenceBreakdown || []).map((item) => (
+                <div key={item.type} className="rounded-2xl bg-white p-4 dark:bg-[#1C1C1E]">
+                  <p className="text-[13px] font-semibold text-content-muted">{item.label}</p>
+                  <p className="mt-1 text-[28px] font-extrabold leading-none text-content">{item.count}</p>
+                  <p className="mt-1 text-[13px] leading-4 text-content-muted">{item.detail}</p>
+                </div>
+              ))}
+            </div>
+            <Label>Por completar</Label>
+            <TextRows
+              items={d?.sequenceGaps || []}
+              empty={['Secuencias al día']}
+              render={(item) => (
+                <div key={item.id} className="flex items-center gap-3 px-4 py-3">
+                  <span className="min-w-0 flex-1">
+                    <span className={t1}>{item.title}</span>
+                    <span className={t2}>{item.detail}</span>
+                  </span>
+                  <Pill status={item.type === 'missing' ? 'incompleto' : item.type === 'simple' ? 'riesgo' : 'listo'} />
+                </div>
+              )}
+            />
+          </>
+        )}
+        {section === 'repertorio' && sub === 'distribucion' && (
+          <div className="grid gap-x-6 lg:grid-cols-3">
+            <div><Label>Categoría</Label><BarRows items={d?.categoryDistribution || []} color={TONE.amber} /></div>
+            <div><Label>Voz</Label><BarRows items={d?.voiceDistribution || []} color={TONE.blue} /></div>
+            <div><Label>Tema</Label><BarRows items={d?.themeDistribution || []} color={TONE.emerald} /></div>
+          </div>
+        )}
 
-      {activeTab === 'sistema' && activeSubtab === 'perfiles' ? (
-        <div className="mt-4">
-          <PanelCard title="Perfiles incompletos" subtitle="Personas a las que todavia les falta informacion basica.">
-            <SimpleList
-              items={activeData?.profileGaps || []}
-              emptyTitle="Perfiles completos"
-              emptyDetail="Todos los perfiles visibles ya tienen lo basico."
-              renderItem={(item) => (
-                <div key={item.id} className="rounded-[20px] border border-zinc-200/80 bg-zinc-50/90 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/65">
-                  <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{item.name}</p>
-                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Falta: {item.missing.join(' | ')}</p>
+        {section === 'equipo' && sub === 'carga' && (
+          <>
+            <Label>Quién sirve más</Label>
+            <WorkloadRows items={d?.workload || []} />
+          </>
+        )}
+        {section === 'equipo' && sub === 'roles' && (
+          <>
+            <Label>Roles con pocas personas</Label>
+            <RoleRows items={d?.lowCoverageRoles || []} risky />
+            <Label>Personas por rol</Label>
+            <RoleRows items={d?.roleCoverage || []} />
+          </>
+        )}
+        {section === 'equipo' && sub === 'ausencias' && (
+          <>
+            <Label>Ausencias que chocan con un servicio</Label>
+            <TextRows
+              items={d?.conflicts || []}
+              empty={['Sin choques', 'Ninguna ausencia cae en un servicio con esa persona.']}
+              render={(item) => (
+                <div key={item.id} className={rowCls}>
+                  <span className={t1}>{item.name}</span>
+                  <span className={t2}>{item.serviceTitle} · {formatShortDate(item.dateIso)} · {item.detail}</span>
                 </div>
               )}
             />
-          </PanelCard>
-        </div>
-      ) : null}
+          </>
+        )}
+        {section === 'equipo' && sub === 'disponibles' && (
+          <>
+            <Label>Sin asignación en el periodo</Label>
+            <TextRows
+              items={d?.idleProfiles || []}
+              empty={['Todos están sirviendo']}
+              render={(item) => (
+                <div key={item.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <Avatar name={item.name} url={item.avatarUrl} />
+                  <span className="min-w-0 flex-1">
+                    <span className={t1}>{item.name}</span>
+                    <span className={t2}>{(item.roles || []).join(' · ') || 'Sin roles'}</span>
+                  </span>
+                </div>
+              )}
+            />
+            <Foot>Buenas opciones para repartir mejor la carga.</Foot>
+          </>
+        )}
 
-      {activeTab === 'sistema' && activeSubtab === 'tecnico' ? (
-        <div className="mt-4">
-          <PanelCard title="Warnings tecnicos" subtitle="Problemas de consulta o fallbacks que conviene vigilar.">
-            <SimpleList
-              items={activeData?.warnings || []}
-              emptyTitle="Sin warnings"
-              emptyDetail="Las consultas principales respondieron sin alertas."
-              renderItem={(item, index) => (
-                <div key={`${item}-${index}`} className="rounded-[20px] border border-amber-200 bg-amber-50/80 p-4 text-sm leading-6 text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
-                  {item}
+        {section === 'sistema' && sub === 'eventos' && (
+          <>
+            <Label>Eventos incompletos</Label>
+            <TextRows
+              items={d?.eventGaps || []}
+              empty={['Eventos completos']}
+              render={(item) => (
+                <div key={item.id} className={rowCls}>
+                  <span className={t1}>{item.title}</span>
+                  <span className={t2}>{formatDateTime(item.dateIso)} · {item.detail}</span>
                 </div>
               )}
             />
-          </PanelCard>
-        </div>
-      ) : null}
+          </>
+        )}
+        {section === 'sistema' && sub === 'catalogo' && (
+          <>
+            <Label>Canciones incompletas</Label>
+            <TextRows
+              items={d?.songGaps || []}
+              empty={['Catálogo completo']}
+              render={(item) => (
+                <div key={item.title} className={rowCls}>
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className={t1}>{item.title}</span>
+                    <span className="shrink-0 text-[15px] font-bold text-content-muted">{item.count}</span>
+                  </span>
+                  <span className="mt-2 flex flex-wrap gap-1.5">
+                    {(item.items || []).map((name) => <span key={name} className="rounded-full bg-[#EEF1F6] px-2.5 py-1 text-[13px] text-content dark:bg-white/[0.08]">{name}</span>)}
+                  </span>
+                </div>
+              )}
+            />
+          </>
+        )}
+        {section === 'sistema' && sub === 'perfiles' && (
+          <>
+            <Label>Perfiles incompletos</Label>
+            <TextRows
+              items={d?.profileGaps || []}
+              empty={['Perfiles completos']}
+              render={(item) => (
+                <div key={item.id} className={rowCls}>
+                  <span className={t1}>{item.name}</span>
+                  <span className={t2}>Falta: {(item.missing || []).join(', ')}</span>
+                </div>
+              )}
+            />
+          </>
+        )}
+        {section === 'sistema' && sub === 'tecnico' && (
+          <>
+            <Label>Avisos técnicos</Label>
+            <TextRows
+              items={d?.warnings || []}
+              empty={['Sin avisos', 'Las consultas respondieron bien.']}
+              render={(item, index) => (
+                <div key={`${item}-${index}`} className="flex gap-3 px-4 py-3">
+                  <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500" />
+                  <span className="text-[15px] text-content">{item}</span>
+                </div>
+              )}
+            />
+          </>
+        )}
+      </div>
+
+      <p className="mt-6 px-4 text-[13px] text-content-muted">Actualizado {formatDateTime(data?.generatedAt)}</p>
     </div>
   );
 }

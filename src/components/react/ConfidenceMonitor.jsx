@@ -407,6 +407,21 @@ function MonitorChordOverlayLine({
   );
 }
 
+const MONITOR_CAPTION = { margin: '22px 16px 7px', fontSize: 13, opacity: 0.55 };
+const monitorChip = (active, extra = {}) => ({
+  height: 36,
+  borderRadius: 999,
+  border: 'none',
+  cursor: 'pointer',
+  fontWeight: 600,
+  fontSize: 14,
+  background: active ? '#0A84FF' : 'rgba(118,118,128,0.24)',
+  color: '#f5f5f7',
+  ...extra,
+});
+// "[Dm] [C]" → "Dm  C": chords read better without brackets and with room between them.
+const stripChordBrackets = (line = '') => String(line).replace(/\]\s*\[/g, '\u2003').replace(/[\[\]]/g, '').replace(/ +/g, ' ').trim();
+
 /** @param {{ songs?: any[]; eventId?: string; eventTitle?: string; userId?: string }} props */
 export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle = '', userId = '' }) {
   const { eventKeys, announceEventKey } = useEventKeys(eventId);
@@ -1276,6 +1291,11 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
           50% { opacity: 0.55; }
           100% { opacity: 1; }
         }
+        .monitor-switch { appearance: none; -webkit-appearance: none; position: relative; width: 51px; height: 31px; flex-shrink: 0; border-radius: 999px; background: rgba(120,120,128,0.32); cursor: pointer; transition: background-color 0.2s; margin: 0; }
+        .monitor-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,0.15); transition: transform 0.2s; }
+        .monitor-switch:checked { background: #34C759; }
+        .monitor-switch:checked::after { transform: translateX(20px); }
+        .monitor-switch:focus-visible { outline: 2px solid #0A84FF; outline-offset: 2px; }
       `}</style>
 
       {settings.showSongInfo && (
@@ -1303,11 +1323,9 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
           >
             <span
               style={{
-                opacity: 0.45,
-                fontSize: isMobile ? 11 : 13,
-                fontWeight: 700,
-                letterSpacing: 0.8,
-                textTransform: 'uppercase',
+                opacity: 0.55,
+                fontSize: isMobile ? 12 : 14,
+                fontWeight: 500,
                 whiteSpace: 'nowrap',
               }}
             >
@@ -1328,8 +1346,8 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
             {activeTrack?.key && activeTrack.key !== '-' && (
               <span
                 style={{
-                  padding: isMobile ? '2px 6px' : '2px 8px',
-                  borderRadius: 4,
+                  padding: isMobile ? '2px 8px' : '3px 10px',
+                  borderRadius: 999,
                   background: 'rgba(255,255,255,0.1)',
                   fontSize: isMobile ? 11 : 14,
                 }}
@@ -1340,8 +1358,8 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
             {bpmLabel && (
               <span
                 style={{
-                  padding: isMobile ? '2px 6px' : '2px 8px',
-                  borderRadius: 4,
+                  padding: isMobile ? '2px 8px' : '3px 10px',
+                  borderRadius: 999,
                   background: 'rgba(255,255,255,0.1)',
                   fontSize: isMobile ? 11 : 14,
                 }}
@@ -1349,22 +1367,36 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                 {bpmLabel}
               </span>
             )}
-            <span style={{ fontSize: isMobile ? 11 : 14, opacity: 0.55 }}>
+            <span style={{ fontSize: isMobile ? 11 : 14, opacity: 0.55, fontVariantNumeric: 'tabular-nums' }}>
               {timeline.tracks.length > 0 ? `${activeTrackIndex + 1}/${timeline.tracks.length}` : '0/0'}
             </span>
-            {isMobile && (
+            <span
+              aria-hidden="true"
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                flexShrink: 0,
+                background: connectionStatus === 'connected' ? '#34C759' : connectionStatus === 'stale' ? '#FF9F0A' : '#FF3B30',
+                transition: 'background 300ms',
+              }}
+            />
+            {(
               <button
                 type="button"
+                aria-label="Ajustes del monitor"
+                title="Ajustes del monitor (Esc)"
                 onClick={() => setShowSettings(true)}
                 style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 4,
+                  minWidth: isMobile ? 24 : 28,
+                  height: isMobile ? 24 : 28,
+                  padding: '0 6px',
+                  borderRadius: 999,
                   border: 'none',
                   background: settings.capoFret > 0 || settings.transposeSteps !== 0 ? 'rgba(99,102,241,0.35)' : 'rgba(255,255,255,0.08)',
                   color: settings.capoFret > 0 || settings.transposeSteps !== 0 ? '#a5b4fc' : 'rgba(255,255,255,0.5)',
-                  fontSize: 11,
-                  fontWeight: 900,
+                  fontSize: isMobile ? 11 : 13,
+                  fontWeight: 700,
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
@@ -1373,7 +1405,9 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                   lineHeight: 1,
                 }}
               >
-                {settings.capoFret > 0 ? `C${settings.capoFret}` : settings.transposeSteps !== 0 ? '±' : '⚙'}
+                {settings.capoFret > 0 ? `C${settings.capoFret}` : settings.transposeSteps !== 0 ? '±' : (
+                  <svg width={isMobile ? 13 : 15} height={isMobile ? 13 : 15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+                )}
               </button>
             )}
           </div>
@@ -1393,20 +1427,18 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
           <span
             style={{
               display: 'inline-block',
-              padding: isMobile ? '3px 10px' : '4px 14px',
-              borderRadius: 6,
-              fontWeight: 900,
-              fontSize: isMobile ? 13 : 18,
-              textTransform: 'uppercase',
-              letterSpacing: 1,
-              background: toRgba(activeCue.sectionColor, 0.22),
-              color: toRgba(activeCue.sectionColor, 1),
+              padding: isMobile ? '2px 10px' : '4px 14px',
+              borderRadius: 999,
+              fontWeight: 700,
+              fontSize: isMobile ? 13 : 17,
+              background: toRgba(activeCue.sectionColor, 1),
+              color: '#fff',
             }}
           >
             {activeCue.sectionShortLabel}
           </span>
           {!isMobile && (
-            <span style={{ fontSize: 15, opacity: 0.55, fontWeight: 600 }}>
+            <span style={{ fontSize: 16, opacity: 0.6, fontWeight: 500 }}>
               {activeCue.sectionLabel}
             </span>
           )}
@@ -1516,14 +1548,12 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                   ))}
 
                 {activeCue.type === 'instrumental' && (
-                  <div style={{ textAlign: 'center', opacity: 0.68 }}>
+                  <div style={{ textAlign: 'center', opacity: 0.9 }}>
                     <div
                       style={{
-                        fontSize: 22,
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
+                        fontSize: isMobile ? 18 : 24,
+                        fontWeight: 500,
                         marginBottom: 16,
-                        letterSpacing: 1,
                       }}
                     >
                       Instrumental
@@ -1531,8 +1561,8 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                     <div
                       style={{
                         fontSize: displayFontScale.chords,
-                        fontWeight: 900,
-                        color: toRgba(activeCue.sectionColor, 0.86),
+                        fontWeight: 800,
+                        color: toRgba(activeCue.sectionColor, 0.92),
                         lineHeight: 1.2,
                         maxWidth: '100%',
                         display: 'grid',
@@ -1548,7 +1578,7 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                             textWrap: shouldWrapMobileLyrics ? 'balance' : 'nowrap',
                           }}
                         >
-                          {spellChordProLine(transposeLineBySteps(line, personalChordShift), chordSpelling)}
+                          {stripChordBrackets(spellChordProLine(transposeLineBySteps(line, personalChordShift), chordSpelling))}
                         </div>
                       ))}
                     </div>
@@ -1578,7 +1608,7 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
               overflow: 'hidden',
             }}
           >
-            <span style={{ fontSize: 8, fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', opacity: 0.32, flexShrink: 0 }}>
+            <span style={{ fontSize: 11, fontWeight: 500, opacity: 0.45, flexShrink: 0 }}>
               Sigue
             </span>
             <span
@@ -1607,7 +1637,7 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                     minWidth: 0,
                   }}
                 >
-                  {nextCuePreviewLines[0]}
+                  {stripChordBrackets(nextCuePreviewLines[0])}
                 </span>
               </>
             )}
@@ -1625,11 +1655,9 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
           >
             <div
               style={{
-                border: '1px solid rgba(255,255,255,0.08)',
-                background: 'linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.02))',
-                borderRadius: 20,
+                background: 'rgba(255,255,255,0.06)',
+                borderRadius: 18,
                 padding: viewport.width >= 1180 ? '12px 20px 14px' : '12px 16px 14px',
-                boxShadow: '0 18px 44px rgba(0,0,0,0.16)',
                 width: '100%',
                 minHeight: bottomPreviewHeight,
                 maxHeight: Math.max(bottomPreviewHeight, 132),
@@ -1651,12 +1679,10 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
               >
                 <div
                   style={{
-                    fontSize: 12,
-                    fontWeight: 900,
-                    letterSpacing: 1.2,
-                    textTransform: 'uppercase',
-                    opacity: 0.42,
-                    marginBottom: 8,
+                    fontSize: 14,
+                    fontWeight: 500,
+                    opacity: 0.5,
+                    marginBottom: 6,
                   }}
                 >
                   Sigue
@@ -1690,10 +1716,8 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                         justifyContent: 'center',
                         minWidth: viewport.width >= 1180 ? 168 : 148,
                         padding: viewport.width >= 1180 ? '10px 20px' : '9px 18px',
-                        borderRadius: 18,
-                        background: toRgba(nextCue?.sectionColor || activeCue?.sectionColor || [249, 115, 22], 0.18),
-                        border: `1px solid ${toRgba(nextCue?.sectionColor || activeCue?.sectionColor || [249, 115, 22], 0.28)}`,
-                        boxShadow: `inset 0 1px 0 ${toRgba(nextCue?.sectionColor || activeCue?.sectionColor || [249, 115, 22], 0.1)}`,
+                        borderRadius: 16,
+                        background: toRgba(nextCue?.sectionColor || activeCue?.sectionColor || [249, 115, 22], 0.16),
                       }}
                     >
                       <MonitorChordDisplay
@@ -1776,7 +1800,7 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                             WebkitBoxOrient: 'vertical',
                           }}
                         >
-                          {line}
+                          {stripChordBrackets(line)}
                         </div>
                       ))
                     ) : (
@@ -1810,14 +1834,13 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
           {nextSectionLabel && (
             <span
               style={{
-                fontWeight: 800,
+                fontWeight: 600,
                 fontSize: 14,
-                textTransform: 'uppercase',
                 opacity: 0.85,
                 flexShrink: 0,
               }}
             >
-              → {nextSectionLabel}:
+              {nextSectionLabel}:
             </span>
           )}
           {nextCuePreviewLines[0] && (
@@ -1852,20 +1875,20 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  borderRadius: isMobile ? 4 : 6,
+                  borderRadius: isMobile ? 7 : 10,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   fontSize: isMobile ? 10 : 13,
-                  fontWeight: 800,
+                  fontWeight: 700,
                   background:
                     index === activeSectionIndex
-                      ? toRgba(section.color, 0.4)
-                      : 'rgba(255,255,255,0.06)',
+                      ? toRgba(section.color, 1)
+                      : 'rgba(255,255,255,0.07)',
                   color:
                     index === activeSectionIndex
-                      ? toRgba(section.color, 1)
-                      : 'rgba(255,255,255,0.32)',
+                      ? '#fff'
+                      : 'rgba(255,255,255,0.4)',
                   transition: 'background 300ms, color 300ms',
                 }}
               >
@@ -1883,7 +1906,7 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
               fontSize: isMobile ? Math.min(fontScale.countdown, 24) : Math.min(fontScale.countdown, 38),
               fontWeight: 900,
               fontVariantNumeric: 'tabular-nums',
-              color: sectionTimeRemaining < 5 ? '#ef4444' : '#f0f0f0',
+              color: sectionTimeRemaining < 5 ? '#FF3B30' : '#f0f0f0',
               animation: sectionTimeRemaining < 5 ? 'confidence-pulse 1s infinite' : 'none',
             }}
           >
@@ -1896,6 +1919,7 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
         aria-label={`Estado de conexión: ${connectionStatus}`}
         title={`Estado de conexión: ${connectionStatus}`}
         style={{
+          display: settings.showSongInfo ? 'none' : 'block',
           position: 'absolute',
           top: 8,
           right: 8,
@@ -1904,10 +1928,10 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
           borderRadius: '50%',
           background:
             connectionStatus === 'connected'
-              ? '#22c55e'
+              ? '#34C759'
               : connectionStatus === 'stale'
-                ? '#f59e0b'
-                : '#ef4444',
+                ? '#FF9F0A'
+                : '#FF3B30',
           transition: 'background 300ms',
         }}
       />
@@ -1955,75 +1979,112 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
 
       {showSettings && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ajustes del monitor"
+          onClick={(event) => { if (event.target === event.currentTarget) setShowSettings(false); }}
           style={{
             position: 'absolute',
             inset: 0,
-            background: 'rgba(0,0,0,0.9)',
+            background: 'rgba(0,0,0,0.72)',
+            backdropFilter: 'blur(10px)',
             display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
+            alignItems: isMobile ? 'flex-end' : 'center',
             justifyContent: 'center',
-            gap: 16,
             zIndex: 10,
-            overflowY: 'auto',
-            padding: 24,
+            padding: isMobile ? 0 : 24,
           }}
         >
-          <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Configuración</h2>
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            {['compact', 'standard', 'large'].map((size) => (
+          <div
+            style={{
+              width: isMobile ? '100%' : 'min(92vw, 520px)',
+              maxHeight: isMobile ? '88dvh' : 'min(90dvh, 760px)',
+              overflowY: 'auto',
+              background: '#1C1C1E',
+              borderRadius: isMobile ? '14px 14px 0 0' : 16,
+              padding: isMobile ? '0 16px calc(env(safe-area-inset-bottom) + 16px)' : '0 20px 20px',
+              boxShadow: '0 24px 70px rgba(0,0,0,0.5)',
+            }}
+          >
+            <div style={{ position: 'sticky', top: 0, zIndex: 1, background: '#1C1C1E', display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 56 }}>
+              <span style={{ width: 52 }} />
+              <h2 style={{ fontSize: 17, fontWeight: 600, margin: 0 }}>Ajustes del monitor</h2>
               <button
-                key={size}
                 type="button"
-                onClick={() => setSettings((current) => ({ ...current, fontSize: size }))}
-                style={{
-                  padding: '8px 20px',
-                  borderRadius: 8,
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontWeight: 700,
-                  fontSize: 14,
-                  background:
-                    settings.fontSize === size ? '#f0f0f0' : 'rgba(255,255,255,0.1)',
-                  color: settings.fontSize === size ? '#0a0a0a' : '#f0f0f0',
-                }}
+                onClick={() => setShowSettings(false)}
+                style={{ width: 52, textAlign: 'right', border: 'none', background: 'none', color: '#0A84FF', fontSize: 17, fontWeight: 600, cursor: 'pointer', padding: 0 }}
               >
-                {size === 'compact' ? 'Compacto' : size === 'standard' ? 'Normal' : 'Grande'}
+                Listo
               </button>
-            ))}
-          </div>
-
-          {[
-            ['showChords', 'Acordes'],
-            ['showNextCue', 'Preview siguiente'],
-            ['showCountdown', 'Countdown'],
-            ['showSectionMap', 'Mapa de secciones'],
-            ['showSongInfo', 'Info de canción'],
-          ].map(([key, label]) => (
-            <label
-              key={key}
-              style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}
-            >
-              <input
-                type="checkbox"
-                checked={Boolean(settings[key])}
-                onChange={() =>
-                  setSettings((current) => ({
-                    ...current,
-                    [key]: !current[key],
-                  }))
-                }
-              />
-              <span>{label}</span>
-            </label>
-          ))}
-
-          <div style={{ marginTop: 8, width: 'min(92vw, 520px)' }}>
-            <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', opacity: 0.45, marginBottom: 10, textAlign: 'center' }}>
-              Ver acordes en
             </div>
-            <div role="radiogroup" aria-label="Ver acordes en" style={{ display: 'flex', gap: 6, justifyContent: 'center', marginBottom: 14 }}>
+
+            <div style={MONITOR_CAPTION}>Tamaño de la letra</div>
+            <div style={{ display: 'flex', background: 'rgba(118,118,128,0.24)', borderRadius: 9, padding: 2 }}>
+              {['compact', 'standard', 'large'].map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  aria-pressed={settings.fontSize === size}
+                  onClick={() => setSettings((current) => ({ ...current, fontSize: size }))}
+                  style={{
+                    flex: 1,
+                    height: 32,
+                    borderRadius: 7,
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    fontSize: 14,
+                    background: settings.fontSize === size ? '#636366' : 'transparent',
+                    color: '#f5f5f7',
+                  }}
+                >
+                  {size === 'compact' ? 'Compacto' : size === 'standard' ? 'Normal' : 'Grande'}
+                </button>
+              ))}
+            </div>
+
+            <div style={MONITOR_CAPTION}>Qué se ve</div>
+            <div style={{ background: '#2C2C2E', borderRadius: 12, overflow: 'hidden' }}>
+              {[
+                ['showChords', 'Acordes'],
+                ['showNextCue', 'Lo que sigue'],
+                ['showCountdown', 'Cuenta regresiva'],
+                ['showSectionMap', 'Mapa de secciones'],
+                ['showSongInfo', 'Datos de la canción'],
+              ].map(([key, label], index) => (
+                <label
+                  key={key}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    minHeight: 48,
+                    padding: '0 16px',
+                    cursor: 'pointer',
+                    boxShadow: index > 0 ? 'inset 0 1px 0 rgba(255,255,255,0.08)' : 'none',
+                    fontSize: 16,
+                  }}
+                >
+                  <span>{label}</span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="monitor-switch"
+                    checked={Boolean(settings[key])}
+                    onChange={() =>
+                      setSettings((current) => ({
+                        ...current,
+                        [key]: !current[key],
+                      }))
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+
+            <div style={MONITOR_CAPTION}>Ver acordes en</div>
+            <div role="radiogroup" aria-label="Ver acordes en" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {CHORD_SPELLINGS.map((option) => (
                 <button
                   key={option.id}
@@ -2032,94 +2093,46 @@ export default function ConfidenceMonitor({ songs = [], eventId = '', eventTitle
                   aria-checked={chordSpelling === option.id}
                   data-chord-spelling={option.id}
                   onClick={() => setChordSpelling(option.id)}
-                  style={{
-                    minWidth: 52,
-                    height: 34,
-                    padding: '0 10px',
-                    borderRadius: 8,
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontWeight: 800,
-                    fontSize: option.id === 'written' ? 13 : 18,
-                    background: chordSpelling === option.id ? '#f0f0f0' : 'rgba(255,255,255,0.1)',
-                    color: chordSpelling === option.id ? '#0a0a0a' : '#f0f0f0',
-                  }}
+                  style={monitorChip(chordSpelling === option.id, { minWidth: 52, padding: '0 12px', fontSize: option.id === 'written' ? 13 : 17 })}
                 >
                   {option.label}
                 </button>
               ))}
             </div>
-            <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', opacity: 0.45, marginBottom: 8 }}>
-              Tono personal
-            </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+
+            <div style={MONITOR_CAPTION}>Tono personal</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {TRANSPOSE_OPTIONS.map((step) => (
                 <button
                   key={step}
                   type="button"
+                  aria-pressed={settings.transposeSteps === step}
                   onClick={() => setSettings((c) => ({ ...c, transposeSteps: step }))}
-                  style={{
-                    width: 36,
-                    height: 34,
-                    borderRadius: 8,
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontWeight: 800,
-                    fontSize: 13,
-                    background: settings.transposeSteps === step ? '#f0f0f0' : 'rgba(255,255,255,0.1)',
-                    color: settings.transposeSteps === step ? '#0a0a0a' : '#f0f0f0',
-                  }}
+                  style={monitorChip(settings.transposeSteps === step, { width: 40 })}
                 >
                   {step === 0 ? '0' : step > 0 ? `+${step}` : step}
                 </button>
               ))}
             </div>
-          </div>
 
-          <div style={{ marginTop: 8 }}>
-            <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', opacity: 0.45, marginBottom: 10, textAlign: 'center' }}>
-              Capo personal
-            </div>
+            <div style={MONITOR_CAPTION}>Capo personal</div>
             <div style={{ display: 'flex', gap: 6 }}>
               {[0, 1, 2, 3, 4, 5, 6, 7].map((fret) => (
                 <button
                   key={fret}
                   type="button"
+                  aria-pressed={settings.capoFret === fret}
                   onClick={() => setSettings((c) => ({ ...c, capoFret: fret }))}
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 8,
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontWeight: 800,
-                    fontSize: 14,
-                    background: settings.capoFret === fret ? '#f0f0f0' : 'rgba(255,255,255,0.1)',
-                    color: settings.capoFret === fret ? '#0a0a0a' : '#f0f0f0',
-                  }}
+                  style={monitorChip(settings.capoFret === fret, { flex: '1 1 0', minWidth: 0, maxWidth: 48 })}
                 >
-                  {fret === 0 ? 'Ø' : fret}
+                  {fret === 0 ? 'Sin' : fret}
                 </button>
               ))}
             </div>
+            <p style={{ margin: '8px 16px 0', fontSize: 13, opacity: 0.5, lineHeight: 1.4 }}>
+              El tono y el capo personal solo cambian lo que ves tú.{isMobile ? '' : ' Esc abre y cierra estos ajustes.'}
+            </p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setShowSettings(false)}
-            style={{
-              marginTop: 16,
-              padding: '10px 32px',
-              borderRadius: 8,
-              border: 'none',
-              background: '#f0f0f0',
-              color: '#0a0a0a',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            Cerrar (Esc)
-          </button>
         </div>
       )}
     </div>

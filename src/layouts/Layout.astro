@@ -5,7 +5,7 @@ import ProPlayerGlobal from '../components/ProPlayerGlobal.astro';
 import VocesModalGlobal from '../components/VocesModalGlobal.astro';
 import EnsayoGlobal from '../components/EnsayoGlobal.astro';
 import AuthSessionBridge from '../components/AuthSessionBridge.astro';
-import NotificationBell from '../components/react/NotificationBell.jsx';
+import TutorialHelp from '../components/TutorialHelp.astro';
 import { getBrandingConfig, invalidarCacheBranding } from '../lib/branding';
 import { ClientRouter } from 'astro:transitions';
 
@@ -637,23 +637,12 @@ const themeColors = brandingData;
    <p class="standalone-boot-splash__hint">Preparando tu espacio de trabajo</p>
   </div>
  </div>
-{pathname !== '/' && user && !isAdminRepertorioView && !isRepertorioView && !isProfileView && !isEquipoView && !isChordProPrintView && !isLiveDirectorShellView && (
-  <div
-   id="layout-notification-bell"
-   class="fixed right-4 md:right-6 z-[61] pointer-events-none"
-   style="top: calc(env(safe-area-inset-top) + 0.75rem);"
-  >
-   <div class="pointer-events-auto flex-shrink-0">
-    <NotificationBell inline client:idle />
-   </div>
-  </div>
- )}
  <main
   transition:animate={premiumPageTransition}
   class={`app-safe-main relative isolate w-full bg-background ${
     isAdminRepertorioView
       ? 'box-border flex h-[var(--app-viewport-height)] max-h-[var(--app-viewport-height)] min-h-0 shrink-0 flex-col overflow-x-clip overflow-y-hidden px-0 pb-[calc(env(safe-area-inset-bottom)+0.35rem)]'
-      : 'min-h-screen min-h-[100dvh] flex-1 overflow-x-clip px-4 pb-24 lg:px-8 xl:px-12'
+      : `min-h-screen min-h-[100dvh] flex-1 overflow-x-clip px-4 pb-24 lg:px-8 xl:px-12 ${showBottomNav ? 'lg:ml-[232px] lg:w-[calc(100%-232px)] lg:pb-10' : ''}`
   }`}
  >
  <!-- Contenedor principal (pb-24 evita choque visual con la barra flotante). -->
@@ -1008,5 +997,6 @@ const themeColors = brandingData;
     }
   })();
  </script>
+  <TutorialHelp />
 </body>
 </html>

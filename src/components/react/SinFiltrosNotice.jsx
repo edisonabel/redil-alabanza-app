@@ -20,13 +20,18 @@ export default function SinFiltrosNotice({ event, dateLabel, onManage, variant =
     );
 
     if (variant === 'list') {
-        return <article className="relative flex w-full min-w-0 flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-4 text-content md:flex-row md:items-center md:gap-8 md:rounded-[24px] md:px-8 md:py-6 programacion-sin-filtros-surface">
-            <div className="min-w-0">
-                {dateLabel && <p className="mb-2 text-xs font-semibold text-content-muted">{dateLabel}</p>}
-                <h3 className="text-lg font-extrabold leading-snug">{notice.title}</h3>
-                <p className="mt-2 break-words text-sm leading-relaxed text-content-muted"><span className="font-semibold">Motivo:</span> {notice.reason}</p>
-            </div>
-            {onManage && <div className="shrink-0 md:w-44">{manageButton}</div>}
+        return <article className="prog-row flex min-h-[72px] w-full min-w-0 items-center gap-3 py-3 text-content">
+            <span className="flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-[14px] bg-[#E3EDFF] leading-none dark:bg-[#1E3A59]">
+                <span className="text-[11px] font-bold uppercase text-content-muted">{dateParts ? dateParts.month.replace('.', '') : ''}</span>
+                <span className="mt-0.5 text-[22px] font-extrabold">{dateParts ? dateParts.day : ''}</span>
+            </span>
+            <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-bold">Sin Filtros</span>
+                <span className="mt-0.5 block truncate text-[13px] text-content-muted">No se realiza · {notice.reason}</span>
+            </span>
+            {onManage && <button type="button" onClick={onManage} aria-label="Editar este día" title="Editar este día" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-content-muted transition-colors hover:bg-content/5 hover:text-content">
+                <Pencil className="h-[15px] w-[15px]" aria-hidden="true" />
+            </button>}
         </article>;
     }
 

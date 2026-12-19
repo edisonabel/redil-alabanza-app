@@ -37,7 +37,7 @@ const homeSteps: OnboardingStep[] = [
     popover: {
       title: 'Herramientas para prepararte',
       description:
-        'Accede al repertorio oficial, la caja de afinación y los ejercicios de calentamiento vocal desde un solo lugar.',
+        'Abre el metrónomo, el afinador, el calentamiento vocal y los servicios pasados desde un solo lugar.',
       side: 'left',
       align: 'start',
     },
@@ -47,7 +47,7 @@ const homeSteps: OnboardingStep[] = [
     popover: {
       title: 'Gestiona tu participación',
       description:
-        'Usa estos accesos para reportar ausencias, revisar notificaciones y cambiar entre modo claro u oscuro.',
+        'Activa las notificaciones, marca tus ausencias, instala la app o vuelve a ver este recorrido.',
       side: 'top',
       align: 'center',
     },
@@ -57,7 +57,7 @@ const homeSteps: OnboardingStep[] = [
     popover: {
       title: 'Mantente al día',
       description:
-        'También verás eventos especiales, cumpleaños del mes y opciones para instalar la app en tu dispositivo.',
+        'También verás los eventos especiales y los cumpleaños del mes.',
       side: 'top',
       align: 'center',
     },

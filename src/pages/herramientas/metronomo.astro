@@ -1,22 +1,68 @@
-﻿---
+---
 import Layout from '../../layouts/Layout.astro';
+import ToolHeader from '../../components/ToolHeader.astro';
+import { createSupabaseUserClient } from '../../lib/server/supabase-user-client.js';
+import { buildStoredSongArtworkUrl } from '../../utils/songArtwork.js';
+
+// Canciones del próximo servicio con setlist, para tomar su tempo con un toque.
+type SetlistSong = { id: string; titulo: string; cantante: string; tonalidad: string; bpm: number | null; art: string };
+let setlistSongs: SetlistSong[] = [];
+let setlistLabel = '';
+
+const accessToken = Astro.locals.accessToken || Astro.cookies.get('sb-access-token')?.value || '';
+if (accessToken) {
+  try {
+    const db = createSupabaseUserClient(accessToken);
+    const sinceISO = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
+    let eventsQuery = db
+      .from('eventos')
+      .select('id, fecha_hora, estado')
+      .gte('fecha_hora', sinceISO)
+      .order('fecha_hora', { ascending: true })
+      .limit(8);
+    if (!Astro.locals.perfil?.is_admin) eventsQuery = eventsQuery.eq('estado', 'Publicado');
+    const { data: events } = await eventsQuery;
+    const eventIds = (events || []).map((event) => event.id);
+
+    if (eventIds.length) {
+      const { data: playlists } = await db
+        .from('playlists')
+        .select('evento_id, playlist_canciones(orden, canciones(id, titulo, cantante, tonalidad, bpm, mp3))')
+        .in('evento_id', eventIds);
+
+      const byEvent = new Map((playlists || []).map((playlist: any) => [playlist.evento_id, playlist.playlist_canciones || []]));
+      const nextEvent = (events || []).find((event) => (byEvent.get(event.id) || []).length > 0);
+
+      if (nextEvent) {
+        const weekday = new Intl.DateTimeFormat('es-CO', { weekday: 'long', timeZone: 'America/Bogota' }).format(new Date(nextEvent.fecha_hora));
+        setlistLabel = `Del setlist del ${weekday}`;
+        setlistSongs = [...(byEvent.get(nextEvent.id) || [])]
+          .sort((a: any, b: any) => Number(a.orden || 0) - Number(b.orden || 0))
+          .map((item: any) => item.canciones)
+          .filter(Boolean)
+          .map((song: any) => {
+            const bpm = Math.round(Number.parseFloat(String(song.bpm ?? '')));
+            return {
+              id: String(song.id),
+              titulo: song.titulo || 'Canción',
+              cantante: song.cantante || '',
+              tonalidad: song.tonalidad || '',
+              bpm: Number.isFinite(bpm) && bpm >= 30 && bpm <= 300 ? bpm : null,
+              art: buildStoredSongArtworkUrl(song),
+            };
+          });
+      }
+    }
+  } catch (error) {
+    console.warn('[metronomo] No se pudo cargar el setlist:', error);
+  }
+}
 ---
 
-<Layout title="Metronomo PRO | Redil Alabanza">
-  <div class="metronome-page min-h-screen w-full flex flex-col pt-4 md:pt-8 print:hidden pb-20">
-    <div class="w-full max-w-6xl mx-auto px-4 flex-1 flex flex-col">
-      <a href="/herramientas" class="inline-flex items-center text-content-muted hover:text-content transition-colors mb-6 pb-2 w-max">
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 mr-2"><path d="m15 18-6-6 6-6"/></svg>
-        Volver a Herramientas
-      </a>
-
-      <header class="mb-8 text-center md:text-left">
-        <h1 class="text-3xl md:text-5xl font-extrabold tracking-tight text-content mb-2 flex items-center justify-center md:justify-start gap-3 drop-shadow-md">
-          <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" class="text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 11 5-5"/><path d="m11 15 5-5"/><path d="M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10Z"/><path d="M12 22v-3"/><path d="M12 5V2"/><path d="M22 12h-3"/><path d="M5 12H2"/></svg>
-          Metronomo <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">PRO</span>
-        </h1>
-        <p class="text-content-muted font-medium text-sm md:text-base">Motor de Audio de Alta Precision & Tap Tempo.</p>
-      </header>
+<Layout title="Metrónomo | Redil Alabanza">
+  <div class="metronome-page min-h-screen w-full flex flex-col print:hidden pb-20">
+    <div class="app-page-width w-full max-w-6xl mx-auto px-4 flex-1 flex flex-col">
+      <ToolHeader help="MET" title="Metrónomo" class="!max-w-none !px-0 md:!px-0" />
 
       <div class="metronome-panel max-w-sm mx-auto flex flex-col items-center gap-8 py-6 select-none p-6 md:p-10 rounded-[2.5rem] border shadow-2xl backdrop-blur-sm w-full">
         <div class="metronome-controls flex items-center justify-between w-full">
@@ -42,6 +88,8 @@ import Layout from '../../layouts/Layout.astro';
             </div>
           </div>
         </div>
+
+        <p id="metronome-song" class="-mb-4 hidden max-w-full truncate text-[13px] font-bold uppercase tracking-[0.08em] text-action" aria-live="polite"></p>
 
         <div class="metronome-knob relative w-64 h-64 rounded-full flex items-center justify-center cursor-pointer select-none ring-4" id="bpm-knob" style="touch-action: none;">
           <svg class="absolute inset-0 w-full h-full transform -rotate-90 pointer-events-none drop-shadow-[0_0_12px_rgba(52,211,153,0.3)]" viewBox="0 0 256 256">
@@ -80,15 +128,51 @@ import Layout from '../../layouts/Layout.astro';
 
         <div class="flex gap-5 w-full justify-between mt-2">
           <button id="btn-tap" class="metronome-pad metronome-pad-tap flex-1 py-5 font-semibold tracking-wide rounded-2xl transition-all border bg-surface text-content" style="touch-action: manipulation;">
-            TAP
+            Tap
           </button>
 
           <button id="btn-play" class="metronome-pad metronome-pad-play flex-1 py-5 font-semibold tracking-wide rounded-2xl transition-all border flex items-center justify-center gap-2 bg-brand text-white" style="touch-action: manipulation;">
             <svg id="icon-play" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-            <span id="text-play">PLAY</span>
+            <span id="text-play">Reproducir</span>
           </button>
         </div>
       </div>
+
+      {setlistSongs.length > 0 && (
+        <section class="mx-auto w-full max-w-sm">
+          <p class="mb-2 mt-6 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted">{setlistLabel}</p>
+          <div class="divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E]">
+            {setlistSongs.map((song) => (
+              <button
+                type="button"
+                class="metronome-song-row ui-no-press flex min-h-[64px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[#F5F7FB] disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-white/[0.04]"
+                data-bpm={song.bpm ?? ''}
+                data-title={song.titulo}
+                disabled={!song.bpm}
+                aria-pressed="false"
+              >
+                <span class="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#EEF1F6] text-[#8A94A6] dark:bg-white/[0.08]">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                  {song.art && <img src={song.art} alt="" loading="lazy" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />}
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-[17px] !font-semibold text-content">{song.titulo}</span>
+                  <span class="block truncate text-[13px] !font-normal text-content-muted">
+                    {song.bpm ? `${song.bpm} BPM` : 'Sin BPM'}{song.tonalidad ? ` · Tono ${song.tonalidad}` : ''}{song.cantante ? ` · ${song.cantante}` : ''}
+                  </span>
+                </span>
+                {song.bpm && (
+                  <>
+                    <span class="song-use shrink-0 text-[15px] !font-semibold text-action">Usar</span>
+                    <svg class="song-check hidden shrink-0 text-action" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
+          <p class="mt-2 px-4 text-[13px] leading-5 text-content-muted">Toca una canción para usar su tempo.</p>
+        </section>
+      )}
     </div>
   </div>
 </Layout>
@@ -194,7 +278,7 @@ const bootMetronomePage = async () => {
   function updatePlayButtonUI() {
     if (!btnPlay) return;
     btnPlay.classList.toggle('is-playing', isPlaying);
-    if (txtPlay) txtPlay.textContent = isPlaying ? 'STOP' : 'PLAY';
+    if (txtPlay) txtPlay.textContent = isPlaying ? 'Detener' : 'Reproducir';
     if (icnPlay) {
       icnPlay.innerHTML = isPlaying
         ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
@@ -225,9 +309,28 @@ const bootMetronomePage = async () => {
     const offset = circunferencia - (porcentaje * circunferencia);
     ring.style.strokeDashoffset = offset.toString();
     bpmDisplay.textContent = currentBPM.toString();
+    if (selectedSong && selectedSong.bpm !== currentBPM) selectSong(null);
 
     if (isPlaying) {
       metronomeService.setTempo(currentBPM);
+    }
+  }
+
+  const songRows = Array.from(document.querySelectorAll<HTMLButtonElement>('.metronome-song-row'));
+  const songLabel = document.getElementById('metronome-song');
+  let selectedSong: { row: HTMLButtonElement; bpm: number } | null = null;
+
+  function selectSong(row: HTMLButtonElement | null) {
+    selectedSong = row ? { row, bpm: Number(row.dataset.bpm) } : null;
+    songRows.forEach((item) => {
+      const active = item === row;
+      item.setAttribute('aria-pressed', String(active));
+      item.querySelector('.song-use')?.classList.toggle('hidden', active);
+      item.querySelector('.song-check')?.classList.toggle('hidden', !active);
+    });
+    if (songLabel) {
+      songLabel.textContent = row?.dataset.title || '';
+      songLabel.classList.toggle('hidden', !row);
     }
   }
 
@@ -390,6 +493,17 @@ const bootMetronomePage = async () => {
 
   on(window, 'pagehide', cleanup, { once: true });
   on(document, 'astro:after-swap', cleanup, { once: true });
+
+  songRows.forEach((row) => {
+    on(row, 'click', () => {
+      const bpm = Number(row.dataset.bpm);
+      if (!Number.isFinite(bpm) || bpm < 30 || bpm > 300) return;
+      currentBPM = bpm;
+      selectSong(row);
+      actualizarAnilloLED();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
 
   updateSubdivisionUI();
   updatePlayButtonUI();
@@ -740,4 +854,116 @@ if (document.readyState === 'loading') {
       min-width: 198px;
     }
   }
- </style>
+ 
+  /* Rediseño: tarjeta blanca sin bordes ni brillos, anillo azul, botones planos. */
+  .metronome-panel,
+  html.dark .metronome-panel {
+    max-width: 28rem;
+    margin-top: 0.25rem;
+    border: 0;
+    border-radius: 24px;
+    box-shadow: none;
+    backdrop-filter: none;
+    background: #fff;
+  }
+  html.dark .metronome-panel { background: #1C1C1E; }
+  .metronome-led-strip,
+  .metronome-count-display,
+  .metronome-select-wrap {
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #EEF1F6 !important;
+  }
+  html.dark .metronome-led-strip,
+  html.dark .metronome-count-display,
+  html.dark .metronome-select-wrap { background: rgba(255, 255, 255, 0.08) !important; }
+  .metronome-knob,
+  html.dark .metronome-knob {
+    background: transparent !important;
+    box-shadow: none !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+  }
+  .metronome-knob svg { filter: none !important; }
+  .metronome-knob-track { stroke: #EEF1F6 !important; }
+  html.dark .metronome-knob-track { stroke: rgba(255, 255, 255, 0.1) !important; }
+  #bpm-ring { stroke: rgb(var(--color-action)) !important; stroke-width: 8; }
+  .metronome-knob-center,
+  html.dark .metronome-knob-center {
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+  .metronome-knob-center > div { display: none; }
+  .metronome-bpm-display,
+  html.dark .metronome-bpm-display {
+    font-size: 84px;
+    font-weight: 200;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    text-shadow: none;
+    filter: none;
+  }
+  .metronome-bpm-display { color: #1C1C1E; }
+  html.dark .metronome-bpm-display { color: #fff; }
+  .metronome-bpm-label,
+  html.dark .metronome-bpm-label {
+    margin-top: 0.4rem;
+    font-size: 15px;
+    letter-spacing: 0.04em;
+    text-transform: none;
+    color: #6E6E73;
+  }
+  .metronome-subdivision-switch,
+  html.dark .metronome-subdivision-switch {
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 10px !important;
+    background: #E3E7EE !important;
+  }
+  html.dark .metronome-subdivision-switch { background: rgba(255, 255, 255, 0.08) !important; }
+  .metronome-subdivision-thumb {
+    border-radius: 8px !important;
+    background: #fff !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+  }
+  html.dark .metronome-subdivision-thumb { background: rgba(255, 255, 255, 0.16) !important; }
+  .metronome-pad,
+  html.dark .metronome-pad {
+    border: 0 !important;
+    border-radius: 9999px !important;
+    text-shadow: none !important;
+    font-size: 17px;
+    letter-spacing: 0;
+  }
+  .metronome-pad-tap,
+  html.dark .metronome-pad-tap {
+    box-shadow: none !important;
+    background: #EEF1F6 !important;
+    color: #1C1C1E !important;
+  }
+  html.dark .metronome-pad-tap { background: rgba(255, 255, 255, 0.1) !important; color: #fff !important; }
+  .metronome-pad-play,
+  html.dark .metronome-pad-play {
+    background: rgb(var(--color-action)) !important;
+    box-shadow: 0 12px 26px rgba(58, 136, 254, 0.32) !important;
+  }
+  .metronome-pad-play.is-playing,
+  html.dark .metronome-pad-play.is-playing {
+    background: #1C1C1E !important;
+    box-shadow: none !important;
+  }
+  html.dark .metronome-pad-play.is-playing { background: rgba(255, 255, 255, 0.16) !important; }
+  .metronome-panel { padding: 20px 16px 22px !important; gap: 1.5rem !important; }
+  .metronome-controls { gap: 8px !important; }
+  .metronome-counter-group { flex: 1 1 auto !important; min-width: 0 !important; }
+  .metronome-led-strip { flex: 1 1 auto !important; min-width: 0 !important; justify-content: center; }
+  .metronome-pad { gap: 0.4rem !important; }
+  .metronome-pad-play svg { width: 18px !important; height: 18px !important; }
+  .subdivision-btn,
+  .subdivision-btn.is-active,
+  html.dark .subdivision-btn,
+  html.dark .subdivision-btn.is-active { border: 0 !important; box-shadow: none !important; background: transparent !important; }
+  .subdivision-btn.is-active { color: #1C1C1E !important; }
+  html.dark .subdivision-btn.is-active { color: #fff !important; }
+</style>

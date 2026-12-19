@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deliverPhonePdf, fetchPdf, isPhonePrintDevice, preparePhonePdf, releasePhonePdf } from '../../utils/phonePdf';
-import { showPdfLoadingPage } from '../../utils/pdfLoadingPage';
+import { estimatePdfSeconds, showPdfLoadingPage } from '../../utils/pdfLoadingPage';
 import PdfProgressDialog from './PdfProgressDialog';
-import { ArrowLeft, CalendarDays, ChevronDown, ChevronRight, ChevronUp, Clock3, ExternalLink, FileText, GripVertical, ListMusic, Loader2, Mic2, Play, Plus, Printer, RadioReceiver, Share2, X, Zap } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock3, ExternalLink, FileText, GripVertical, ListMusic, Loader2, Mic2, Play, Plus, Printer, RadioReceiver, Share2, X, Zap } from 'lucide-react';
 import ModoEnsayoCompacto from './ModoEnsayoCompacto.jsx';
 import { useEventKeys } from '../../hooks/useEventKeys';
 import { useChordSpelling } from '../../hooks/useChordSpelling';
@@ -1401,7 +1401,7 @@ export default function EnsayoHub({
     let previewWindow = null;
     if (typeof window !== 'undefined' && !onPhone) {
       previewWindow = window.open('', 'redil-setlist-pdf-v2');
-      showPdfLoadingPage(previewWindow, pdfSubject);
+      showPdfLoadingPage(previewWindow, pdfSubject, estimatePdfSeconds(printableSongs.length));
     }
 
     let payload = null;
@@ -1781,130 +1781,118 @@ export default function EnsayoHub({
   );
 
   return (
-    <div className="flex h-screen w-full flex-col bg-white text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
+    <div className="flex h-screen w-full flex-col bg-white text-zinc-950 dark:bg-black dark:text-zinc-50">
       <main className="min-h-0 flex-1 overflow-y-auto px-0 pb-28 pt-0">
-        <header className="ensayo-hub-header border-b border-zinc-200/80 bg-white/95 dark:border-white/10 dark:bg-zinc-950/96">
-        <div className="mx-auto max-w-5xl px-4 pb-4 pt-[calc(env(safe-area-inset-top)+0.8rem)]">
-          <div className="rounded-[2rem] border border-zinc-200/80 bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.18),_transparent_38%),linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(244,244,245,0.96))] px-5 py-5 shadow-[0_24px_80px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.22),_transparent_34%),linear-gradient(180deg,_rgba(9,9,11,0.98),_rgba(15,23,42,0.94))] dark:shadow-[0_28px_80px_rgba(2,6,23,0.5)]">
-            <div className="grid grid-cols-[auto_1fr] items-start gap-4 md:grid-cols-[auto_1fr_auto] md:gap-5">
-            <button
-              type="button"
-              onClick={handleListBack}
-              className="ui-pressable-soft flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-sm transition-colors hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800"
-              aria-label="Volver al inicio"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-
-              <div className="min-w-0">
-                  {!isCustomSetlist && (
-                    <p className="text-[11px] font-black uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">
-                      Setlist de Ensayo
-                    </p>
-                  )}
-                  <h1 className={`${isCustomSetlist ? "" : "mt-2 "}text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50 md:text-4xl`}>
-                    {displayContextTitle}
-                  </h1>
-                  {displayContextPreacher && (
-                    <p className="mt-1.5 text-sm font-light text-zinc-600 dark:text-zinc-300 md:text-base">
-                      {displayContextPreacher}
-                    </p>
-                  )}
-                  <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-medium text-zinc-600 dark:text-zinc-300">
-                    {serviceDate && (
-                      <span className="inline-flex items-center gap-2">
-                        <CalendarDays className="h-4 w-4 text-zinc-400 dark:text-zinc-500" />
-                        {serviceDate}{serviceHour ? ` · ${serviceHour}` : ''}
-                      </span>
-                    )}
-                    {serviceDuration && (
-                      <span className="inline-flex items-center gap-2">
-                        <Clock3 className="h-4 w-4 text-zinc-400 dark:text-zinc-500" />
-                        {serviceDuration}
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-2">
-                      <ListMusic className="h-4 w-4 text-zinc-400 dark:text-zinc-500" />
-                      {songs.length} canciones
-                    </span>
-                    {canEdit && (
-                      <button
-                        type="button"
-                        onClick={() => setIsEditMode(!isEditMode)}
-                        className={`ui-pressable-soft inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-[0.12em] transition-all ${
-                          isEditMode
-                            ? 'bg-brand text-white'
-                            : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700'
-                        }`}
-                      >
-                        <GripVertical className="h-3 w-3" />
-                        {isEditMode ? 'Listo' : 'Ordenar setlist'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
+        <header className="ensayo-hub-header">
+          <div className="mx-auto max-w-[860px] px-4 pt-[calc(env(safe-area-inset-top)+0.25rem)] md:px-8 md:pt-6">
+            <div className="flex h-11 items-center justify-between">
+              <button
+                type="button"
+                onClick={handleListBack}
+                className="ui-no-press -ml-1.5 inline-flex h-11 items-center gap-0.5 text-[17px] !font-normal text-action"
+                aria-label={isCustomSetlist ? 'Volver al repertorio' : 'Volver al inicio'}
+              >
+                <ChevronLeft className="h-[22px] w-[22px]" strokeWidth={2.4} />
+                {isCustomSetlist ? 'Repertorio' : 'Inicio'}
+              </button>
+              <div className="flex items-center gap-2">
+                {isCustomSetlist && (
+                  <button
+                    type="button"
+                    onClick={handleShareCustomSetlist}
+                    className="ui-no-press inline-flex h-[34px] items-center gap-1.5 rounded-full bg-[#E9EEF6] px-3 text-[14px] !font-semibold text-content dark:bg-white/10"
+                    aria-label="Compartir setlist personalizada"
+                  >
+                    <Share2 className="h-4 w-4" />
+                    {shareCopied ? 'Copiado' : 'Compartir'}
+                  </button>
+                )}
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditMode(!isEditMode)}
+                    aria-label={isEditMode ? 'Listo' : 'Ordenar setlist'}
+                    className={`ui-no-press inline-flex h-[34px] items-center gap-1.5 rounded-full px-3 text-[14px] !font-semibold transition-colors ${
+                      isEditMode ? 'bg-action text-white' : 'bg-[#E9EEF6] text-content dark:bg-white/10'
+                    }`}
+                  >
+                    {isEditMode ? <Check className="h-4 w-4" /> : <GripVertical className="h-4 w-4" />}
+                    {isEditMode ? 'Listo' : 'Ordenar'}
+                  </button>
+                )}
               </div>
-
-              {isCustomSetlist && (
-                <button
-                  type="button"
-                  onClick={handleShareCustomSetlist}
-                  className="ui-pressable-soft mt-4 inline-flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-black text-blue-700 shadow-sm transition-colors hover:bg-blue-100 dark:border-blue-400/20 dark:bg-blue-400/10 dark:text-blue-200 dark:hover:bg-blue-400/15"
-                  aria-label="Compartir setlist personalizada"
-                >
-                  <Share2 className="h-4 w-4" />
-                  {shareCopied ? 'Copiado' : 'Compartir'}
-                </button>
-              )}
             </div>
-        </div>
+
+            {!isCustomSetlist && (
+              <p className="mt-1 text-[12px] font-bold uppercase tracking-[0.12em] text-action">
+                Setlist de ensayo
+              </p>
+            )}
+            <div className="flex items-start justify-between gap-3">
+              <h1 className="min-w-0 text-[34px] font-extrabold leading-[1.15] tracking-[-0.03em] text-content">
+                {displayContextTitle}
+              </h1>
+              <button type="button" hidden data-tutorial-help="ENS,MON" data-tutorial-label="el ensayo" aria-label="Ver tutoriales de el ensayo" className="tutorial-help-btn mt-2">?</button>
+            </div>
+            {displayContextPreacher && (
+              <p className="mt-0.5 text-[15px] text-content-muted">
+                {displayContextPreacher}
+              </p>
+            )}
+            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[15px] text-content-muted">
+              <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {[
+                serviceDate ? `${serviceDate}${serviceHour ? ` · ${serviceHour}` : ''}` : '',
+                serviceDuration || '',
+                `${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'}`,
+              ].filter(Boolean).join(' · ')}
+            </p>
+          </div>
         </header>
 
-        <div className="mx-auto w-full max-w-5xl pt-4">
-          <div className="overflow-hidden">
+        <div className="mx-auto w-full max-w-[860px] px-4 pt-4 md:px-8">
+          <div>
             {(playableSongs.length > 0 || printableSongs.length > 0) && (
-              <section className="border-y border-zinc-200/90 px-4 py-3.5 dark:border-white/10 sm:px-5">
-                <div className="flex min-w-0 flex-wrap items-center justify-start gap-2 sm:justify-end">
+              <section className="grid grid-cols-2 gap-2.5">
                     {queueState.active && (
                       <button
                         type="button"
                         onClick={stopQueue}
-                        className="inline-flex h-11 items-center justify-center rounded-2xl border border-zinc-200 bg-white px-4 text-sm font-black text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                        className="col-span-2 inline-flex h-11 items-center justify-center rounded-[14px] bg-[#F2F4F8] text-[15px] font-semibold text-content-muted transition-colors hover:text-content dark:bg-[#1C1C1E]"
                       >
-                        Detener reproduccion
+                        Detener reproducción
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={openSetlistPrintModal}
                       disabled={printableSongs.length === 0 || isGeneratingSetlistPdf}
-                      className="inline-flex h-11 min-w-[7.25rem] flex-1 items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-4 text-sm font-black text-zinc-800 shadow-sm transition-all hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 sm:flex-none"
+                      className="inline-flex h-12 items-center justify-center gap-2 rounded-[14px] bg-[#F2F4F8] text-[16px] font-bold text-content transition-colors hover:bg-[#E9EDF3] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#1C1C1E] dark:hover:bg-[#2C2C2E]"
                       aria-label="Imprimir setlist PDF V2"
                     >
-                      <Printer className="h-4 w-4" />
+                      <Printer className="h-[18px] w-[18px]" />
                       Imprimir todo
                     </button>
                     <button
                       type="button"
                       onClick={() => startQueue(queueState.active ? queueState.index : 0)}
                       disabled={playableSongs.length === 0}
-                      className="inline-flex h-11 min-w-[9.25rem] flex-1 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-sm font-black text-white shadow-lg shadow-brand/20 transition-all hover:bg-brand/90 hover:shadow-brand/35 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
+                      className="inline-flex h-12 items-center justify-center gap-2 rounded-[14px] bg-action text-[16px] font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <Play className="ml-0.5 h-4 w-4" />
+                      <Play className="ml-0.5 h-[18px] w-[18px] fill-current" />
                       {queueState.active ? 'Reiniciar lista' : 'Reproducir todo'}
                     </button>
-                </div>
               </section>
             )}
 
+            <div className="-mx-4 mt-4 border-t border-zinc-200/90 dark:border-white/10 md:-mx-8">
             {songs.map((song, index) => {
               // ── Card de Oración ──
               if (song?.isPrayer) {
                 return (
                   <article
                     key={song.id}
-                    className="group flex w-full items-center gap-3 border-b border-zinc-200/90 bg-amber-50/50 px-4 py-4 dark:border-white/10 dark:bg-amber-500/5"
+                    className="group flex w-full items-center gap-3 border-b border-[#EEF1F6] bg-amber-50/60 px-4 py-4 last:border-b-0 dark:border-white/[0.08] dark:bg-amber-500/5"
                   >
                     <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-amber-300/50 bg-amber-100 text-lg dark:border-amber-500/20 dark:bg-amber-500/10">
                       🙏
@@ -2196,6 +2184,7 @@ export default function EnsayoHub({
                 </React.Fragment>
               );
             })}
+            </div>
           </div>
         </div>
       </main>
@@ -2363,6 +2352,7 @@ export default function EnsayoHub({
         status={setlistPdfDialog}
         subject={`Setlist · ${printableSongs.length} ${printableSongs.length === 1 ? 'canción' : 'canciones'}`}
         errorMessage={setlistPdfDialogError}
+        expectedSeconds={estimatePdfSeconds(printableSongs.length)}
         onShare={setlistPhonePdf ? () => { void deliverPhonePdf(setlistPhonePdf).then((result) => { if (result === 'downloaded') setSetlistPdfDialog('downloaded'); }); } : undefined}
         onRetry={() => { void generateSetlistPdf(); }}
         onClose={() => setSetlistPdfDialog(null)}
@@ -2453,14 +2443,14 @@ export default function EnsayoHub({
         </div>
       )}
 
-      <div className="ensayo-hub-queuebar fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/96 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl dark:border-white/10 dark:bg-zinc-950/96">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4">
+      <div className="ensayo-hub-queuebar fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.06] bg-[rgb(250_250_252/0.96)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl dark:border-white/10 dark:bg-[rgb(28_28_30/0.97)]">
+        <div className="mx-auto flex max-w-[860px] items-center justify-between gap-3 px-4 md:px-8">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-zinc-500 dark:text-zinc-400">
-              Herramientas de ensayo
+            <p className="text-[15px] font-bold leading-tight text-content">
+              En vivo
             </p>
-            <p className="truncate text-sm font-medium text-zinc-600 dark:text-zinc-300">
-              Live y sincronizacion del director.
+            <p className="truncate text-[13px] text-content-muted">
+              Sincroniza con el director
             </p>
           </div>
 
@@ -2475,15 +2465,16 @@ export default function EnsayoHub({
                   setSyncCountdown(3);
                 }
               }}
-              className={`inline-flex h-11 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-black transition-all ${
+              aria-label={isSyncReceiver ? 'Dejar de recibir live' : 'Conectar al Director'}
+              className={`inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 text-[14px] !font-semibold transition-colors ${
                 isSyncReceiver || syncCountdown !== null
-                  ? 'bg-emerald-500 text-white shadow-[0_0_20px_rgba(16,185,129,0.3)]'
-                  : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700'
+                  ? 'bg-emerald-500 text-white'
+                  : 'bg-[#E9EEF6] text-content hover:bg-[#DFE5EF] dark:bg-white/10 dark:hover:bg-white/15'
               }`}
               title={isSyncReceiver ? 'Sincronización Activa (Escuchando al Director)' : 'Conectar al Director'}
             >
               <RadioReceiver className={`h-4 w-4 ${isSyncReceiver ? 'animate-pulse' : ''}`} />
-              <span className="hidden sm:inline">RECIBIR LIVE</span>
+              <span className="hidden sm:inline">Recibir</span>
             </button>
             {hasMonitorUrl && (
               <button
@@ -2491,7 +2482,7 @@ export default function EnsayoHub({
                 onClick={() => {
                   window.open(monitorUrl, '_blank', 'noopener,noreferrer');
                 }}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-zinc-200 bg-white text-zinc-500 shadow-sm transition-all hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#E9EEF6] text-content transition-colors hover:bg-[#DFE5EF] dark:bg-white/10 dark:hover:bg-white/15"
                 title="Abrir confidence monitor en otra pantalla"
                 aria-label="Abrir confidence monitor en otra pantalla"
               >
@@ -2502,10 +2493,10 @@ export default function EnsayoHub({
               type="button"
               onClick={() => { stopMetronome(); stopQueue(); setIsLiveMode(true); }}
               disabled={playableSongs.length === 0}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-brand px-5 text-sm font-black text-white shadow-lg shadow-brand/25 transition-all hover:bg-brand/90 hover:shadow-brand/40 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-action px-4 text-[15px] font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Zap className="h-4 w-4" />
-              MODO LIVE
+              <Zap className="h-4 w-4 fill-current" />
+              Modo live
             </button>
           </div>
         </div>

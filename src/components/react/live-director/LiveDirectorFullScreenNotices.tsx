@@ -18,6 +18,16 @@ export function LiveDirectorPortraitNotice({ overlayPaddingStyle }: { overlayPad
             Esta superficie de direccion en vivo solo funciona en horizontal para uso en escenario.
             Gira el dispositivo para continuar.
           </p>
+          <button
+            type="button"
+            hidden
+            data-tutorial-help="LIVE"
+            data-tutorial-label="el Live Director"
+            className="tutorial-help-btn mt-6 !h-10 !w-auto grid-flow-col gap-2 !px-4 !bg-white/[0.07] !text-[15px] !font-semibold !text-white/70 hover:!bg-white/10"
+          >
+            <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full border border-white/30 text-[12px]">?</span>
+            Cómo se usa
+          </button>
         </div>
       </div>
     </>

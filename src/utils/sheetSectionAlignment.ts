@@ -14,6 +14,16 @@ import { getSectionKind } from './sectionVisuals.ts';
 // - a kind the sheet does not have (Tag, Instrumental…) stays on the current section.
 // Markers that already carry their sheet index (or name occurrence) keep it.
 
+/**
+ * A marker time in seconds, or null when it was never set. `Number(null)` is 0, so reading
+ * it directly piled every untimed section at 0:00 and the last one looked active.
+ */
+export const readMarkerSeconds = (value: unknown): number | null => {
+  if (value == null || (typeof value === 'string' && !value.trim())) return null;
+  const seconds = Number(value);
+  return Number.isFinite(seconds) ? seconds : null;
+};
+
 export type SheetAlignmentMarker = {
   name?: string;
   sectionName?: string;
@@ -115,7 +125,7 @@ export const sheetSectionIndexAtTime = (
   time: number,
 ): number => {
   const timed = (Array.isArray(markers) ? markers : [])
-    .filter((marker) => Number.isFinite(Number(marker?.startSec)))
+    .filter((marker) => readMarkerSeconds(marker?.startSec) !== null)
     .sort((left, right) => Number(left.startSec) - Number(right.startSec));
   if (!timed.length || !Number.isFinite(time)) return -1;
   const aligned = alignMarkersToSheetSections(timed, sheetSectionNames);

@@ -1,7 +1,12 @@
 ---
+import HelpButton from '../components/HelpButton.astro';
+import ScriptureFilter from '../components/ScriptureFilter.astro';
+import { splitThemes, parsePassage } from '../utils/songScripture.js';
 import Layout from '../layouts/Layout.astro';
 import CardCancion from '../components/CardCancion.astro';
+import CardIconSprite from '../components/CardIconSprite.astro';
 import BuscadorPredictivo from '../components/BuscadorPredictivo.astro';
+import RepertorioSongSheet from '../components/RepertorioSongSheet.astro';
 import OnboardingRoot from '../components/onboarding/OnboardingRoot';
 import { createSupabaseUserClient } from '../lib/server/supabase-user-client.js';
 import { pickPreferredVoicePayload } from '../utils/voicePayload.js';
@@ -12,8 +17,14 @@ let canciones: any[] = [];
 const userId = Astro.locals.user?.id ?? null;
 const accessToken = Astro.locals.accessToken || '';
 const supabaseSSR = createSupabaseUserClient(accessToken);
+// La lista solo necesita saber si hay ChordPro o multitrack; el contenido pesado (acordes,
+// marcas de sección) lo descarga el navegador después, sin frenar la página.
+let songsWithChordpro = new Set<string>();
+let songsWithMultitrack = new Set<string>();
+let canAccessSinFiltros: unknown = null;
 try {
-  const { data, error } = await supabaseSSR
+  const [songsResult, chordproResult, multitrackResult, sinFiltrosResult] = await Promise.all([
+    supabaseSSR
     .from('canciones')
     .select(`
       id,
@@ -25,20 +36,26 @@ try {
       estado,
       repertorio,
       tema,
+      referencias_biblicas,
       voz,
-      chordpro,
       link_acordes,
       link_letras,
       link_secuencias,
       link_voces,
       link_youtube,
       mp3,
-      multitrack_session,
-      section_markers,
       voice_track_anchors,
       voces
     `)
-    .order('titulo');
+    .order('titulo'),
+    supabaseSSR.from('canciones').select('id').not('chordpro', 'is', null).neq('chordpro', ''),
+    supabaseSSR.from('canciones').select('id').not('multitrack_session', 'is', null),
+    supabaseSSR.rpc('can_access_sin_filtros_repertoire'),
+  ]);
+  const { data, error } = songsResult;
+  songsWithChordpro = new Set((chordproResult.data || []).map((row: any) => String(row.id)));
+  songsWithMultitrack = new Set((multitrackResult.data || []).map((row: any) => String(row.id)));
+  canAccessSinFiltros = sinFiltrosResult.data;
 
   if (error) {
     console.error("Error fetching from Supabase:", error);
@@ -50,7 +67,6 @@ try {
 }
 
 const selectionEventId = String(Astro.url.searchParams.get('seleccionar_para') || '').trim();
-const { data: canAccessSinFiltros } = await supabaseSSR.rpc('can_access_sin_filtros_repertoire');
 let showSinFiltrosLibrary = canAccessSinFiltros === true;
 if (selectionEventId) {
   const { data: selectedEvent } = await supabaseSSR.from('eventos').select('ministerios(codigo)').eq('id', selectionEventId).maybeSingle();
@@ -87,16 +103,16 @@ if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 // A song can carry two themes ("Gracia / Navidad"): each one is its own filter option.
 const temasUnicos = [...new Set(
-  canciones.flatMap((c: any) => String(c.tema || '').split('/').map((tema) => tema.trim())).filter(Boolean),
+  canciones.flatMap((c: any) => splitThemes(c.tema)).filter(Boolean),
 )].sort((a, b) => a.localeCompare(b, 'es')) as string[];
+const bibleBooks = [...new Set(canciones.flatMap((c: any) => (c.referencias_biblicas ?? [])
+  .map((ref: string) => parsePassage(ref)?.book).filter(Boolean)))].sort((a: any, b: any) => a.localeCompare(b, 'es')) as string[];
 const estadosUnicos = [...new Set(canciones.map((c: any) => c.estado).filter(Boolean))].sort() as string[];
 const songRegistry = canciones.reduce((acc: Record<string, any>, cancion: any) => {
   const artwork = cancion.portada || cancion.imagen || cancion.image || cancion.cover || cancion.thumbnail
     || cancion.artwork || cancion.album_art || cancion.albumArt || cancion.caratula || cancion.foto || '';
   const resolvedArtwork = artwork || buildStoredSongArtworkUrl(cancion);
   const entry: Record<string, any> = {};
-  if (cancion.chordpro) entry.c = cancion.chordpro;
-  if (Array.isArray(cancion.section_markers) && cancion.section_markers.length) entry.m = cancion.section_markers;
   if (resolvedArtwork) entry.a = resolvedArtwork;
   const voiceTrackAnchors = {
     ...extractVoiceTrackAnchorsFromPayload(pickPreferredVoicePayload(cancion.link_voces, cancion.voces)),
@@ -121,7 +137,7 @@ const firstTourResourcesId =
 
 <Layout>
  <h1 class="sr-only">Repertorio</h1>
- <header id="repertorioHeader" class="hidden mb-1.5 mt-2 md:mb-10 md:mt-6 px-2 md:px-4 max-w-7xl mx-auto anim-fade-in-up anim-stagger" style="--delay: 60ms">
+ <header id="repertorioHeader" class="hidden mb-1.5 mt-2 md:mb-10 md:mt-6 px-2 md:px-4 max-w-7xl mx-auto app-page-width anim-fade-in-up anim-stagger" style="--delay: 60ms">
  <div class="text-left flex flex-col justify-center">
  <div class="page-title-row mb-1.5">
   <span class="page-title-icon" aria-hidden="true">
@@ -134,17 +150,18 @@ const firstTourResourcesId =
   </header>
 
  <!-- UI Controles -->
- <section id="searchControls" data-tour="repertorio-search" class="repertoire-search-bar sticky z-40 max-w-7xl mx-auto mb-3 md:mb-6 bg-surface/95 backdrop-blur-xl border border-border rounded-2xl px-2.5 py-2.5 md:px-4 md:py-4 shadow-lg anim-fade-in-up anim-stagger" style="--delay: 220ms; top: max(calc(env(safe-area-inset-top) + 0.65rem), 0.75rem);">
- <div class="flex items-end gap-2 md:grid md:grid-cols-[minmax(16rem,1fr)_auto] md:gap-3">
- <div class="min-w-0 flex-1">
- <label for="search-input" class="hidden md:block text-sm font-medium text-content mb-1.5">Buscar</label>
-  <BuscadorPredictivo idInput="searchInput" placeholder="Buscar canci&oacute;n o artista..." />
- </div>
- <button id="btnToggleFilters" type="button" aria-expanded="false" aria-controls="mobileFiltersDialog" class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-bold text-content transition-colors hover:bg-surface">
-  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></svg>
-  <span>Filtros</span>
-  <span id="activeFiltersBadge" class="hidden min-w-5 rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-black leading-none text-white">0</span>
- </button>
+ <section id="searchControls" data-tour="repertorio-search" class="repertoire-search-bar sticky z-40 max-w-7xl mx-auto app-page-width mb-2 md:mt-4 md:mb-4 bg-background/95 backdrop-blur-xl px-0 py-2" style="top: env(safe-area-inset-top);">
+ <div class="rep-search-field flex h-12 items-center gap-2.5 rounded-[14px] bg-surface pl-3.5 pr-1.5 text-content-muted">
+  <svg xmlns="http://www.w3.org/2000/svg" class="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+  <div class="min-w-0 flex-1">
+   <BuscadorPredictivo idInput="searchInput" placeholder="Buscar canci&oacute;n o artista..." />
+  </div>
+  <button id="btnToggleFilters" type="button" aria-expanded="false" aria-controls="mobileFiltersDialog" class="rep-filters-btn relative inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[10px] px-3 text-sm font-bold text-content">
+   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></svg>
+   <span>Filtros</span>
+   <span id="activeFiltersBadge" class="hidden min-w-[18px] rounded-full bg-action px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">0</span>
+  </button>
+  <HelpButton screens="REP,PLAY" label="Repertorio" class="mr-0.5" />
  </div>
 
  <div id="advancedFilters" class:list={["repertorio-advanced-filters mt-0 md:grid md:gap-3", showSinFiltrosLibrary ? "md:grid-cols-5" : "md:grid-cols-4"]} data-open="false" inert>
@@ -201,20 +218,24 @@ const firstTourResourcesId =
  </select>
  </div>
  </div>
- <div id="futureScriptureFilters" class="hidden" aria-hidden="true" data-ready="scripture-reference book psalm verse"></div>
+ <ScriptureFilter books={bibleBooks} />
+ </div>
+ <div id="activePassage" class="hidden pt-2">
+  <button id="clearPassage" type="button" class="ui-no-press inline-flex h-9 items-center gap-2 rounded-full bg-action/10 px-3.5 text-[14px] !font-semibold text-action" aria-label="Quitar filtro bíblico">
+   <span id="passageStatus" aria-live="polite"></span>
+   <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+  </button>
  </div>
  </section>
 
  <dialog id="mobileFiltersDialog" class="mobile-filters-dialog" aria-labelledby="mobileFiltersTitle">
   <div class="mobile-filters-layout">
+   <span class="mobile-filters-grab" aria-hidden="true"></span>
    <header class="mobile-filters-header">
-    <div class="min-w-0">
-     <p class="text-[11px] font-black uppercase tracking-[0.18em] text-brand">Repertorio</p>
-     <h2 id="mobileFiltersTitle" class="mt-1 text-2xl font-black tracking-tight text-content">Filtrar canciones</h2>
-     <p class="mt-1 text-sm text-content-muted">Elige los criterios y apl&iacute;calos cuando est&eacute;s listo.</p>
-    </div>
+    <button id="btnResetMobileFilters" type="button" class="mobile-filters-link">Restablecer</button>
+    <h2 id="mobileFiltersTitle" class="text-[17px] font-bold text-content">Filtros</h2>
     <button id="btnCloseMobileFilters" type="button" class="mobile-filters-close" aria-label="Cerrar filtros">
-     <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
    </header>
 
@@ -266,22 +287,34 @@ const firstTourResourcesId =
       ))}
      </select>
     </div>
+
+    <ScriptureFilter mobile books={bibleBooks} />
+    <p id="mobileFilterBibleHint" class="mobile-filters-footnote" aria-live="polite">Busca por libro, capítulo o versículo. Incluye paráfrasis y alusiones.</p>
    </div>
 
    <footer class="mobile-filters-actions">
-    <button id="btnResetMobileFilters" type="button" class="mobile-filters-secondary">Limpiar</button>
-    <button id="btnApplyMobileFilters" type="button" class="mobile-filters-primary">
-     <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></svg>
-     Aplicar filtros
-    </button>
+    <button id="btnApplyMobileFilters" type="button" class="mobile-filters-primary">Aplicar filtros</button>
    </footer>
   </div>
  </dialog>
 
+ <div id="repPlayAllBar" class="rep-play-all max-w-7xl mx-auto app-page-width">
+  <span id="repSongCount" class="rep-song-count"></span>
+  <div class="rep-play-all-actions">
+   <button id="btnRepShuffle" type="button" class="rep-shuffle-btn" aria-label="Reproducir en aleatorio" title="Aleatorio">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>
+   </button>
+   <button id="btnRepPlayAll" type="button" class="rep-play-btn" aria-label="Reproducir todas" title="Reproducir todas">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5 fill-current" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
+   </button>
+  </div>
+ </div>
+
+ <CardIconSprite />
  <!-- Lista compacta de canciones -->
  <div
   id="gridCanciones"
-  class="compact-song-list repertorio-compact-list flex flex-col gap-0 max-w-7xl mx-auto"
+  class="compact-song-list repertorio-compact-list flex flex-col gap-0 max-w-7xl mx-auto app-page-width"
   data-initial-playlist-song-ids={JSON.stringify(initialPlaylistSongIds)}
  >
  {canciones.map((cancion: any, index: number) => (
@@ -298,11 +331,12 @@ const firstTourResourcesId =
   linkSecuencias={cancion.link_secuencias || ''}
  linkMp3={cancion.mp3 || ''}
   chordpro=""
-  hasChordproOverride={!!(cancion.chordpro && String(cancion.chordpro).trim())}
-  hasMultitrackSession={!!cancion.multitrack_session}
+  hasChordproOverride={songsWithChordpro.has(String(cancion.id))}
+  hasMultitrackSession={songsWithMultitrack.has(String(cancion.id))}
   categoria={cancion.categoria || ''}
  voz={cancion.voz || cancion.voz_principal || ''}
- tema={cancion.tema || ''}
+ tema={splitThemes(cancion.tema).join(' / ')}
+ referencias={cancion.referencias_biblicas || []}
  sectionMarkers={[]}
  estado={cancion.estado || ''}
  repertorio={cancion.repertorio || 'general'}
@@ -329,40 +363,24 @@ const firstTourResourcesId =
  </script>
 
  <!-- Estado vacío — sin resultados de filtros -->
-<div id="emptyFilterState" class="hidden max-w-7xl mx-auto px-4 py-6">
-  <div class="relative overflow-hidden rounded-[2rem] border border-dashed border-zinc-200 bg-gradient-to-br from-white to-zinc-50/80 dark:border-white/[0.08] dark:from-zinc-900 dark:to-zinc-950/90 px-8 py-16 flex flex-col items-center justify-center text-center gap-5 shadow-[0_8px_40px_rgba(15,23,42,0.04)] dark:shadow-[0_8px_40px_rgba(2,6,23,0.3)]">
-    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(59,130,246,0.07),transparent)] dark:bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(59,130,246,0.12),transparent)]"></div>
-    <div class="relative flex items-center justify-center w-20 h-20 rounded-full bg-zinc-100 dark:bg-zinc-800/80 shadow-inner">
-      <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-400 dark:text-zinc-500"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M8 11h6"/></svg>
-      <span class="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-zinc-200 dark:bg-zinc-700 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" class="text-zinc-500 dark:text-zinc-400"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
-    </div>
-    <div class="relative flex flex-col gap-2 max-w-sm">
-      <p class="text-xl font-black tracking-tight text-zinc-900 dark:text-zinc-50">Sin canciones para esos filtros</p>
-      <p class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">No encontramos canciones con esa combinacion. Intenta con otros filtros o limpia la busqueda.</p>
-    </div>
-    <button id="btnResetFilters" class="relative mt-1 inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-zinc-900 text-white text-sm font-bold hover:bg-zinc-700 transition-all shadow-md dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100">
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-      Limpiar filtros
-    </button>
-  </div>
+<div id="emptyFilterState" class="hidden max-w-7xl mx-auto app-page-width px-6 py-12 text-center">
+  <p class="text-[17px] font-bold text-content">Ninguna canción con estos filtros</p>
+  <button id="btnResetFilters" type="button" class="mt-3 inline-flex h-10 items-center rounded-full bg-action/10 px-5 text-[15px] font-bold text-action transition-colors hover:bg-action/15">Limpiar filtros</button>
 </div>
 
 <!-- Centinela para Infinite Scroll -->
  <div id="scroll-sentinel" class="h-4 w-full mt-8"></div>
 
  <!-- Panel Flotante Setlist (modo normal) -->
-<div id="setlistPanel" class="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-24 left-3 right-3 md:left-auto md:right-6 bg-background border border-border text-content p-3 md:p-4 rounded-xl md:rounded-2xl shadow-2xl z-50 flex items-center justify-between gap-3 md:gap-4 hidden transition-opacity">
- <div class="font-semibold text-sm md:text-base whitespace-nowrap">
- Setlist: <span id="setlistCount" class="text-blue-500 dark:text-blue-300 font-extrabold">0</span>
- </div>
- <div class="flex items-center gap-2 shrink-0">
- <button id="btnCopySetlist" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-bold transition-colors shadow-[0_0_14px_rgba(37,99,235,0.45)]">Copiar Enlace</button>
- <button id="btnClearSetlist" class="px-3.5 py-2 bg-neutral/20 text-neutral hover:bg-neutral-300 rounded-lg text-sm font-bold transition-colors">Limpiar</button>
- </div>
- </div>
+<div id="setlistPanel" class="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] left-4 right-4 z-50 mx-auto flex h-14 max-w-[560px] items-center gap-3 rounded-[18px] bg-[#1C1C1E] pl-4 pr-2 text-white shadow-[0_12px_28px_rgba(15,23,42,0.28)] hidden transition-opacity lg:bottom-6 lg:left-[calc(232px+1.5rem)] lg:right-6 dark:bg-zinc-800">
+ <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h13M3 12h9M3 18h9"/><path d="M16 18V9l5-1v8"/><circle cx="14" cy="18" r="2"/><circle cx="19" cy="16" r="2"/></svg>
+ <p class="min-w-0 flex-1 truncate text-[15px] font-bold">Setlist <span class="font-medium text-white/70">· <span id="setlistCount">0</span></span></p>
+ <button id="btnClearSetlist" type="button" class="h-10 shrink-0 rounded-xl px-3 text-sm font-semibold text-white/75 transition-colors hover:text-white">Limpiar</button>
+ <button id="btnCopySetlist" type="button" class="h-10 shrink-0 rounded-xl bg-white px-4 text-[15px] font-bold text-[#1C1C1E] transition-colors hover:bg-white/90">Copiar enlace</button>
+</div>
 
  <!-- Barra Flotante Playlist (modo seleccion) - Inyeccion modular -->
-<div id="playlistBar" class="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-[calc(var(--spacing)*21)] left-0 right-0 z-50 bg-surface border-t border-border shadow-[0_-8px_30px_rgba(0,0,0,0.3)] px-4 py-3 hidden">
+<div id="playlistBar" class="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-[calc(var(--spacing)*21)] lg:bottom-0 left-0 lg:left-[232px] right-0 z-50 bg-surface border-t border-border shadow-[0_-8px_30px_rgba(0,0,0,0.3)] px-4 py-3 hidden">
  <div class="playlist-bar-inner max-w-6xl mx-auto flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
  <div class="playlist-summary flex items-start sm:items-center gap-3 min-w-0">
  <div class="playlist-summary-icon w-10 h-10 rounded-full bg-brand/20 flex shrink-0 items-center justify-center">
@@ -390,6 +408,7 @@ const firstTourResourcesId =
  </div>
 </div>
 
+  <RepertorioSongSheet />
   <OnboardingRoot client:idle page="repertorio" userId={userId} />
 </Layout>
 
@@ -397,11 +416,20 @@ const firstTourResourcesId =
  <!-- SortableJS se carga dinámicamente solo cuando se necesita (modo setlist) -->
  
 <script>
+import { parsePassage, overlaps } from '../utils/songScripture.js';
 import { supabase } from '../lib/supabase';
+import { applySongRegistryDetails, loadSongRegistryDetails } from '../utils/songRegistryDetails.js';
 import { metronomeService } from '../services/MetronomeEngine';
 import { safeHtml } from '../lib/client/html-safety.js';
 import { buildCustomSetlistPath } from '../utils/customSetlistShare';
 import { matchesSongLibrary } from '../lib/song-library.js';
+import {
+ REPERTORIO_QUEUE_CHANGE_EVENT,
+ getRepertorioQueueSnapshot,
+ setRepertorioQueueItemListener,
+ startRepertorioQueue,
+ type RepertorioQueueItem,
+} from '../utils/repertorioPlayQueue';
 
  type RepertorioWindow = Window & {
   __REPERTORIO_INIT_BOUND__?: boolean;
@@ -441,6 +469,10 @@ import { matchesSongLibrary } from '../lib/song-library.js';
  cleanupRepertorioRuntime();
  if (!window.location.pathname.startsWith('/repertorio')) return;
  loadSongRegistry();
+ applySongRegistryDetails();
+ const startDetailsLoad = () => { void loadSongRegistryDetails(supabase); };
+ if ('requestIdleCallback' in window) (window as any).requestIdleCallback(startDetailsLoad, { timeout: 1200 });
+ else setTimeout(startDetailsLoad, 300);
  const initRunId = nextRepertorioInitRun();
  const isStaleInit = () => repertorioWindow.__REPERTORIO_INIT_RUN_ID__ !== initRunId;
 
@@ -587,6 +619,19 @@ if (sessionError) {
  const searchInput = document.getElementById('searchInput') as HTMLInputElement;
  const filterVoz = document.getElementById('filterVoz') as HTMLSelectElement;
  const filterCategoria = document.getElementById('filterCategoria') as HTMLSelectElement;
+ const filterBible = document.getElementById('filterBible') as HTMLInputElement;
+ const mobileFilterBible = document.getElementById('mobileFilterBible') as HTMLInputElement;
+ const activePassage = document.getElementById('activePassage');
+ const passageStatus = document.getElementById('passageStatus');
+ function updateBibleHint(field: HTMLInputElement | null) {
+  if (!field) return;
+  const hint = document.getElementById(field.id + 'Hint');
+  const invalid = Boolean(field.value.trim()) && !parsePassage(field.value);
+  field.setAttribute('aria-invalid', String(invalid));
+  if (hint) hint.textContent = invalid
+   ? 'Escribe un pasaje válido, por ejemplo, Romanos 8:35-39.'
+   : 'Busca por libro, capítulo o versículo. Incluye paráfrasis y alusiones.';
+ }
  const filterTema = document.getElementById('filterTema') as HTMLSelectElement;
  const filterEstado = document.getElementById('filterEstado') as HTMLSelectElement;
  const filterRepertorio = document.getElementById('filterRepertorio') as HTMLSelectElement | null;
@@ -848,7 +893,7 @@ if (sessionError) {
  function activateCompactListView() {
   if (!gridCanciones) return;
   document.body.classList.add('repertorio-compact-list-mode');
-  gridCanciones.className = 'compact-song-list repertorio-compact-list flex flex-col gap-0 max-w-7xl mx-auto';
+  gridCanciones.className = 'compact-song-list repertorio-compact-list flex flex-col gap-0 max-w-7xl mx-auto app-page-width';
   cards.forEach(card => card.classList.add('modo-lista'));
   initializeSelectionArtwork();
   scheduleSelectionMarqueeMeasurement();
@@ -1143,7 +1188,7 @@ if (sessionError) {
   const temaTerm = (filterTema?.value || 'Todas').trim().toLowerCase();
   const estadoTerm = (filterEstado?.value || 'Todas').trim().toLowerCase();
 
-  return (filterRepertorio?.value || 'general') !== 'general' || Boolean(searchTerm) || vozTerm !== 'todas' || categoriaTerm !== 'todas' || temaTerm !== 'todas' || estadoTerm !== 'todas';
+  return (filterRepertorio?.value || 'general') !== 'general' || Boolean(searchTerm) || Boolean(filterBible?.value.trim()) || vozTerm !== 'todas' || categoriaTerm !== 'todas' || temaTerm !== 'todas' || estadoTerm !== 'todas';
  }
 
  function countAdvancedSongFilters() {
@@ -1151,10 +1196,12 @@ if (sessionError) {
   const categoriaTerm = (filterCategoria?.value || 'Todas').trim().toLowerCase();
   const temaTerm = (filterTema?.value || 'Todas').trim().toLowerCase();
   const estadoTerm = (filterEstado?.value || 'Todas').trim().toLowerCase();
-  return [(filterRepertorio?.value || 'general') !== 'general', vozTerm !== 'todas', categoriaTerm !== 'todas', temaTerm !== 'todas', estadoTerm !== 'todas'].filter(Boolean).length;
+  return [Boolean(filterBible?.value.trim()), (filterRepertorio?.value || 'general') !== 'general', vozTerm !== 'todas', categoriaTerm !== 'todas', temaTerm !== 'todas', estadoTerm !== 'todas'].filter(Boolean).length;
  }
 
  function syncMobileFilterDraft() {
+  if (mobileFilterBible) mobileFilterBible.value = filterBible?.value || '';
+  updateBibleHint(mobileFilterBible);
   if (mobileFilterRepertorio) mobileFilterRepertorio.value = filterRepertorio?.value || 'general';
   if (mobileFilterVoz) mobileFilterVoz.value = filterVoz?.value || 'Todas';
   if (mobileFilterCategoria) mobileFilterCategoria.value = filterCategoria?.value || 'Todas';
@@ -1222,6 +1269,8 @@ if (sessionError) {
   if (mobileFilterRepertorio) mobileFilterRepertorio.value = 'general';
   if (mobileFilterVoz) mobileFilterVoz.value = 'Todas';
   if (mobileFilterCategoria) mobileFilterCategoria.value = 'Todas';
+  if (mobileFilterBible) mobileFilterBible.value = '';
+  updateBibleHint(mobileFilterBible);
   if (mobileFilterTema) mobileFilterTema.value = 'Todas';
   if (mobileFilterEstado) mobileFilterEstado.value = 'Todas';
  });
@@ -1230,6 +1279,7 @@ if (sessionError) {
   if (filterRepertorio && mobileFilterRepertorio) filterRepertorio.value = mobileFilterRepertorio.value;
   if (filterVoz && mobileFilterVoz) filterVoz.value = mobileFilterVoz.value;
   if (filterCategoria && mobileFilterCategoria) filterCategoria.value = mobileFilterCategoria.value;
+  if (filterBible && mobileFilterBible) filterBible.value = mobileFilterBible.value;
   if (filterTema && mobileFilterTema) filterTema.value = mobileFilterTema.value;
   if (filterEstado && mobileFilterEstado) filterEstado.value = mobileFilterEstado.value;
   setMobileFiltersOpen(false);
@@ -1328,6 +1378,83 @@ function applySongOrder(songCards: Iterable<HTMLElement>) {
   window.dispatchEvent(new CustomEvent('play-pro-audio', { detail: payload }));
  };
 
+ const countSongPlay = (cancionId: string | null | undefined) => {
+  if (!cancionId || !hasAuthSession) return;
+  void (async () => {
+   try {
+    const { error } = await supabase.rpc('incrementar_reproduccion', { cancion_id: cancionId });
+    if (error) console.warn('Aviso: No se pudo sumar la reproducción', error.message);
+   } catch (err) {
+    console.warn('Aviso: Excepción silenciosa en el contador', err);
+   }
+  })();
+ };
+ setRepertorioQueueItemListener((item) => countSongPlay(item.id));
+
+ const canQueueFromList = () => (
+  !document.body.classList.contains('repertorio-selection-mode')
+  && !document.body.classList.contains('repertorio-shared-setlist-mode')
+ );
+
+ const getPlayableSongButton = (card: HTMLElement) => card.querySelector<HTMLElement>('.btn-open-mp3[data-mp3]:not([data-mp3=""])');
+
+ const cardToQueueItem = (card: HTMLElement): RepertorioQueueItem | null => {
+  const button = getPlayableSongButton(card);
+  const url = (button?.getAttribute('data-mp3') || '').trim();
+  if (!button || !url) return null;
+  const id = String(button.getAttribute('data-id') || card.getAttribute('data-id') || '');
+  const registryEntry = id ? ((window as any).__REDIL_SONG_REGISTRY__?.[id] || null) : null;
+  return {
+   id,
+   url,
+   title: button.getAttribute('data-title') || button.getAttribute('data-cancion') || 'Canción',
+   artist: button.getAttribute('data-artist') || '',
+   chordpro: typeof registryEntry?.c === 'string' ? registryEntry.c : '',
+   sectionMarkers: Array.isArray(registryEntry?.m) ? registryEntry.m : [],
+   artworkUrl: typeof registryEntry?.a === 'string' ? registryEntry.a : '',
+  };
+ };
+
+ // La lista completa ya filtrada (no solo lo que se ve al hacer scroll).
+ const getQueueItemsFromList = (): RepertorioQueueItem[] => {
+  let source: HTMLElement[] = [];
+  try {
+   source = cancionesFiltradas;
+  } catch {
+   source = Array.from(cards) as HTMLElement[];
+  }
+  return source.map(cardToQueueItem).filter((item): item is RepertorioQueueItem => Boolean(item));
+ };
+
+ const syncNowPlayingRow = () => {
+  const { currentId } = getRepertorioQueueSnapshot();
+  const audioEl = document.getElementById('mp3Audio') as HTMLAudioElement | null;
+  const isPlaying = Boolean(audioEl && !audioEl.paused && !audioEl.ended);
+  cards.forEach((card) => {
+   const element = card as HTMLElement;
+   const isCurrent = Boolean(currentId) && element.getAttribute('data-id') === currentId;
+   element.classList.toggle('is-now-playing', isCurrent);
+   element.classList.toggle('is-now-playing-active', isCurrent && isPlaying);
+   const playButton = element.querySelector<HTMLElement>('.list-play-btn.btn-open-mp3');
+   if (playButton) {
+    const title = element.querySelector('.card-title')?.textContent?.trim() || '';
+    playButton.setAttribute('aria-label', `${isCurrent && isPlaying ? 'Pausar' : 'Reproducir'} ${title}`.trim());
+   }
+  });
+ };
+
+ addListener(window, REPERTORIO_QUEUE_CHANGE_EVENT, syncNowPlayingRow);
+ const playerAudioEl = document.getElementById('mp3Audio');
+ addListener(playerAudioEl, 'play', syncNowPlayingRow);
+ addListener(playerAudioEl, 'pause', syncNowPlayingRow);
+ addListener(document.getElementById('btnRepPlayAll'), 'click', () => {
+  startRepertorioQueue(getQueueItemsFromList());
+ });
+ addListener(document.getElementById('btnRepShuffle'), 'click', () => {
+  startRepertorioQueue(getQueueItemsFromList(), { shuffle: true });
+ });
+ syncNowPlayingRow();
+
  // Listener global para abrir modal MP3 desde la tarjeta (debe existir en todos los modos, incluido setlist)
  addListener(document, 'click', async (e) => {
  const mp3Button = (e.target as Element).closest('.btn-open-mp3') as HTMLElement | null;
@@ -1336,28 +1463,29 @@ function applySongOrder(songCards: Iterable<HTMLElement>) {
  e.preventDefault();
  e.stopPropagation();
 
+ const card = mp3Button.closest('article') as HTMLElement | null;
+ const cancionId = mp3Button.getAttribute('data-id') || card?.getAttribute('data-id') || '';
+
+ // En la lista normal: tocar ▶ reproduce esa canción y sigue con el resto (como Apple Music).
+ if (card && gridCanciones?.contains(card) && canQueueFromList()) {
+  const snapshot = getRepertorioQueueSnapshot();
+  const audioEl = document.getElementById('mp3Audio') as HTMLAudioElement | null;
+  if (snapshot.active && cancionId && snapshot.currentId === String(cancionId) && audioEl?.src) {
+   document.getElementById('btnMp3MiniPlay')?.click();
+   return;
+  }
+  startRepertorioQueue(getQueueItemsFromList(), { startId: String(cancionId) });
+  return;
+ }
+
  const mp3Url = mp3Button.getAttribute('data-mp3') || '';
  const songTitle = mp3Button.getAttribute('data-title') || mp3Button.getAttribute('data-cancion') || 'Canción';
  const songArtist = mp3Button.getAttribute('data-artist') || '';
-
- // Llamada al RPC seguro para sumar una reproducción (sin detener la música si falla)
- const cancionId = mp3Button.getAttribute('data-id') || mp3Button.closest('article')?.getAttribute('data-id');
  const registryEntry = cancionId
    ? ((window as any).__REDIL_SONG_REGISTRY__?.[String(cancionId)] || null)
    : null;
- if (cancionId && hasAuthSession) {
-   try {
-     const { error } = await supabase.rpc('incrementar_reproduccion', { 
-       cancion_id: cancionId 
-     });
-     if (error) {
-       console.warn('Aviso: No se pudo sumar la reproducción', error.message);
-     }
-   } catch (err) {
-     console.warn('Aviso: Excepción silenciosa en el contador', err);
-   }
- }
 
+ // Primero suena (el navegador exige que arranque con el toque); luego se cuenta.
  dispatchProPlayerEvent({
    url: mp3Url,
    title: songTitle,
@@ -1368,6 +1496,7 @@ function applySongOrder(songCards: Iterable<HTMLElement>) {
    sectionMarkers: Array.isArray(registryEntry?.m) ? registryEntry.m : [],
    artworkUrl: typeof registryEntry?.a === 'string' ? registryEntry.a : '',
  });
+ countSongPlay(cancionId);
  }, { capture: true });
 
 // ----- Metronomo Interactivo Logic -----
@@ -1552,7 +1681,7 @@ function applySongOrder(songCards: Iterable<HTMLElement>) {
  if (gridCanciones) {
   for (const card of [...orderedSetlistCards, ...hiddenCards]) gridCanciones.appendChild(card);
   activateCompactListView();
-  gridCanciones.className = 'compact-song-list repertorio-shared-setlist flex flex-col gap-0 max-w-5xl mx-auto';
+  gridCanciones.className = 'compact-song-list repertorio-shared-setlist flex flex-col gap-0 max-w-5xl mx-auto app-page-width';
  }
  scheduleResourceActionHints();
  scheduleSelectionMarqueeMeasurement();
@@ -1575,7 +1704,7 @@ function applySongOrder(songCards: Iterable<HTMLElement>) {
  if (pageSubtitle) pageSubtitle.textContent = 'Elige las canciones para este servicio.';
  document.body.classList.add('repertorio-selection-mode');
  if (gridCanciones) {
-  gridCanciones.className = 'compact-song-list repertorio-selection-list flex flex-col gap-0 max-w-5xl mx-auto';
+  gridCanciones.className = 'compact-song-list repertorio-selection-list flex flex-col gap-0 max-w-5xl mx-auto app-page-width';
  }
  if (setlistPanel) setlistPanel.style.display = 'none';
  if (playlistBar) playlistBar.classList.remove('hidden');
@@ -1817,10 +1946,20 @@ const clearPlaylistSelection = () => {
  // =============================================
  const sentinel = document.getElementById('scroll-sentinel');
  const todasLasCanciones = Array.from(cards);
+ const passages = new Map(todasLasCanciones.map(card => [
+  card, (card.getAttribute('data-referencias') || '').split(';').map(parsePassage).filter(Boolean),
+ ]));
  todasLasCanciones.forEach((card, index) => {
   card.dataset.originalIndex = String(index);
  });
  let cancionesFiltradas = sortSongsSelectedFirst([...todasLasCanciones]);
+ function updateRepSongCount() {
+  const el = document.getElementById('repSongCount');
+  if (!el) return;
+  const n = cancionesFiltradas.length;
+  el.textContent = n === 1 ? '1 canción' : `${n} canciones`;
+ }
+ updateRepSongCount();
  applySongOrder(cancionesFiltradas);
  const limite = 15;
  let indiceActual = Math.min(limite, cancionesFiltradas.length);
@@ -1929,6 +2068,9 @@ function filterCards() {
  const vozTerm = normalizeStr(filterVoz.value);
  const categoriaTerm = normalizeStr(filterCategoria.value);
  const temaTerm = normalizeStr(filterTema.value);
+ const bibleText = filterBible?.value.trim() || '';
+ const passage = parsePassage(bibleText);
+ updateBibleHint(filterBible);
  const estadoTerm = normalizeStr(filterEstado.value);
  syncFilterMenuState();
 
@@ -1952,19 +2094,28 @@ function filterCards() {
  const matchesSearch = titulo.includes(searchTerm) || artista.includes(searchTerm);
  const matchesVoz = matchVoz(voz, vozTerm);
  const matchesCategoria = matchCategoria(categoria, categoriaTerm);
- const matchesTema = temaTerm === 'todas' || tema.includes(temaTerm);
+ const matchesTema = temaTerm === 'todas' || tema.split(' / ').includes(temaTerm);
+ const matchesBible = !bibleText || passages.get(card)?.some(ref => overlaps(passage, ref));
  const matchesEstado = estadoTerm === 'todas' || estado.includes(estadoTerm);
 
  const matchesLibrary = !!setlistParam || matchesSongLibrary(card.getAttribute('data-repertorio') || 'general', filterRepertorio?.value || 'general');
- return matchesLibrary && matchesSearch && matchesVoz && matchesCategoria && matchesTema && matchesEstado;
+ return matchesLibrary && matchesSearch && matchesVoz && matchesCategoria && matchesTema && matchesBible && matchesEstado;
  });
 
  cancionesFiltradas = sortSongsSelectedFirst(cancionesFiltradas);
  applySongOrder(cancionesFiltradas);
+ updateRepSongCount();
 
  cargarMasCanciones();
  requestAnimationFrame(bindResourceActionHints);
 
+ activePassage?.classList.toggle('hidden', !bibleText);
+ if (passageStatus) {
+  const count = cancionesFiltradas.length;
+  passageStatus.textContent = passage
+   ? passage.label + ' · ' + count + (count === 1 ? ' canción' : ' canciones')
+   : 'Revisar pasaje';
+ }
  // Show/hide empty state
  if (emptyFilterState && gridCanciones) {
   if (cancionesFiltradas.length === 0) {
@@ -1996,6 +2147,7 @@ function filterCards() {
    if (searchInput) (searchInput as HTMLInputElement).value = '';
    if (filterVoz) (filterVoz as HTMLSelectElement).value = 'Todas';
    if (filterCategoria) (filterCategoria as HTMLSelectElement).value = 'Todas';
+   if (filterBible) filterBible.value = '';
    if (filterTema) (filterTema as HTMLSelectElement).value = 'Todas';
    if (filterEstado) (filterEstado as HTMLSelectElement).value = 'Todas';
    if (filterRepertorio) filterRepertorio.value = 'general';
@@ -2008,6 +2160,13 @@ function filterCards() {
  if(searchInput) addListener(searchInput, 'input', debouncedFilterCards);
  if(filterVoz) addListener(filterVoz, 'change', filterCards);
  if(filterCategoria) addListener(filterCategoria, 'change', filterCards);
+ if(filterBible) addListener(filterBible, 'input', debouncedFilterCards);
+ if(mobileFilterBible) addListener(mobileFilterBible, 'input', () => updateBibleHint(mobileFilterBible));
+ addListener(document.getElementById('clearPassage'), 'click', () => {
+  if (filterBible) filterBible.value = '';
+  filterCards();
+  btnToggleFilters?.focus();
+ });
  if(filterTema) addListener(filterTema, 'change', filterCards);
  if(filterEstado) addListener(filterEstado, 'change', filterCards);
  if(filterRepertorio) addListener(filterRepertorio, 'change', filterCards);
@@ -3420,6 +3579,454 @@ function filterCards() {
      padding-right: 1.25rem;
      padding-bottom: 1.25rem;
      padding-left: calc(var(--shared-setlist-artwork-size) + 2.25rem);
+   }
+ }
+
+
+ /* ── Rediseño: buscador, filas, filtros ───────────────────────── */
+ .rep-search-field {
+   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+ }
+ .dark .rep-search-field {
+   box-shadow: none;
+   border: 1px solid rgba(255, 255, 255, 0.08);
+ }
+ .rep-search-field .input-ghost-main,
+ .rep-search-field .input-ghost-suggestion {
+   height: 3rem;
+   padding-left: 0;
+   padding-right: 0;
+   border: 0 !important;
+   border-radius: 0;
+   font-size: 16px;
+   box-shadow: none !important;
+ }
+ .rep-search-field .input-ghost-main:focus {
+   outline: none;
+ }
+ .rep-filters-btn {
+   background: #EEF1F6;
+ }
+ .dark .rep-filters-btn {
+   background: rgba(255, 255, 255, 0.1);
+ }
+
+ .compact-song-list .card-header {
+   grid-template-columns: 3rem minmax(0, 1fr) 2.5rem 2.5rem;
+   grid-template-areas:
+     "artwork title add play"
+     "artwork artist add play";
+   min-height: 4.25rem;
+   column-gap: 0.75rem;
+   padding: 0.6rem 0.25rem;
+   cursor: pointer;
+ }
+ .compact-song-list .selection-artwork {
+   width: 3rem;
+   height: 3rem;
+   border: 0;
+   border-radius: 10px;
+   background: #EEF1F6;
+   color: #8A94A6;
+ }
+ .dark .compact-song-list .selection-artwork {
+   background: rgba(255, 255, 255, 0.08);
+ }
+ .compact-song-list .card-title {
+   margin: 0;
+   font-size: 15px;
+   font-weight: 700;
+   letter-spacing: -0.01em;
+ }
+ .compact-song-list .card-artist {
+   margin: 0;
+   font-size: 13px;
+   color: #6E6E73;
+ }
+ .dark .compact-song-list .card-artist {
+   color: rgba(255, 255, 255, 0.55);
+ }
+ .compact-song-list .card-cancion::after {
+   left: 4.05rem;
+   background: #E3E7EE;
+ }
+ .compact-song-list .card-header:hover,
+ .dark .compact-song-list .card-header:hover {
+   background: transparent;
+ }
+ .compact-song-list .card-cancion {
+   transform: none !important;
+ }
+
+ .compact-song-list .card-title-marquee,
+ .compact-song-list .card-artist-marquee,
+ .compact-song-list .card-title.is-overflowing .card-title-marquee,
+ .compact-song-list .card-artist.is-overflowing .card-artist-marquee {
+   display: block;
+   width: auto;
+   max-width: 100%;
+   overflow: hidden;
+   padding-right: 0;
+   white-space: nowrap;
+   text-overflow: ellipsis;
+   animation: none !important;
+   transform: none !important;
+ }
+ body:not(.repertorio-shared-setlist-mode) #gridCanciones.compact-song-list {
+   border-top-width: 0;
+ }
+ .song-more-btn {
+   display: none;
+ }
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .card-header {
+   grid-template-columns: 3rem minmax(0, 1fr) 2.25rem 2.25rem 1.75rem;
+   grid-template-areas:
+     "artwork title play add more"
+     "artwork artist play add more";
+   column-gap: 0.5rem;
+ }
+ @media (min-width: 640px) {
+   body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .card-header {
+     grid-template-columns: 3rem minmax(0, 1fr) 2.5rem 2.5rem 2.25rem;
+     column-gap: 0.75rem;
+   }
+ }
+ body:not(.repertorio-shared-setlist-mode) .compact-song-list .list-play-btn.btn-open-mp3 {
+   width: 2.25rem;
+   height: 2.25rem;
+   justify-self: center;
+   color: rgb(var(--color-action));
+ }
+ body:not(.repertorio-shared-setlist-mode) .compact-song-list .list-play-btn.btn-open-mp3 svg {
+   width: 17px;
+   height: 17px;
+ }
+ .dark body:not(.repertorio-shared-setlist-mode) .compact-song-list .list-play-btn.btn-open-mp3 {
+   color: #8DB8FF;
+ }
+ .compact-song-list .card-cancion.is-now-playing .card-title {
+   color: rgb(var(--color-action));
+ }
+ .dark .compact-song-list .card-cancion.is-now-playing .card-title {
+   color: #8DB8FF;
+ }
+ body:not(.repertorio-shared-setlist-mode) .compact-song-list .card-cancion.is-now-playing .list-play-btn.btn-open-mp3 {
+   background: rgb(var(--color-action));
+   color: #FFFFFF;
+ }
+ /* Sonando: el ▶ se vuelve pausa (dos barras) */
+ .compact-song-list .card-cancion.is-now-playing-active .list-play-btn.btn-open-mp3 svg {
+   display: none;
+ }
+ .compact-song-list .card-cancion.is-now-playing-active .list-play-btn.btn-open-mp3::before,
+ .compact-song-list .card-cancion.is-now-playing-active .list-play-btn.btn-open-mp3::after {
+   content: '';
+   width: 3.5px;
+   height: 12px;
+   margin: 0 1.5px;
+   border-radius: 2px;
+   background: currentColor;
+ }
+
+ .rep-play-all {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   gap: 0.75rem;
+   margin-bottom: 0.25rem;
+   padding: 0 0.125rem;
+ }
+ @media (min-width: 1024px) {
+   .rep-play-all { padding: 0 2rem; }
+ }
+ .rep-song-count {
+   font-size: 13px;
+   font-weight: 500;
+   color: rgb(var(--text-muted));
+ }
+ .rep-play-all-actions {
+   display: flex;
+   align-items: center;
+   gap: 0.5rem;
+ }
+ .rep-shuffle-btn,
+ .rep-play-btn {
+   display: inline-flex;
+   width: 2.5rem;
+   height: 2.5rem;
+   align-items: center;
+   justify-content: center;
+   border-radius: 999px;
+   transition: background-color 160ms ease, transform 160ms ease;
+ }
+ .rep-shuffle-btn {
+   color: rgb(var(--color-action));
+ }
+ .rep-shuffle-btn:hover {
+   background: rgb(var(--color-action) / 0.08);
+ }
+ .rep-play-btn {
+   background: rgb(var(--color-action));
+   color: #FFFFFF;
+   box-shadow: 0 4px 12px rgb(var(--color-action) / 0.28);
+ }
+ .rep-play-btn svg {
+   margin-left: 2px;
+ }
+ .rep-shuffle-btn:active,
+ .rep-play-btn:active {
+   transform: scale(0.94);
+ }
+ .dark .rep-shuffle-btn {
+   color: #8DB8FF;
+ }
+ body.repertorio-selection-mode .rep-play-all,
+ body.repertorio-shared-setlist-mode .rep-play-all,
+ body:has(#gridCanciones[style*="display: none"]) .rep-play-all {
+   display: none;
+ }
+
+ /* Con el reproductor abierto, las barras de setlist suben para no quedar debajo */
+ body:has(#mp3MiniPlayer:not(.hidden)) #setlistPanel,
+ body:has(#mp3MiniPlayer:not(.hidden)) #playlistBar {
+   bottom: calc(env(safe-area-inset-bottom) + 10rem);
+ }
+ @media (min-width: 768px) {
+   body:has(#mp3MiniPlayer:not(.hidden)) #setlistPanel,
+   body:has(#mp3MiniPlayer:not(.hidden)) #playlistBar {
+     bottom: 11rem;
+   }
+ }
+ @media (min-width: 1024px) {
+   body:has(#mp3MiniPlayer:not(.hidden)) #setlistPanel {
+     bottom: calc(4.75rem + 1rem);
+   }
+   body:has(#mp3MiniPlayer:not(.hidden)) #playlistBar {
+     bottom: 4.75rem;
+   }
+ }
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .song-more-btn {
+   grid-area: more;
+   display: flex;
+   width: 2.25rem;
+   height: 2.25rem;
+   align-items: center;
+   justify-content: center;
+   justify-self: center;
+   border-radius: 9999px;
+   color: #6E6E73;
+ }
+ .dark .compact-song-list .song-more-btn {
+   color: rgba(255, 255, 255, 0.6);
+ }
+ /* Navidad en la lista nueva: el arbolito ocupa el lugar de los tres puntos y abre el mismo menú. */
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .card-cancion.es-navidad .navidad-escena {
+   grid-area: more;
+   align-self: center;
+   justify-self: center;
+   width: 2.25rem;
+   height: 2.6rem;
+   z-index: 1;
+   pointer-events: none;
+ }
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .card-cancion.es-navidad .navidad-escena-arbol {
+   width: 1.55rem;
+ }
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .card-cancion.es-navidad .song-more-btn svg {
+   opacity: 0;
+ }
+ .compact-song-list .btn-add-setlist {
+   width: 2.25rem;
+   height: 2.25rem;
+   justify-self: center;
+   background: #EEF3FF;
+   color: rgb(var(--color-action));
+ }
+ .dark .compact-song-list .btn-add-setlist {
+   background: rgba(58, 136, 254, 0.16);
+   color: #8DB8FF;
+ }
+ .compact-song-list .btn-add-setlist:hover,
+ .dark .compact-song-list .btn-add-setlist:hover {
+   background: #DCE7FF;
+ }
+ .compact-song-list .btn-add-setlist[aria-pressed='true'],
+ .dark .compact-song-list .btn-add-setlist[aria-pressed='true'] {
+   background: rgb(var(--color-action));
+   color: #FFFFFF;
+ }
+ body.repertorio-compact-list-mode:not(.repertorio-shared-setlist-mode):not(.repertorio-selection-mode) .compact-song-list .card-content {
+   display: none !important;
+ }
+ body.repertorio-selection-mode .compact-song-list .card-header {
+   grid-template-columns: 3rem minmax(0, 1fr) 2.5rem 2.5rem;
+   grid-template-areas:
+     "artwork title play add"
+     "artwork artist play add";
+   column-gap: 0.75rem;
+ }
+ body.repertorio-selection-mode .compact-song-list .list-play-btn {
+   position: static;
+   align-self: center;
+   justify-self: center;
+ }
+
+ .mobile-filters-dialog {
+   inset: auto 0 0 0;
+   width: 100%;
+   max-width: 560px;
+   height: auto;
+   max-height: 88dvh;
+   margin: auto auto 0;
+   border-radius: 28px 28px 0 0;
+   background: #F5F7FB;
+   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.18);
+   overflow: hidden;
+ }
+ .dark .mobile-filters-dialog {
+   background: rgb(var(--bg-background));
+ }
+ .mobile-filters-dialog::backdrop {
+   background: rgba(10, 14, 25, 0.38);
+   backdrop-filter: none;
+   -webkit-backdrop-filter: none;
+ }
+ .mobile-filters-layout {
+   min-height: 0;
+   max-height: 88dvh;
+   background: transparent;
+   grid-template-rows: auto auto 1fr auto;
+ }
+ .mobile-filters-grab {
+   display: block;
+   width: 36px;
+   height: 5px;
+   margin: 8px auto 0;
+   border-radius: 3px;
+   background: #C7CCD6;
+ }
+ .mobile-filters-header {
+   display: grid;
+   grid-template-columns: 1fr auto 1fr;
+   align-items: center;
+   padding: 6px 16px 4px;
+   border-bottom: 0;
+ }
+ .mobile-filters-link {
+   justify-self: start;
+   padding: 8px 0;
+   font-size: 17px;
+   color: rgb(var(--color-action));
+ }
+ .mobile-filters-close {
+   justify-self: end;
+   width: 30px;
+   height: 30px;
+   border: 0;
+   border-radius: 9999px;
+   background: #E3E7EE;
+   color: #6E6E73;
+ }
+ .dark .mobile-filters-close {
+   background: rgba(255, 255, 255, 0.12);
+   color: rgba(255, 255, 255, 0.7);
+ }
+ .mobile-filters-fields {
+   gap: 0;
+   margin: 16px 16px 0;
+   padding: 0;
+   border-radius: 16px;
+   background: rgb(var(--bg-surface));
+   overflow-y: auto;
+ }
+ .mobile-filters-fields > div {
+   position: relative;
+   display: flex;
+   align-items: center;
+   gap: 12px;
+   min-height: 52px;
+   padding: 0 12px 0 16px;
+ }
+ .mobile-filters-fields > div + div::before {
+   content: "";
+   position: absolute;
+   top: 0;
+   left: 16px;
+   right: 0;
+   border-top: 1px solid #E6E9EF;
+ }
+ .dark .mobile-filters-fields > div + div::before {
+   border-top-color: rgba(255, 255, 255, 0.08);
+ }
+ .mobile-filter-label {
+   flex: 1;
+   margin: 0;
+   font-size: 16px;
+   font-weight: 400;
+ }
+ .mobile-filter-passage {
+   width: 52%;
+   height: 52px;
+   padding: 0;
+   border: 0;
+   background: transparent;
+   color: rgb(var(--text-base, 15 23 42));
+   font-size: 16px;
+   text-align: right;
+   outline: none;
+ }
+ .mobile-filter-passage::placeholder { color: #8A94A6; }
+ .mobile-filter-passage[aria-invalid='true'] { color: #DC2626; }
+ .mobile-filters-fields > .mobile-filters-footnote {
+   margin: -8px 0 0;
+   padding: 0 16px 12px;
+   font-size: 13px;
+   line-height: 1.4;
+   color: rgb(var(--text-muted, 100 116 139));
+ }
+ .mobile-filter-select {
+   width: auto;
+   max-width: 60%;
+   height: 52px;
+   padding: 0 22px 0 0;
+   border: 0;
+   border-radius: 0;
+   background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238A94A6' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5M7 9l5-5 5 5'/%3E%3C/svg%3E") no-repeat right center;
+   color: #6E6E73;
+   font-size: 16px;
+   text-align: right;
+   text-align-last: right;
+   appearance: none;
+   -webkit-appearance: none;
+ }
+ .dark .mobile-filter-select {
+   color: rgba(255, 255, 255, 0.6);
+ }
+ .mobile-filters-actions {
+   display: block;
+   padding: 20px 16px calc(env(safe-area-inset-bottom) + 16px);
+   border-top: 0;
+   background: transparent;
+ }
+ .mobile-filters-primary {
+   width: 100%;
+   min-height: 52px;
+   border: 0;
+   border-radius: 16px;
+   background: rgb(var(--color-action));
+   font-size: 17px;
+   font-weight: 700;
+   box-shadow: none;
+ }
+ @keyframes mobile-filters-enter {
+   from { transform: translateY(100%); }
+   to { transform: translateY(0); }
+ }
+ @media (min-width: 640px) {
+   .mobile-filters-dialog {
+     inset: 0;
+     margin: auto;
+     border-radius: 28px;
    }
  }
 

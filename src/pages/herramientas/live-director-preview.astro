@@ -99,7 +99,7 @@ if (requestedSong) {
     title={songRecord?.cantante ? `Live Director - ${songRecord.cantante}` : 'Live Director'}
     subtitle={songRecord?.titulo || 'Select a Song'}
     bpm={songRecord?.bpm || 81}
-    sections={songRecord?.sections || undefined}
+    sections={songRecord ? songRecord.sections || [] : undefined}
     initialSession={songRecord?.session || undefined}
     requiresSongContext={true}
     backLabel="Volver al repertorio"

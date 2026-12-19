@@ -1,0 +1,302 @@
+---
+// Tutoriales en video: el «?» de cada pantalla abre una hoja con sus videos cortos.
+// Los videos viven en el almacenamiento como tutoriales/<CÓDIGO>.mp4; los administradores
+// los suben desde la misma hoja.
+const isAdmin = Boolean(Astro.locals.perfil?.is_admin);
+---
+
+<div id="tutorial-help-config" data-admin={isAdmin ? '1' : '0'} hidden></div>
+
+<style is:global>
+  .tutorial-help-btn {
+    display: inline-grid; place-items: center; flex: none;
+    width: 30px; height: 30px; border-radius: 999px; border: 0; padding: 0;
+    background: rgb(var(--color-action) / 0.12); color: rgb(var(--color-action));
+    font-family: inherit; font-weight: 700; font-size: 16px; line-height: 1; letter-spacing: 0; cursor: pointer; transition: background-color .15s, transform .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tutorial-help-btn[hidden] { display: none; }
+  .tutorial-help-btn:hover { background: rgb(var(--color-action) / 0.18); }
+  .tutorial-help-btn:active { transform: scale(.94); }
+  .tutorial-help-btn.is-empty { background: transparent; box-shadow: inset 0 0 0 1.5px rgb(var(--color-action) / 0.45); }
+
+  .tut-backdrop { position: fixed; inset: 0; z-index: 9990; background: rgba(0,0,0,.38); opacity: 0; transition: opacity .2s; }
+  .tut-backdrop.is-open { opacity: 1; }
+  .tut-sheet {
+    position: fixed; z-index: 9991; left: 0; right: 0; bottom: 0; max-height: 90dvh;
+    display: flex; flex-direction: column; background: #F2F2F7; color: rgb(var(--text-base));
+    border-radius: 22px 22px 0 0; transform: translateY(100%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .dark .tut-sheet { background: #1C1C1E; }
+  .tut-sheet.is-open { transform: translateY(0); }
+  @media (min-width: 768px) {
+    .tut-sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: 520px; max-height: 84dvh; border-radius: 22px; transform: translate(-50%, -46%); opacity: 0; transition: transform .22s, opacity .22s; }
+    .tut-sheet.is-open { transform: translate(-50%, -50%); opacity: 1; }
+  }
+  .tut-grabber { width: 36px; height: 5px; border-radius: 3px; background: #C7C7CC; margin: 8px auto 0; }
+  .dark .tut-grabber { background: #48484A; }
+  @media (min-width: 768px) { .tut-grabber { display: none; } }
+  .tut-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 8px 20px; }
+  .tut-head h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+  .tut-head p { margin: 2px 0 0; font-size: 13px; color: #8A8A8E; }
+  .tut-close { flex: none; width: 30px; height: 30px; border-radius: 999px; border: 0; background: #E3E3E8; color: #6B6B70; display: grid; place-items: center; cursor: pointer; }
+  .dark .tut-close { background: #2C2C2E; color: #AEAEB2; }
+  .tut-body { overflow-y: auto; padding: 4px 16px 20px; overscroll-behavior: contain; }
+  .tut-group { background: #fff; border-radius: 14px; overflow: hidden; }
+  .dark .tut-group { background: #2C2C2E; }
+  .tut-label { margin: 16px 4px 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .02em; color: #8A8A8E; }
+  .tut-label:first-child { margin-top: 4px; }
+  .tut-item + .tut-item { border-top: 1px solid #E5E5EA; }
+  .dark .tut-item + .tut-item { border-top-color: rgba(255,255,255,.08); }
+  .tut-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+  .tut-row:disabled { cursor: default; }
+  .tut-play { flex: none; width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; background: rgb(var(--color-action) / 0.12); color: rgb(var(--color-action)); }
+  .tut-play.is-missing { background: #EFEFF4; color: #AEAEB2; }
+  .dark .tut-play.is-missing { background: #3A3A3C; color: #8E8E93; }
+  .tut-text { flex: 1; min-width: 0; }
+  .tut-title { font-size: 16px; font-weight: 600; line-height: 1.25; }
+  .tut-meta { margin-top: 2px; font-size: 13px; color: #8A8A8E; }
+  .tut-admin-tag { margin-left: 6px; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #B45309; }
+  .tut-upload { flex: none; border: 0; border-radius: 999px; background: rgb(var(--color-action) / 0.12); color: rgb(var(--color-action)); font-family: inherit; font-weight: 600; font-size: 14px; line-height: 1; letter-spacing: 0; padding: 8px 12px; cursor: pointer; }
+  .tut-panel { padding: 0 14px 14px; }
+  .tut-panel video { display: block; width: 100%; max-height: 62dvh; border-radius: 12px; background: #000; object-fit: contain; }
+  .tut-panel p { margin: 10px 2px 0; font-size: 15px; line-height: 1.4; color: #6B6B70; }
+  .dark .tut-panel p { color: #AEAEB2; }
+  .tut-replace { margin-top: 8px; border: 0; background: none; color: rgb(var(--color-action)); font-family: inherit; font-weight: 600; font-size: 14px; line-height: 1; letter-spacing: 0; padding: 6px 2px; cursor: pointer; }
+  .tut-progress { height: 4px; border-radius: 2px; background: #E5E5EA; margin-top: 6px; overflow: hidden; }
+  .tut-progress span { display: block; height: 100%; width: 0; background: rgb(var(--color-action)); transition: width .2s; }
+  .tut-empty { padding: 28px 12px; text-align: center; color: #8A8A8E; font-size: 15px; }
+  .tut-error { color: #D70015; }
+</style>
+
+<script>
+  type VideoMap = Record<string, { url: string; updated: number }>;
+  type Tutorial = { code: string; screen: string; title: string; time: string; say: string; admin: boolean };
+
+  const MANIFEST_TTL = 60_000;
+  const state = window as unknown as { __REDIL_TUTORIALS__?: { at: number; videos: VideoMap; pending?: Promise<VideoMap> } };
+
+  const isAdmin = () => document.getElementById('tutorial-help-config')?.dataset.admin === '1';
+
+  const loadVideos = async (fresh = false): Promise<VideoMap> => {
+    const cached = state.__REDIL_TUTORIALS__;
+    if (!fresh && cached?.videos && Date.now() - cached.at < MANIFEST_TTL) return cached.videos;
+    if (!fresh && cached?.pending) return cached.pending;
+    const pending = fetch(`/api/tutorial-videos${fresh ? '?fresh=1' : ''}`, { credentials: 'same-origin' })
+      .then((response) => (response.ok ? response.json() : { videos: {} }))
+      .then((body) => (body?.videos || {}) as VideoMap)
+      .catch(() => ({} as VideoMap));
+    state.__REDIL_TUTORIALS__ = { at: cached?.at || 0, videos: cached?.videos || {}, pending };
+    const videos = await pending;
+    state.__REDIL_TUTORIALS__ = { at: Date.now(), videos };
+    return videos;
+  };
+
+  const screensOf = (button: HTMLElement) => String(button.dataset.tutorialHelp || '').split(',').map((code) => code.trim()).filter(Boolean);
+  const hasVideoFor = (videos: VideoMap, screens: string[]) => Object.keys(videos).some((code) => screens.some((screen) => code.startsWith(`${screen}-`)));
+
+  const refreshButtons = async (fresh = false) => {
+    const buttons = Array.from(document.querySelectorAll<HTMLElement>('[data-tutorial-help]'));
+    if (!buttons.length) return;
+    const videos = await loadVideos(fresh);
+    const admin = isAdmin();
+    buttons.forEach((button) => {
+      const has = hasVideoFor(videos, screensOf(button));
+      button.hidden = !(has || admin);
+      button.classList.toggle('is-empty', !has);
+      if (admin && !has) button.title = 'Aún no hay videos: ábrelo para subirlos';
+    });
+  };
+
+  const ICON_PLAY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>';
+  const ICON_CLOSE = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const esc = (value: string) => value.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+
+  let lastFocus: HTMLElement | null = null;
+
+  const closeSheet = () => {
+    const sheet = document.querySelector<HTMLElement>('.tut-sheet');
+    const backdrop = document.querySelector<HTMLElement>('.tut-backdrop');
+    if (!sheet) return;
+    sheet.querySelectorAll('video').forEach((video) => video.pause());
+    sheet.classList.remove('is-open');
+    backdrop?.classList.remove('is-open');
+    document.removeEventListener('keydown', onKey);
+    setTimeout(() => { sheet.remove(); backdrop?.remove(); }, 280);
+    lastFocus?.focus?.();
+  };
+  const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeSheet(); };
+
+  const uploadVideo = async (code: string, file: File, onProgress: (pct: number) => void) => {
+    const fileType = file.type || (file.name.toLowerCase().endsWith('.mov') ? 'video/quicktime' : 'video/mp4');
+    const response = await fetch('/api/tutorial-upload-url', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, fileType, fileSize: file.size }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || 'No se pudo preparar la subida.');
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', body.presignedUrl);
+      xhr.setRequestHeader('Content-Type', fileType);
+      xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100)); };
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error('El almacenamiento rechazó el video.')));
+      xhr.onerror = () => reject(new Error('Se cortó la conexión al subir el video.'));
+      xhr.send(file);
+    });
+  };
+
+  const renderList = (body: HTMLElement, tutorials: Tutorial[], videos: VideoMap, admin: boolean, title: string) => {
+    const visible = tutorials.filter((tutorial) => videos[tutorial.code] || admin);
+    if (!visible.length) {
+      body.innerHTML = '<p class="tut-empty">Pronto habrá videos de esta pantalla.</p>';
+      return;
+    }
+    const groups = new Map<string, Tutorial[]>();
+    visible.forEach((tutorial) => groups.set(tutorial.screen, [...(groups.get(tutorial.screen) || []), tutorial]));
+    const showLabels = groups.size > 1;
+    body.innerHTML = [...groups.entries()].map(([screen, items]) => `
+      ${showLabels ? `<p class="tut-label">${esc(screen)}</p>` : ''}
+      <div class="tut-group">
+        ${items.map((tutorial) => {
+          const video = videos[tutorial.code];
+          return `
+          <div class="tut-item" data-code="${tutorial.code}">
+            <div class="tut-row-wrap" style="display:flex;align-items:center">
+              <button type="button" class="tut-row" data-action="toggle" ${video ? '' : 'disabled'} aria-expanded="false">
+                <span class="tut-play${video ? '' : ' is-missing'}">${ICON_PLAY}</span>
+                <span class="tut-text">
+                  <span class="tut-title">${esc(tutorial.title)}</span>
+                  <span class="tut-meta" style="display:block">${video ? esc(tutorial.time) : `Sin video · ${tutorial.code}`}${admin && tutorial.admin ? '<span class="tut-admin-tag">Líderes</span>' : ''}</span>
+                </span>
+              </button>
+              ${admin && !video ? `<button type="button" class="tut-upload" data-action="upload" style="margin-right:14px">Subir</button>` : ''}
+            </div>
+            <div class="tut-status" style="padding:0 14px"></div>
+          </div>`;
+        }).join('')}
+      </div>`).join('');
+    body.dataset.title = title;
+  };
+
+  const openSheet = async (button: HTMLElement) => {
+    closeSheetNow();
+    lastFocus = button;
+    const label = button.dataset.tutorialLabel || 'esta pantalla';
+    const backdrop = document.createElement('div');
+    backdrop.className = 'tut-backdrop';
+    const sheet = document.createElement('div');
+    sheet.className = 'tut-sheet';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', `Tutoriales de ${label}`);
+    sheet.innerHTML = `
+      <div class="tut-grabber"></div>
+      <div class="tut-head">
+        <div><h2>Aprende a usar ${esc(label)}</h2><p>Videos cortos, uno por función.</p></div>
+        <button type="button" class="tut-close" aria-label="Cerrar">${ICON_CLOSE}</button>
+      </div>
+      <div class="tut-body"><p class="tut-empty">Cargando…</p></div>`;
+    document.body.append(backdrop, sheet);
+    requestAnimationFrame(() => { backdrop.classList.add('is-open'); sheet.classList.add('is-open'); });
+    document.addEventListener('keydown', onKey);
+    backdrop.addEventListener('click', closeSheet);
+    sheet.querySelector<HTMLElement>('.tut-close')?.addEventListener('click', closeSheet);
+    sheet.querySelector<HTMLElement>('.tut-close')?.focus();
+
+    const screens = screensOf(button);
+    const admin = isAdmin();
+    const [{ tutorialsForScreens }, videos] = await Promise.all([import('../data/tutorials.js'), loadVideos()]);
+    const tutorials = tutorialsForScreens(screens) as Tutorial[];
+    const body = sheet.querySelector<HTMLElement>('.tut-body')!;
+    renderList(body, tutorials, videos, admin, label);
+
+    body.addEventListener('click', (event) => {
+      const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
+      if (!target) return;
+      const item = target.closest<HTMLElement>('.tut-item')!;
+      const code = item.dataset.code!;
+      const tutorial = tutorials.find((entry) => entry.code === code)!;
+      const current = state.__REDIL_TUTORIALS__?.videos || {};
+
+      if (target.dataset.action === 'toggle') {
+        const open = item.querySelector('.tut-panel');
+        body.querySelectorAll('.tut-panel').forEach((panel) => { panel.querySelector('video')?.pause(); panel.remove(); });
+        body.querySelectorAll('[aria-expanded="true"]').forEach((row) => row.setAttribute('aria-expanded', 'false'));
+        if (open) return;
+        const video = current[code];
+        if (!video) return;
+        const panel = document.createElement('div');
+        panel.className = 'tut-panel';
+        panel.innerHTML = `
+          <video src="${esc(video.url)}" controls playsinline autoplay preload="metadata"></video>
+          <p>${esc(tutorial.say)}</p>
+          ${admin ? '<button type="button" class="tut-replace" data-action="upload">Reemplazar video</button>' : ''}`;
+        item.append(panel);
+        target.setAttribute('aria-expanded', 'true');
+        panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        return;
+      }
+
+      if (target.dataset.action === 'upload' && admin) {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'video/mp4,video/quicktime,video/x-m4v,video/webm,.mp4,.mov,.m4v,.webm';
+        input.addEventListener('change', async () => {
+          const file = input.files?.[0];
+          if (!file) return;
+          const status = item.querySelector<HTMLElement>('.tut-status')!;
+          status.innerHTML = '<div class="tut-meta">Subiendo… <span data-pct>0%</span></div><div class="tut-progress"><span></span></div>';
+          target.setAttribute('disabled', '');
+          try {
+            await uploadVideo(code, file, (pct) => {
+              status.querySelector<HTMLElement>('[data-pct]')!.textContent = `${pct}%`;
+              status.querySelector<HTMLElement>('.tut-progress span')!.style.width = `${pct}%`;
+            });
+            const fresh = await loadVideos(true);
+            renderList(body, tutorials, fresh, admin, label);
+            void refreshButtons();
+          } catch (error) {
+            status.innerHTML = `<p class="tut-meta tut-error" style="padding-bottom:10px">${esc((error as Error).message)}</p>`;
+            target.removeAttribute('disabled');
+          }
+        });
+        input.click();
+      }
+    });
+  };
+
+  const closeSheetNow = () => {
+    document.querySelectorAll('.tut-sheet, .tut-backdrop').forEach((node) => node.remove());
+    document.removeEventListener('keydown', onKey);
+  };
+
+  if (!(window as unknown as { __REDIL_TUTORIAL_BOUND__?: boolean }).__REDIL_TUTORIAL_BOUND__) {
+    (window as unknown as { __REDIL_TUTORIAL_BOUND__?: boolean }).__REDIL_TUTORIAL_BOUND__ = true;
+    document.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-tutorial-help]');
+      if (!button) return;
+      event.preventDefault();
+      void openSheet(button);
+    });
+    document.addEventListener('astro:page-load', () => { closeSheetNow(); void refreshButtons(); });
+    document.addEventListener('astro:before-swap', closeSheetNow);
+    // Los encabezados hechos en React aparecen después de cargar: revisar cuando el DOM cambie.
+    let scheduled = 0;
+    new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = window.setTimeout(() => {
+        scheduled = 0;
+        const unchecked = document.querySelector('[data-tutorial-help][hidden]:not([data-tutorial-checked])');
+        if (unchecked) {
+          document.querySelectorAll('[data-tutorial-help]').forEach((node) => node.setAttribute('data-tutorial-checked', ''));
+          void refreshButtons();
+        }
+      }, 250);
+    }).observe(document.documentElement, { childList: true, subtree: true });
+    void refreshButtons();
+  }
+</script>

@@ -1,41 +1,48 @@
 <div id="proPlayerGlobalRoot" transition:persist transition:animate="none">
-  <div id="mp3MiniPlayer" class="fixed left-3 right-3 md:left-auto md:right-5 md:w-[42rem] md:max-w-[calc(100vw-2.5rem)] bottom-[calc(env(safe-area-inset-bottom)+5.85rem)] md:bottom-[6.75rem] z-[310] hidden overflow-hidden rounded-[1.35rem] border border-transparent bg-[#1c1c1f]/92 text-white shadow-2xl backdrop-blur-2xl">
-    <div class="mp3-mini-progress-shell relative h-1 bg-border/60">
+  <div id="mp3MiniPlayer" class="mp3-mini fixed z-[310] hidden overflow-hidden" role="region" aria-label="Reproductor">
+    <div class="mp3-mini-progress-shell relative h-[3px]">
       <div id="mp3MiniProgress" class="h-full w-0 bg-action transition-[width] duration-150"></div>
       <input id="mp3MiniSeek" type="range" min="0" max="1" value="0" step="0.01" class="mp3-mini-seek" aria-label="Mover pista vocal" />
     </div>
-    <div class="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 p-2.5">
-      <div class="mp3-art-shell mp3-mini-art-shell relative h-11 w-11 overflow-hidden rounded-xl bg-black/24">
-        <img id="mp3MiniArtwork" alt="" class="mp3-art-image hidden h-full w-full object-cover" />
-        <div id="mp3MiniArtworkFallback" class="grid h-full w-full place-items-center text-white/55" aria-hidden="true">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+    <div class="mp3-mini-row">
+      <div class="mp3-mini-info">
+        <div class="mp3-art-shell mp3-mini-art-shell relative shrink-0 overflow-hidden">
+          <img id="mp3MiniArtwork" alt="" class="mp3-art-image hidden h-full w-full object-cover" />
+          <div id="mp3MiniArtworkFallback" class="grid h-full w-full place-items-center" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+          </div>
         </div>
+        <button id="btnMp3Expand" type="button" class="mp3-mini-text min-w-0 flex-1 text-left" aria-label="Expandir reproductor">
+          <span id="mp3MiniTitle" class="mp3-mini-title block truncate">Cancion</span>
+          <span class="mp3-mini-sub flex items-center gap-1.5">
+            <span id="mp3MiniArtist" class="truncate">Artista</span>
+            <span class="mp3-mini-dot shrink-0" aria-hidden="true">·</span>
+            <span id="mp3MiniTime" class="shrink-0 tabular-nums">00:00</span>
+          </span>
+        </button>
       </div>
-      <button id="btnMp3Expand" type="button" class="min-w-0 text-left" aria-label="Expandir reproductor">
-        <span id="mp3MiniTitle" class="block truncate text-sm font-black leading-tight">Cancion</span>
-        <span class="mt-0.5 flex items-center gap-2 text-[11px] font-semibold text-white/58">
-          <span id="mp3MiniArtist" class="truncate">Artista</span>
-          <span class="shrink-0 text-white/35">·</span>
-          <span id="mp3MiniTime" class="shrink-0 tabular-nums">00:00</span>
-        </span>
-      </button>
-      <button id="btnMp3MiniPlay" type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#111113] shadow-lg transition-colors hover:bg-white/88" aria-label="Reproducir">
-        <svg id="mp3MiniPlayIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5 fill-current"><path d="M8 5v14l11-7z"></path></svg>
-      </button>
-      <div class="flex items-center gap-1">
-        <button id="btnMp3MiniNextTrack" type="button" class="hidden h-11 w-11 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30" aria-label="Siguiente canción">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-6 w-6 fill-current"><path d="M6 5.5 15 12 6 18.5v-13ZM17 5h2v14h-2V5Z"></path></svg>
+      <div class="mp3-mini-transport">
+        <button id="btnMp3MiniShuffle" type="button" class="mp3-mini-btn mp3-mini-desktop-only" aria-label="Aleatorio" aria-pressed="false" disabled><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg></button>
+        <button id="btnMp3MiniPrevTrack" type="button" class="mp3-mini-btn mp3-mini-desktop-only" aria-label="Canción anterior" disabled>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-6 w-6 fill-current" aria-hidden="true"><path d="M18 5.5 9 12l9 6.5v-13ZM5 5h2v14H5V5Z"></path></svg>
         </button>
-        <div class="hidden items-center gap-1.5 md:flex">
-          <button id="btnMp3MiniMute" type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-white/74 transition-colors hover:bg-white/10 hover:text-white" aria-label="Silenciar">
-            <svg id="mp3MiniVolumeIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M18.36 5.64a9 9 0 0 1 0 12.73"/></svg>
-          </button>
-          <input id="mp3MiniVolume" type="range" min="0" max="1" step="0.01" value="0.85" class="mp3-volume-slider w-20" aria-label="Volumen mini reproductor" />
-        </div>
-        <button id="btnMp3MiniExpandIcon" type="button" class="hidden h-10 w-10 items-center justify-center rounded-full text-white/74 transition-colors hover:bg-white/10 hover:text-white md:inline-flex" aria-label="Abrir panel">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>
+        <button id="btnMp3MiniPlay" type="button" class="mp3-mini-btn mp3-mini-play" aria-label="Reproducir">
+          <svg id="mp3MiniPlayIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-7 w-7 fill-current"><path d="M8 5v14l11-7z"></path></svg>
         </button>
-        <button id="btnMp3MiniClose" type="button" class="hidden h-10 w-10 items-center justify-center rounded-full text-white/74 transition-colors hover:bg-white/10 hover:text-white md:inline-flex" aria-label="Cerrar reproductor">
+        <button id="btnMp3MiniNextTrack" type="button" class="mp3-mini-btn hidden" aria-label="Siguiente canción">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-6 w-6 fill-current" aria-hidden="true"><path d="M6 5.5 15 12 6 18.5v-13ZM17 5h2v14h-2V5Z"></path></svg>
+        </button>
+        <button id="btnMp3MiniRepeat" type="button" class="mp3-mini-btn mp3-mini-desktop-only relative" aria-label="Repetir" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span id="mp3MiniRepeatOneBadge" class="mp3-mini-repeat-one hidden" aria-hidden="true">1</span></button>
+      </div>
+      <div class="mp3-mini-extras">
+        <button id="btnMp3MiniMute" type="button" class="mp3-mini-btn mp3-mini-btn-sm" aria-label="Silenciar">
+          <svg id="mp3MiniVolumeIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M18.36 5.64a9 9 0 0 1 0 12.73"/></svg>
+        </button>
+        <input id="mp3MiniVolume" type="range" min="0" max="1" step="0.01" value="0.85" class="mp3-volume-slider mp3-mini-volume" aria-label="Volumen mini reproductor" />
+        <button id="btnMp3MiniExpandIcon" type="button" class="mp3-mini-btn mp3-mini-btn-sm" aria-label="Abrir reproductor completo">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+        </button>
+        <button id="btnMp3MiniClose" type="button" class="mp3-mini-btn mp3-mini-btn-sm" aria-label="Cerrar reproductor">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
@@ -92,11 +99,10 @@
                 <span id="mp3Duration">00:00</span>
               </div>
 
-              <div class="mt-8 grid grid-cols-[1fr_auto_1fr] items-center gap-4 md:mt-9">
-                <div class="flex items-center justify-end gap-6 md:gap-8">
-                  <button id="btnMp3Repeat" type="button" class="mp3-transport-secondary relative" aria-label="Activar repetición">
-                    <svg id="mp3RepeatIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
-                    <span id="mp3RepeatOneBadge" class="absolute inset-0 hidden place-items-center pt-px text-[9px] font-black" aria-hidden="true">1</span>
+              <div class="mt-8 grid grid-cols-[1fr_auto_1fr] items-center gap-2 md:mt-9 md:gap-4">
+                <div class="flex items-center justify-end gap-2 sm:gap-6 md:gap-8">
+                  <button id="btnMp3Shuffle" type="button" class="mp3-transport-secondary hidden" aria-label="Aleatorio" aria-pressed="false">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>
                   </button>
                   <button id="btnMp3PreviousTrack" type="button" class="mp3-transport-main" aria-label="Canción anterior">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-10 w-10 md:h-12 md:w-12" fill="currentColor"><path d="M11 18.5 2.5 12 11 5.5v13Zm10 0L12.5 12 21 5.5v13Z"></path></svg>
@@ -106,9 +112,13 @@
                   <svg id="mp3PlayIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-14 w-14 fill-current md:h-16 md:w-16"><path d="M8 5v14l11-7z"></path></svg>
                   <span id="mp3PlayLabel" class="sr-only">Reproducir</span>
                 </button>
-                <div class="flex items-center justify-start gap-6 md:gap-8">
+                <div class="flex items-center justify-start gap-2 sm:gap-6 md:gap-8">
                   <button id="btnMp3NextTrack" type="button" class="mp3-transport-main" aria-label="Siguiente canción">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-10 w-10 md:h-12 md:w-12" fill="currentColor"><path d="M13 5.5 21.5 12 13 18.5v-13Zm-10 0L11.5 12 3 18.5v-13Z"></path></svg>
+                  </button>
+                  <button id="btnMp3Repeat" type="button" class="mp3-transport-secondary relative" aria-label="Activar repetición">
+                    <svg id="mp3RepeatIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+                    <span id="mp3RepeatOneBadge" class="absolute inset-0 hidden place-items-center pt-px text-[9px] font-black" aria-hidden="true">1</span>
                   </button>
                   <button id="btnMp3VolumeToggle" type="button" class="mp3-transport-secondary hidden md:inline-flex" aria-label="Mostrar volumen">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M18.36 5.64a9 9 0 0 1 0 12.73"/></svg>
@@ -212,6 +222,8 @@
     active: boolean;
     index: number;
     length: number;
+    shuffle?: boolean;
+    shuffleAvailable?: boolean;
   };
 
   type LyricSection = { name: string; lines: string[] };
@@ -232,6 +244,7 @@
     expand?: boolean;
     preserveExpanded?: boolean;
     startAtSec?: number | null;
+    queueOwner?: string;
   };
 
   (() => {
@@ -278,6 +291,11 @@
     const btnMute = document.getElementById('btnMp3Mute');
     const btnMiniMute = document.getElementById('btnMp3MiniMute');
     const btnPreviousTrack = document.getElementById('btnMp3PreviousTrack') as HTMLButtonElement | null;
+    const btnShuffle = document.getElementById('btnMp3Shuffle') as HTMLButtonElement | null;
+    const btnMiniShuffle = document.getElementById('btnMp3MiniShuffle') as HTMLButtonElement | null;
+    const btnMiniPrevTrack = document.getElementById('btnMp3MiniPrevTrack') as HTMLButtonElement | null;
+    const btnMiniRepeat = document.getElementById('btnMp3MiniRepeat') as HTMLButtonElement | null;
+    const miniRepeatOneBadge = document.getElementById('mp3MiniRepeatOneBadge');
     const btnNextTrack = document.getElementById('btnMp3NextTrack') as HTMLButtonElement | null;
     const playIcon = document.getElementById('mp3PlayIcon');
     const miniPlayIcon = document.getElementById('mp3MiniPlayIcon');
@@ -371,7 +389,7 @@
     let activeMediaKind = '';
     let closingPlayer = false;
     let repeatMode: RepeatMode = PRO_PLAYER_REPEAT_MODES.OFF;
-    let queueUiState: PlayerQueueState = { active: false, index: -1, length: 0 };
+    let queueUiState: PlayerQueueState = { active: false, index: -1, length: 0, shuffle: false, shuffleAvailable: false };
     let lastVolume = Number(window.localStorage?.getItem('redil:pro-player-volume') || 0.85);
     let artworkRequestId = 0;
 
@@ -871,6 +889,21 @@
       btnMiniNextTrack.disabled = !availability.canNext;
       btnPreviousTrack.disabled = !availability.canPrevious;
       btnNextTrack.disabled = !availability.canNext;
+      if (btnMiniPrevTrack) btnMiniPrevTrack.disabled = !availability.canPrevious;
+
+      const shuffleAvailable = Boolean(queueUiState.active && queueUiState.shuffleAvailable && queueUiState.length > 1);
+      const shuffleOn = shuffleAvailable && Boolean(queueUiState.shuffle);
+      if (btnShuffle) {
+        btnShuffle.classList.toggle('hidden', !shuffleAvailable);
+        btnShuffle.classList.toggle('inline-flex', shuffleAvailable);
+        btnShuffle.classList.toggle('is-active', shuffleOn);
+        btnShuffle.setAttribute('aria-pressed', shuffleOn ? 'true' : 'false');
+      }
+      if (btnMiniShuffle) {
+        btnMiniShuffle.disabled = !shuffleAvailable;
+        btnMiniShuffle.classList.toggle('is-active', shuffleOn);
+        btnMiniShuffle.setAttribute('aria-pressed', shuffleOn ? 'true' : 'false');
+      }
 
       const positionLabel = availability.hasPlaylist
         ? `${queueUiState.index + 1} de ${queueUiState.length}`
@@ -897,6 +930,13 @@
       repeatOneBadge.classList.toggle('hidden', !isRepeatOne);
       repeatOneBadge.classList.toggle('grid', isRepeatOne);
       btnRepeat.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      if (btnMiniRepeat) {
+        btnMiniRepeat.classList.toggle('is-active', isActive);
+        btnMiniRepeat.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      }
+      if (miniRepeatOneBadge) {
+        miniRepeatOneBadge.classList.toggle('hidden', !isRepeatOne);
+      }
       btnRepeat.setAttribute(
         'aria-label',
         repeatMode === PRO_PLAYER_REPEAT_MODES.ALL
@@ -916,13 +956,15 @@
       }
     };
 
-    const setQueueUiState = ({ active = false, index = -1, length = 0 }: Partial<PlayerQueueState> = {}) => {
+    const setQueueUiState = ({ active = false, index = -1, length = 0, shuffle = false, shuffleAvailable = false }: Partial<PlayerQueueState> = {}) => {
       const safeLength = Number.isInteger(length) ? Math.max(0, Number(length)) : 0;
       const safeIndex = Number.isInteger(index) ? Number(index) : -1;
       queueUiState = {
         active: Boolean(active) && safeLength > 0 && safeIndex >= 0 && safeIndex < safeLength,
         index: safeIndex,
         length: safeLength,
+        shuffle: Boolean(shuffle),
+        shuffleAvailable: Boolean(shuffleAvailable),
       };
 
       if (!queueUiState.active && repeatMode === PRO_PLAYER_REPEAT_MODES.ALL) {
@@ -1399,6 +1441,7 @@
       syncMatch = null;
       litWord = null;
       closingPlayer = true;
+      window.dispatchEvent(new CustomEvent('redil:pro-player-closed'));
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
@@ -1449,9 +1492,13 @@
       expand = false,
       preserveExpanded = false,
       startAtSec = null,
+      queueOwner = '',
     }: PlayerPayload) => {
       const playableCandidates = buildSourceCandidates(url);
       if (!playableCandidates.length) return;
+      window.dispatchEvent(new CustomEvent('redil:pro-player-opened', {
+        detail: { owner: String(queueOwner || '') },
+      }));
       const generation = ++openGeneration;
       const shouldExpand = expand || (preserveExpanded && !modal.classList.contains('hidden'));
 
@@ -1645,6 +1692,7 @@
         expand: detail.expand === true,
         preserveExpanded: detail.preserveExpanded === true,
         startAtSec: detail.startAtSec,
+        queueOwner: detail.queueOwner || '',
       });
     });
 
@@ -1728,6 +1776,14 @@
     btnPreviousTrack.addEventListener('click', () => requestQueueMove('previous'));
     btnNextTrack.addEventListener('click', () => requestQueueMove('next'));
     btnMiniNextTrack.addEventListener('click', () => requestQueueMove('next'));
+    btnMiniPrevTrack?.addEventListener('click', () => requestQueueMove('previous'));
+    btnMiniRepeat?.addEventListener('click', cycleRepeatMode);
+    const requestShuffleToggle = () => {
+      if (!queueUiState.active || !queueUiState.shuffleAvailable) return;
+      window.dispatchEvent(new CustomEvent('redil:pro-player-shuffle-toggle'));
+    };
+    btnShuffle?.addEventListener('click', requestShuffleToggle);
+    btnMiniShuffle?.addEventListener('click', requestShuffleToggle);
     btnVolumeToggle.addEventListener('click', toggleVolumeRow);
     btnMute.addEventListener('click', toggleMute);
     btnMiniMute.addEventListener('click', toggleMute);
@@ -2067,10 +2123,223 @@
     box-shadow: 0 2px 10px rgb(0 0 0 / 0.28);
   }
 
-  #mp3MiniPlayer.mp3-playing #btnMp3MiniPlay {
-    background: white;
-    color: #111113;
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 28px rgb(0 0 0 / 0.32);
+  /* El contenedor necesita su propia capa: sin z-index el menú lateral y la barra quedaban encima. */
+  #proPlayerGlobalRoot {
+    position: relative;
+    z-index: 60;
+  }
+
+  /* Mini reproductor estilo Apple Music */
+  #mp3MiniPlayer {
+    --mini-fg: #1C1C1E;
+    --mini-muted: #6E6E73;
+    --mini-hover: rgb(0 0 0 / 0.06);
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: calc(env(safe-area-inset-bottom) + 5.85rem);
+    border-radius: 18px;
+    border: 1px solid rgb(0 0 0 / 0.06);
+    background: rgb(255 255 255 / 0.86);
+    color: var(--mini-fg);
+    box-shadow: 0 12px 32px rgb(15 23 42 / 0.16);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+  }
+  .dark #mp3MiniPlayer {
+    --mini-fg: #FFFFFF;
+    --mini-muted: rgb(255 255 255 / 0.58);
+    --mini-hover: rgb(255 255 255 / 0.08);
+    border-color: rgb(255 255 255 / 0.08);
+    background: rgb(28 28 30 / 0.9);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  }
+  #mp3MiniPlayer .mp3-mini-progress-shell {
+    background: rgb(0 0 0 / 0.06);
+  }
+  .dark #mp3MiniPlayer .mp3-mini-progress-shell {
+    background: rgb(255 255 255 / 0.1);
+  }
+  #mp3MiniPlayer .mp3-mini-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.5rem 0.5rem;
+  }
+  #mp3MiniPlayer .mp3-mini-info {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.7rem;
+  }
+  #mp3MiniPlayer .mp3-mini-art-shell {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 10px;
+    background: rgb(0 0 0 / 0.06);
+    color: var(--mini-muted);
+    box-shadow: none;
+  }
+  .dark #mp3MiniPlayer .mp3-mini-art-shell {
+    background: rgb(255 255 255 / 0.08);
+  }
+  #mp3MiniPlayer .mp3-mini-title {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    color: var(--mini-fg);
+  }
+  #mp3MiniPlayer .mp3-mini-sub {
+    margin-top: 1px;
+    font-size: 12.5px;
+    line-height: 1.25;
+    color: var(--mini-muted);
+  }
+  #mp3MiniPlayer .mp3-mini-transport,
+  #mp3MiniPlayer .mp3-mini-extras {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+  }
+  #mp3MiniPlayer .mp3-mini-extras {
+    display: none;
+  }
+  #mp3MiniPlayer .mp3-mini-btn {
+    position: relative;
+    display: inline-flex;
+    width: 2.75rem;
+    height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--mini-fg);
+    box-shadow: none;
+    transition: background-color 160ms ease, color 160ms ease, opacity 160ms ease, transform 160ms ease;
+  }
+  #mp3MiniPlayer .mp3-mini-btn.hidden,
+  #mp3MiniPlayer .mp3-mini-desktop-only {
+    display: none;
+  }
+  #mp3MiniPlayer .mp3-mini-btn:hover {
+    background: var(--mini-hover);
+  }
+  #mp3MiniPlayer .mp3-mini-btn:active {
+    transform: scale(0.92);
+  }
+  #mp3MiniPlayer .mp3-mini-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+    background: transparent;
+    transform: none;
+  }
+  #mp3MiniPlayer .mp3-mini-btn.is-active {
+    color: rgb(var(--color-action));
+  }
+  #mp3MiniPlayer .mp3-mini-btn-sm {
+    width: 2.25rem;
+    height: 2.25rem;
+    color: var(--mini-muted);
+  }
+  #mp3MiniPlayer .mp3-mini-repeat-one {
+    position: absolute;
+    top: 0.45rem;
+    right: 0.45rem;
+    font-size: 8px;
+    font-weight: 800;
+  }
+  #mp3MiniPlayer .mp3-mini-volume {
+    width: 6rem;
+    background:
+      linear-gradient(90deg, var(--mini-fg) var(--mp3-volume-pct, 85%), rgb(127 127 127 / 0.28) var(--mp3-volume-pct, 85%));
+  }
+  #mp3MiniPlayer .mp3-mini-volume::-webkit-slider-thumb {
+    width: 12px;
+    height: 12px;
+    background: var(--mini-fg);
+    box-shadow: none;
+  }
+  #mp3MiniPlayer .mp3-mini-volume::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    background: var(--mini-fg);
+    box-shadow: none;
+  }
+
+  /* Celular y tablet: el reproductor mini va sobre la barra inferior; la página deja espacio
+     para los dos y así se puede llegar hasta lo último. En PC la regla de abajo lo ajusta. */
+  body:has(#mp3MiniPlayer:not(.hidden)) .app-safe-main {
+    padding-bottom: calc(6rem + 5.25rem + env(safe-area-inset-bottom));
+  }
+  body:has(#mp3MiniPlayer:not(.hidden)) #dashboard-scroll-root {
+    padding-bottom: calc(8rem + 5.25rem + env(safe-area-inset-bottom));
+  }
+
+  /* Tablet: cápsula flotante a la derecha, sobre la barra inferior */
+  @media (min-width: 768px) {
+    #mp3MiniPlayer {
+      left: auto;
+      right: 1.25rem;
+      width: 40rem;
+      max-width: calc(100vw - 2.5rem);
+      bottom: 6.75rem;
+    }
+    #mp3MiniPlayer .mp3-mini-row {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    #mp3MiniPlayer .mp3-mini-extras {
+      display: flex;
+    }
+  }
+
+  /* PC: barra fija abajo, a lo ancho del contenido, junto al menú lateral */
+  @media (min-width: 1024px) {
+    #mp3MiniPlayer {
+      left: 232px;
+      right: 0;
+      bottom: 0;
+      width: auto;
+      max-width: none;
+      border-radius: 0;
+      border-width: 1px 0 0;
+      background: rgb(250 250 252 / 0.96);
+      box-shadow: 0 -1px 0 rgb(0 0 0 / 0.02);
+    }
+    .dark #mp3MiniPlayer {
+      background: rgb(28 28 30 / 0.97);
+    }
+    html[data-bottom-nav-hidden='true'] body #mp3MiniPlayer:not(.hidden) {
+      transform: none;
+      opacity: 1;
+      pointer-events: auto;
+    }
+    body:has(#mp3MiniPlayer:not(.hidden)) .app-safe-main {
+      padding-bottom: 7rem;
+    }
+    #mp3MiniPlayer .mp3-mini-row {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: 1.5rem;
+      min-height: 4.5rem;
+      padding: 0.6rem 1.5rem 0.65rem;
+    }
+    #mp3MiniPlayer .mp3-mini-art-shell {
+      width: 3rem;
+      height: 3rem;
+    }
+    #mp3MiniPlayer .mp3-mini-transport {
+      gap: 0.5rem;
+    }
+    #mp3MiniPlayer .mp3-mini-desktop-only {
+      display: inline-flex;
+    }
+    #mp3MiniPlayer .mp3-mini-play {
+      width: 3rem;
+      height: 3rem;
+    }
+    #mp3MiniPlayer .mp3-mini-extras {
+      justify-content: flex-end;
+    }
   }
 
   .mp3-transport-main,
@@ -2140,6 +2409,7 @@
     }
   }
 
+  #btnMp3Shuffle.is-active,
   #btnMp3Repeat.is-active {
     background: rgb(var(--color-action) / 0.14);
     color: rgb(var(--color-action));

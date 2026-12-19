@@ -1,5 +1,6 @@
 ﻿import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { parseReferences, splitThemes } from '../utils/songScripture.js';
 import { supabase } from '../lib/supabase';
 import AdminVocalWarmups from './AdminVocalWarmups';
 import AdminReaperWorkspace from './AdminReaperWorkspace';
@@ -20,16 +21,14 @@ import {
   MessageSquarePlus,
   Mic2,
   Music2,
-  PackageOpen,
-  ScanText,
   Pause,
   PencilLine,
   Play,
   Plus,
   Save,
   Search,
-  SlidersHorizontal,
   Sparkles,
+  Trash2,
   UploadCloud,
   X,
 } from 'lucide-react';
@@ -77,6 +76,7 @@ const INITIAL_SONG_WIZARD_DRAFT = {
   categoria: '',
   voz: '',
   tema: '',
+  referencias: '',
   estado: 'Activa',
   link_youtube: '',
 };
@@ -90,6 +90,7 @@ const songToWizardDraft = (song = {}) => ({
   categoria: String(song?.categoria || ''),
   voz: String(song?.voz || song?.voz_principal || ''),
   tema: String(song?.tema || ''),
+  referencias: (Array.isArray(song?.referencias_biblicas) ? song.referencias_biblicas : []).join('; '),
   estado: String(song?.estado || 'Activa'),
   link_youtube: String(song?.link_youtube || ''),
 });
@@ -111,6 +112,7 @@ const buildSongWizardPayload = (draft = {}, includeMeter = true) => {
     [field]: String(draft?.[field] || '').trim() || null,
   }), {});
 
+  payload.tema = splitThemes(draft.tema).join(' / ') || null;
   if (includeMeter) {
     payload.metrica = String(draft?.metrica || '').trim() || null;
   }
@@ -975,7 +977,9 @@ const EditableCell = ({ cancionId, campoBd, valorInicial, onSave, isSaving, anch
 
   const handleBlur = () => {
     if (valor !== (valorInicial || '')) {
-      onSave(cancionId, campoBd, valor);
+      const next = campoBd === 'tema' ? splitThemes(valor).join(' / ') : valor;
+      setValor(next);
+      if (next !== (valorInicial || '')) onSave(cancionId, campoBd, next);
     }
   };
 
@@ -1194,6 +1198,11 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
   const [songWizardFeedback, setSongWizardFeedback] = useState('');
   const [songWizardDirty, setSongWizardDirty] = useState(false);
   const [songWizardMp3File, setSongWizardMp3File] = useState(null);
+  // Borrar canción: dos pasos (confirmar y escribir BORRAR). 0 = cerrado.
+  const [deleteSongStep, setDeleteSongStep] = useState(0);
+  const [deleteSongText, setDeleteSongText] = useState('');
+  const [deleteSongBusy, setDeleteSongBusy] = useState(false);
+  const [deleteSongError, setDeleteSongError] = useState('');
   const [activeAdminArea, setActiveAdminArea] = useState(isAdmin && libraryScope === 'general' && ['reaper', 'chordpro'].includes(initialArea) ? initialArea : 'songs');
   const [warmupCreateSignal, setWarmupCreateSignal] = useState(0);
   const [warmupCount, setWarmupCount] = useState(0);
@@ -1662,14 +1671,71 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
     setSongWizardFeedback('');
     setSongWizardDirty(false);
     setSongWizardMp3File(null);
+    cerrarBorrarCancion();
     setSongWizardOpen(true);
   };
 
   const cerrarSongWizard = () => {
-    if (songWizardSaving) return;
+    if (songWizardSaving || deleteSongBusy) return;
     setSongWizardOpen(false);
     setSongWizardFeedback('');
     setSongWizardMp3File(null);
+    cerrarBorrarCancion();
+  };
+
+  // Desde la tabla de PC: abre el editor de la canción con la confirmación encima.
+  const abrirBorrarCancion = (song) => {
+    if (!isAdmin || !song?.id) return;
+    abrirWizardEditarCancion(song);
+    setDeleteSongStep(1);
+  };
+
+  function cerrarBorrarCancion() {
+    setDeleteSongStep(0);
+    setDeleteSongText('');
+    setDeleteSongError('');
+  }
+
+  const deleteSongWordReady = deleteSongText.trim().toUpperCase() === 'BORRAR';
+
+  // Solo para canciones creadas por error: si ya está en algún setlist no se borra,
+  // porque quitarla también la sacaría de servicios pasados.
+  const borrarCancionDefinitivo = async () => {
+    const songId = songWizardSongId;
+    if (!isAdmin || !songId || !deleteSongWordReady || deleteSongBusy) return;
+    setDeleteSongBusy(true);
+    setDeleteSongError('');
+    try {
+      const { count, error: usageError } = await supabase
+        .from('playlist_canciones')
+        .select('id', { count: 'exact', head: true })
+        .eq('cancion_id', songId);
+      if (usageError) throw usageError;
+      if ((count || 0) > 0) {
+        setDeleteSongError(`No se puede borrar: está en ${count} ${count === 1 ? 'setlist' : 'setlists'}. Quítala de ahí primero.`);
+        return;
+      }
+      const { data, error } = await supabase
+        .from('canciones')
+        .delete()
+        .eq('id', songId)
+        .select('id');
+      if (error) throw error;
+      if (!data?.length) {
+        setDeleteSongError('No se borró. Solo un administrador general puede borrar canciones.');
+        return;
+      }
+      setCanciones((previous) => previous.filter((song) => song.id !== songId));
+      setDeleteSongBusy(false);
+      cerrarBorrarCancion();
+      setSongWizardOpen(false);
+      setSongWizardFeedback('');
+      setSongWizardMp3File(null);
+    } catch (error) {
+      setDeleteSongError(`No se pudo borrar: ${error?.message || 'error desconocido'}`);
+    } finally {
+      setDeleteSongBusy(false);
+    }
   };
 
   const actualizarSongWizardDraft = (field, value) => {
@@ -1782,6 +1848,12 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
       return false;
     }
 
+    const references = parseReferences(songWizardDraft.referencias);
+    if (!references) {
+      setSongWizardFeedback('Revisa los pasajes. Usa libro y capítulo, por ejemplo, Salmo 23; Romanos 8:35-39.');
+      setSongWizardStep(2);
+      return false;
+    }
     const rawMeter = String(songWizardDraft.metrica || '').trim();
     const meterValues = extractManualMeterValues(rawMeter);
     if (rawMeter && meterValues.length === 0) {
@@ -1795,6 +1867,9 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
 
     try {
       const payload = buildSongWizardPayload(songWizardDraft, metricaDisponible);
+      if (JSON.stringify(references) !== JSON.stringify(songWizardSong?.referencias_biblicas || [])) {
+        payload.referencias_biblicas = references.length ? references : null;
+      }
       if (metricaDisponible) {
         payload.metrica = meterValues.join(' → ') || null;
       } else {
@@ -3190,44 +3265,29 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
 
   const headerActions = (
     <>
-      {activeAdminArea !== 'reaper' && <>
-      <button
-        onClick={() => {
-          if (activeAdminArea === 'warmups') {
-            setWarmupCreateSignal((previous) => previous + 1);
-          } else {
-            abrirWizardNuevaCancion();
-          }
-        }}
-        disabled={activeAdminArea === 'songs' && (loading || songWizardSaving)}
-        className="inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand/90 disabled:opacity-50"
-      >
-        {activeAdminArea === 'songs' && loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-        {activeAdminArea === 'warmups' ? 'Nuevo ejercicio' : 'Nueva canción'}
-      </button>
-
-      <span
-        title={activeAdminArea === 'warmups' ? 'Calentamientos cargados' : 'Canciones sin ChordPro'}
-        className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold md:text-xs ${activeAdminArea === 'warmups'
-          ? 'border-brand/25 bg-brand/10 text-brand'
-          : cancionesPendientesChordpro.length > 0
-            ? 'border-amber-500/25 bg-amber-500/10 text-amber-600'
-            : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600'
-        }`}
-      >
-        <span className="inline-flex min-w-[1.65rem] items-center justify-center rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-black">
-          {activeAdminArea === 'warmups' ? warmupCount : cancionesPendientesChordpro.length}
-        </span>
-        <span className="hidden sm:inline">{activeAdminArea === 'warmups' ? 'Ejercicios' : 'Sin ChordPro'}</span>
-      </span>
-
       {activeAdminArea === 'songs' && !sectionMarkersDisponibles && (
-        <span className="inline-flex min-h-[34px] items-center rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-600 md:text-xs">
-          <span className="hidden sm:inline">Falta migracion de</span>
-          <code className="mx-1 text-[11px] font-semibold">section_markers</code>
+        <span className="text-[12px] font-semibold text-amber-600" title="Falta la migración de section_markers">
+          Falta migración
         </span>
       )}
-      </>}
+      {activeAdminArea !== 'reaper' && activeAdminArea !== 'chordpro' && (
+        <button
+          type="button"
+          onClick={() => {
+            if (activeAdminArea === 'warmups') {
+              setWarmupCreateSignal((previous) => previous + 1);
+            } else {
+              abrirWizardNuevaCancion();
+            }
+          }}
+          disabled={activeAdminArea === 'songs' && (loading || songWizardSaving)}
+          aria-label={activeAdminArea === 'warmups' ? 'Nuevo ejercicio' : 'Nueva canción'}
+          className="ui-no-press inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-action px-2.5 text-[15px] !font-semibold text-white transition-opacity disabled:opacity-50 lg:px-4"
+        >
+          {activeAdminArea === 'songs' && loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-[18px] w-[18px]" strokeWidth={2.4} />}
+          <span className="hidden lg:inline">{activeAdminArea === 'warmups' ? 'Nuevo ejercicio' : 'Nueva canción'}</span>
+        </button>
+      )}
     </>
   );
 
@@ -3261,56 +3321,35 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
           </div>
         ))}
 
-      {repertoireScope === 'general' && <nav className={`mx-3 mb-2 grid shrink-0 ${isAdmin ? 'grid-cols-2 sm:grid-cols-4 md:max-w-3xl' : 'grid-cols-2 md:max-w-md'} gap-1 rounded-xl border border-border bg-surface/90 p-1 md:mx-4`} aria-label="Áreas de administración">
-        <button
-          type="button"
-          onClick={() => {
-            setActiveAdminArea('songs');
-            setSongWizardOpen(false);
-          }}
-          aria-current={activeAdminArea === 'songs' ? 'page' : undefined}
-          className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors ${activeAdminArea === 'songs' ? 'bg-brand text-white shadow-sm' : 'text-content-muted hover:bg-background hover:text-content'}`}
+      {repertoireScope === 'general' && (
+        <nav
+          className="flex shrink-0 gap-2 overflow-x-auto px-4 pb-1 pt-3 [scrollbar-width:none] lg:px-8 [&::-webkit-scrollbar]:hidden"
+          aria-label="Áreas de administración"
         >
-          <Music2 className="h-4 w-4" />
-          Canciones
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setActiveAdminArea('warmups');
-            setSongWizardOpen(false);
-          }}
-          aria-current={activeAdminArea === 'warmups' ? 'page' : undefined}
-          className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors ${activeAdminArea === 'warmups' ? 'bg-brand text-white shadow-sm' : 'text-content-muted hover:bg-background hover:text-content'}`}
-        >
-          <Mic2 className="h-4 w-4" />
-          Calentamientos
-        </button>
-        {isAdmin && <button
-          type="button"
-          onClick={() => {
-            setActiveAdminArea('reaper');
-            setSongWizardOpen(false);
-          }}
-          aria-current={activeAdminArea === 'reaper' ? 'page' : undefined}
-          className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors ${activeAdminArea === 'reaper' ? 'bg-brand text-white shadow-sm' : 'text-content-muted hover:bg-background hover:text-content'}`}
-        >
-          <PackageOpen className="h-4 w-4" />
-          REAPER
-        </button>}
-        {isAdmin && <button
-          type="button"
-          onClick={() => {
-            setActiveAdminArea('chordpro');
-            setSongWizardOpen(false);
-          }}
-          aria-current={activeAdminArea === 'chordpro' ? 'page' : undefined}
-          className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors ${activeAdminArea === 'chordpro' ? 'bg-brand text-white shadow-sm' : 'text-content-muted hover:bg-background hover:text-content'}`}
-        >
-          <ScanText className="h-4 w-4" />
-          Importar ChordPro
-        </button>}
-      </nav>}
+          {[
+            { key: 'songs', label: 'Canciones', show: true },
+            { key: 'warmups', label: 'Calentamientos', show: true },
+            { key: 'reaper', label: 'REAPER', show: isAdmin },
+            { key: 'chordpro', label: 'Importar ChordPro', show: isAdmin },
+          ].filter((area) => area.show).map((area) => {
+            const active = activeAdminArea === area.key;
+            return (
+              <button
+                key={area.key}
+                type="button"
+                onClick={() => {
+                  setActiveAdminArea(area.key);
+                  setSongWizardOpen(false);
+                }}
+                aria-current={active ? 'page' : undefined}
+                className={`ui-no-press inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14px] !font-semibold transition-colors ${active ? 'bg-action text-white' : 'bg-white text-content dark:bg-[#1C1C1E]'}`}
+              >
+                {area.label}
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       <div className="hidden mb-6 flex-col sm:flex-row sm:items-center justify-between gap-4 px-4 max-w-7xl mx-auto w-full">
         <div>
@@ -3389,7 +3428,7 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
       </div>
 
       {errorTexto && (
-        <div className="mx-2 mb-3 shrink-0 rounded-xl border border-red-500/20 bg-red-50/10 p-4 font-medium text-red-500 md:mx-4 xl:mx-5">
+        <div className="mx-4 mb-2 mt-2 shrink-0 rounded-2xl bg-red-500/10 px-4 py-3 text-[14px] font-medium text-red-600 dark:text-red-400 lg:mx-8">
           {errorTexto}
         </div>
       )}
@@ -3410,124 +3449,104 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
           <span className="text-content-muted font-medium tracking-wide">Cargando base de datos...</span>
         </div>
       ) : isCompactAdmin ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-          <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] border border-border bg-surface/95 shadow-[0_18px_38px_-24px_rgba(15,23,42,0.32)]">
-            <div className="shrink-0 border-b border-border bg-surface/95 p-3 backdrop-blur-xl">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={mobileSearch}
-                  onChange={(event) => setMobileSearch(event.target.value)}
-                  placeholder="Buscar canción o cantante"
-                  aria-label="Buscar canción o cantante"
-                  className="h-12 w-full rounded-xl border border-border bg-background pl-10 pr-4 text-base text-content outline-none transition-colors placeholder:text-content-muted focus:border-brand focus:ring-2 focus:ring-brand/20"
-                />
-              </div>
-
-              <div className="mt-2.5 flex items-center gap-2">
-                <div className="relative min-w-0 flex-1">
-                  <SlidersHorizontal className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" aria-hidden="true" />
-                  <select
-                    value={mobileFilter}
-                    onChange={(event) => setMobileFilter(event.target.value)}
-                    aria-label="Filtrar repertorio"
-                    className="h-10 w-full appearance-none rounded-xl border border-border bg-background pl-9 pr-8 text-sm font-semibold text-content outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
-                  >
-                    <option value="todas">Todas las canciones</option>
-                    <option value="activas">Solo activas</option>
-                    <option value="sin_chordpro">Sin ChordPro</option>
-                  </select>
-                  <ChevronRight className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 rotate-90 text-content-muted" aria-hidden="true" />
-                </div>
-                <span className="inline-flex h-10 shrink-0 items-center rounded-xl border border-border bg-background px-3 text-xs font-bold tabular-nums text-content-muted">
-                  {mobileSongs.length} de {canciones.length}
-                </span>
-              </div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="shrink-0 px-4 pb-2 pt-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-content-muted" aria-hidden="true" />
+              <input
+                type="search"
+                value={mobileSearch}
+                onChange={(event) => setMobileSearch(event.target.value)}
+                placeholder="Buscar canción o cantante"
+                aria-label="Buscar canción o cantante"
+                className="h-10 w-full rounded-xl border-0 bg-[#E6E9EF] pl-9 pr-3 text-[16px] text-content outline-none placeholder:text-content-muted focus:ring-2 focus:ring-action/30 dark:bg-white/10"
+              />
             </div>
+            <div className="mt-2.5 flex items-center gap-2">
+              <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Filtrar canciones">
+                {[
+                  { value: 'todas', label: 'Todas' },
+                  { value: 'activas', label: 'Activas' },
+                  { value: 'sin_chordpro', label: `Sin ChordPro${cancionesPendientesChordpro.length ? ` · ${cancionesPendientesChordpro.length}` : ''}` },
+                ].map((option) => {
+                  const active = mobileFilter === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setMobileFilter(option.value)}
+                      className={`ui-no-press inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] !font-semibold transition-colors ${active ? 'bg-content text-background' : 'bg-white text-content dark:bg-[#1C1C1E]'}`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="shrink-0 text-[13px] tabular-nums text-content-muted">
+                {mobileSongs.length === canciones.length ? canciones.length : `${mobileSongs.length} de ${canciones.length}`}
+              </span>
+            </div>
+          </div>
 
-            <div className="admin-mobile-song-list min-h-0 flex-1 space-y-2.5 overflow-y-auto bg-background/70 p-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
-              {mobileSongs.map((song) => {
-                const estado = String(song?.estado || 'Sin estado').trim() || 'Sin estado';
-                const isArchived = normalizeSearchText(estado) === 'archivada';
-                const resourceCount = getSongResourceCount(song);
-                const metadataItems = [
-                  song?.tonalidad ? `Tono ${song.tonalidad}` : '',
-                  song?.bpm ? `${song.bpm} BPM` : '',
-                  song?.categoria || '',
-                ].filter(Boolean);
+          <div className="admin-mobile-song-list min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+7rem)] pt-1">
+            {mobileSongs.length > 0 ? (
+              <div className="divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E]">
+                {mobileSongs.map((song) => {
+                  const estado = String(song?.estado || '').trim();
+                  const isArchived = normalizeSearchText(estado) === 'archivada';
+                  const hasChordPro = hasMeaningfulChordProContent(song?.chordpro);
+                  const details = [
+                    song?.cantante || 'Sin cantante',
+                    song?.tonalidad || '',
+                    song?.bpm ? `${song.bpm} BPM` : '',
+                  ].filter(Boolean).join(' · ');
 
-                return (
-                  <article key={song.id} className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
-                    <div className="flex items-start gap-3">
-                      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
+                  return (
+                    <button
+                      key={song.id}
+                      type="button"
+                      onClick={() => abrirWizardEditarCancion(song)}
+                      aria-label={`Editar ${song?.titulo || 'canción'}`}
+                      className="ui-no-press flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-black/[0.04] dark:active:bg-white/[0.06]"
+                    >
+                      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] ${isArchived ? 'bg-black/[0.05] text-content-muted dark:bg-white/10' : 'bg-action/10 text-action'}`}>
                         <Music2 className="h-5 w-5" aria-hidden="true" />
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <h2 className="truncate text-base font-bold text-content">{song?.titulo || 'Sin título'}</h2>
-                            <p className="mt-0.5 truncate text-sm text-content-muted">{song?.cantante || 'Sin cantante'}</p>
-                          </div>
-                          <span className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.08em] ${isArchived ? 'bg-content-muted/10 text-content-muted' : 'bg-emerald-500/10 text-emerald-500'}`}>
-                            {estado}
-                          </span>
-                        </div>
-
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {metadataItems.length > 0 ? metadataItems.map((item) => (
-                            <span key={`${song.id}-${item}`} className="rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-semibold text-content-muted">
-                              {item}
-                            </span>
-                          )) : (
-                            <span className="text-xs text-content-muted">Sin datos musicales</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-content">{resourceCount}/6 recursos</p>
-                        <p className={`mt-0.5 text-[11px] ${hasMeaningfulChordProContent(song?.chordpro) ? 'text-emerald-500' : 'text-amber-500'}`}>
-                          {hasMeaningfulChordProContent(song?.chordpro) ? 'ChordPro listo' : 'Falta ChordPro'}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => abrirWizardEditarCancion(song)}
-                        className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand/90"
-                        aria-label={`Editar ${song?.titulo || 'canción'}`}
-                      >
-                        <PencilLine className="h-4 w-4" />
-                        Editar
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-
-              {mobileSongs.length === 0 && (
-                <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-surface px-6 text-center">
-                  <Music2 className="h-8 w-8 text-content-muted" />
-                  <p className="mt-3 font-bold text-content">No encontramos canciones</p>
-                  <p className="mt-1 text-sm text-content-muted">Cambia el filtro o crea una nueva.</p>
-                  <button
-                    type="button"
-                    onClick={abrirWizardNuevaCancion}
-                    className="mt-4 inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Nueva canción
-                  </button>
-                </div>
-              )}
-            </div>
-          </section>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block truncate text-[15px] !font-semibold ${isArchived ? 'text-content-muted' : 'text-content'}`}>{song?.titulo || 'Sin título'}</span>
+                        <span className="mt-px block truncate text-[13px] !font-normal text-content-muted">{details}</span>
+                      </span>
+                      {isArchived ? (
+                        <span className="shrink-0 text-[12px] !font-normal text-content-muted">Archivada</span>
+                      ) : !hasChordPro ? (
+                        <span className="shrink-0 text-[12px] !font-semibold text-amber-600 dark:text-amber-400">Sin ChordPro</span>
+                      ) : null}
+                      <ChevronRight className="h-4 w-4 shrink-0 text-content-muted/50" aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center px-6 py-16 text-center">
+                <p className="text-[17px] font-bold text-content">No hay canciones</p>
+                <p className="mt-1 text-[14px] text-content-muted">Prueba otra búsqueda o cambia el filtro.</p>
+                <button
+                  type="button"
+                  onClick={abrirWizardNuevaCancion}
+                  className="ui-no-press mt-4 inline-flex h-10 items-center gap-1.5 rounded-full bg-action px-4 text-[15px] !font-semibold text-white"
+                >
+                  <Plus className="h-4 w-4" strokeWidth={2.4} />
+                  Nueva canción
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-2 md:px-3 xl:px-4">
-          <section className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden rounded-[1.05rem] border border-border/90 bg-surface/95 shadow-[0_18px_38px_-24px_rgba(15,23,42,0.28)]">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-8 pb-4 pt-3">
+          <section className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E]">
             <div ref={tableScrollRef} className="admin-table-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-background/90 pb-[calc(env(safe-area-inset-bottom)+2.45rem)]">
               <table className="relative w-max min-w-full border-separate border-spacing-0 bg-surface text-left">
                 <thead className="admin-table-head">
@@ -3553,6 +3572,7 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
                     <th className="admin-head-cell px-4 py-3 text-center min-w-[8rem]">Secuencias</th>
                     <th className="admin-head-cell px-4 py-3 text-center min-w-[9rem]">Live Director</th>
                     <th className="admin-head-cell px-4 py-3 text-center min-w-[17rem]">ChordPro</th>
+                    {isAdmin && <th className="admin-head-cell px-4 py-3 text-center min-w-[6rem]">Borrar</th>}
                   </tr>
                 </thead>
                 <tbody className="text-sm">
@@ -3629,6 +3649,21 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
                         </div>
                       </td>
                       <td className="p-0.5 align-middle">{renderizarCeldaArchivo(cancion, 'chordpro')}</td>
+                      {isAdmin && (
+                        <td className="p-0.5 align-middle">
+                          <div className="flex h-full items-center justify-center px-2 py-1.5">
+                            <button
+                              type="button"
+                              onClick={() => abrirBorrarCancion(cancion)}
+                              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg text-content-muted transition-colors hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
+                              aria-label={`Borrar ${cancion?.titulo || 'canción'}`}
+                              title="Borrar canción"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -3705,7 +3740,7 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
         >
           <div
             ref={songWizardDialogRef}
-            className="flex w-full flex-col overflow-hidden rounded-t-[1.65rem] border border-border bg-surface shadow-2xl sm:max-w-3xl sm:rounded-[1.65rem]"
+            className="relative flex w-full flex-col overflow-hidden rounded-t-[1.65rem] border border-border bg-surface shadow-2xl sm:max-w-3xl sm:rounded-[1.65rem]"
             style={{ maxHeight: 'min(52rem, calc(var(--app-modal-viewport-height, 100dvh) - 0.75rem))' }}
             role="dialog"
             aria-modal="true"
@@ -3966,11 +4001,26 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
                       <span className="text-xs font-black uppercase tracking-[0.14em] text-content-muted">Tema</span>
                       <input
                         type="text"
+                        list="admin-song-theme-options"
                         value={songWizardDraft.tema}
                         onChange={(event) => actualizarSongWizardDraft('tema', event.target.value)}
-                        placeholder="Ej. Gratitud"
+                        placeholder="Gratitud / Gracia"
                         className="mt-2 h-12 w-full rounded-xl border border-border bg-surface px-4 text-base text-content outline-none placeholder:text-content-muted focus:border-brand focus:ring-2 focus:ring-brand/20"
                       />
+                      <datalist id="admin-song-theme-options">
+                        {[...new Set(canciones.flatMap((song) => splitThemes(song.tema)))].sort((a, b) => a.localeCompare(b, 'es')).map((tema) => <option key={tema} value={tema} />)}
+                      </datalist>
+                    </label>
+                    <label className="col-span-full block">
+                      <span className="text-xs font-black uppercase tracking-[0.14em] text-content-muted">Pasajes relacionados</span>
+                      <input
+                        type="text"
+                        value={songWizardDraft.referencias}
+                        onChange={(event) => actualizarSongWizardDraft('referencias', event.target.value)}
+                        placeholder="Salmo 23; Romanos 8:35-39"
+                        className="mt-2 h-12 w-full rounded-xl border border-border bg-surface px-4 text-base text-content outline-none placeholder:text-content-muted focus:border-brand focus:ring-2 focus:ring-brand/20"
+                      />
+                      <span className="mt-1 block text-xs text-content-muted">Separa los pasajes con punto y coma. Puedes incluir paráfrasis y alusiones.</span>
                     </label>
                     <label className="block">
                       <span className="text-xs font-black uppercase tracking-[0.14em] text-content-muted">Estado</span>
@@ -4065,6 +4115,18 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
 
             <div className="shrink-0 border-t border-border bg-surface/95 px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-xl sm:px-6 sm:pb-4">
               <div className="flex items-center gap-2 sm:justify-end">
+                {isAdmin && songWizardMode === 'edit' && songWizardSongId && (
+                  <button
+                    type="button"
+                    onClick={() => { setDeleteSongError(''); setDeleteSongText(''); setDeleteSongStep(1); }}
+                    disabled={songWizardSaving}
+                    className="mr-auto inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold text-red-600 transition-colors hover:bg-red-500/10 disabled:opacity-50 dark:text-red-400"
+                    aria-label="Borrar canción"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span className="hidden sm:inline">Borrar</span>
+                  </button>
+                )}
                 {songWizardStep > 0 ? (
                   <button
                     type="button"
@@ -4114,6 +4176,76 @@ export default function AdminRepertorio({ libraryScope = 'general', isAdmin = fa
                 </button>
               </div>
             </div>
+
+            {deleteSongStep > 0 && (
+              <div className="absolute inset-0 z-20 flex items-center justify-center bg-surface/80 p-4 backdrop-blur-md" role="alertdialog" aria-modal="true" aria-labelledby="admin-delete-song-title">
+                <div className="w-full max-w-sm rounded-[1.4rem] border border-border bg-surface p-5 shadow-2xl">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-500/12 text-red-600 dark:text-red-400">
+                    <Trash2 className="h-6 w-6" />
+                  </div>
+                  <h3 id="admin-delete-song-title" className="mt-3 text-center text-lg font-black text-content">
+                    {deleteSongStep === 1 ? '¿Borrar esta canción?' : 'Confirma el borrado'}
+                  </h3>
+                  <p className="mt-1 text-center text-sm font-semibold text-content">«{songWizardDraft.titulo || 'Sin título'}»</p>
+                  {deleteSongStep === 1 ? (
+                    <p className="mt-2 text-center text-sm text-content-muted">
+                      Se quita del repertorio para siempre y no se puede deshacer. Úsalo solo para canciones creadas por error.
+                    </p>
+                  ) : (
+                    <>
+                      <label htmlFor="admin-delete-song-word" className="mt-3 block text-center text-sm text-content-muted">
+                        Escribe <span className="font-black text-red-600 dark:text-red-400">BORRAR</span> para confirmar.
+                      </label>
+                      <input
+                        id="admin-delete-song-word"
+                        type="text"
+                        autoFocus
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        value={deleteSongText}
+                        onChange={(event) => { setDeleteSongText(event.target.value); setDeleteSongError(''); }}
+                        onKeyDown={(event) => { if (event.key === 'Enter') borrarCancionDefinitivo(); }}
+                        className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-center text-base font-bold tracking-[0.2em] text-content outline-none focus:border-red-500"
+                        placeholder="BORRAR"
+                      />
+                    </>
+                  )}
+                  {deleteSongError && (
+                    <p className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-center text-sm font-semibold text-red-600 dark:text-red-400" role="alert">{deleteSongError}</p>
+                  )}
+                  <div className="mt-4 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={cerrarBorrarCancion}
+                      disabled={deleteSongBusy}
+                      className="inline-flex min-h-[46px] flex-1 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-bold text-content transition-colors hover:bg-surface disabled:opacity-50"
+                    >
+                      Cancelar
+                    </button>
+                    {deleteSongStep === 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteSongStep(2)}
+                        className="inline-flex min-h-[46px] flex-1 items-center justify-center rounded-xl bg-red-600 px-4 text-sm font-black text-white transition-colors hover:bg-red-700"
+                      >
+                        Sí, continuar
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={borrarCancionDefinitivo}
+                        disabled={!deleteSongWordReady || deleteSongBusy}
+                        className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-black text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {deleteSongBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                        Borrar canción
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
