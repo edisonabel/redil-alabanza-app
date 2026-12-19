@@ -5,6 +5,8 @@ import PdfProgressDialog from './PdfProgressDialog';
 import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock3, ExternalLink, FileText, GripVertical, ListMusic, Loader2, Mic2, Play, Plus, Printer, RadioReceiver, Share2, X, Zap } from 'lucide-react';
 import ModoEnsayoCompacto from './ModoEnsayoCompacto.jsx';
 import { useEventKeys } from '../../hooks/useEventKeys';
+import { fetchRehearsalSongMaps, useRehearsalSongMaps } from '../../hooks/useRehearsalSongMaps.js';
+import { buildSongMapChordPro, resolveSongMap } from '../../utils/rehearsalSongMap.js';
 import { useChordSpelling } from '../../hooks/useChordSpelling';
 import { spellChord } from '../../utils/chordSpelling';
 import { withEventMp3 } from '../../utils/liveDirectorEventKey';
@@ -687,6 +689,8 @@ export default function EnsayoHub({
   const rehearsalEventId = String(eventMeta?.id || '').trim();
   // Tono de cada canción en este evento: el que suena es el que se anuncia en la lista.
   const { eventKeys, refreshEventKeys, announceEventKey } = useEventKeys(rehearsalEventId);
+  // Mapa de cada canción en esta setlist: secciones, tono por sección y acorde de paso.
+  const { songMaps, canEditSongMaps, saveSongMap } = useRehearsalSongMaps(String(playlistId || ''));
   const [chordSpelling] = useChordSpelling();
 
   const initialSong = useMemo(() => (
@@ -1438,6 +1442,17 @@ export default function EnsayoHub({
         }));
       }
 
+      // El mapa de la setlist manda sobre el arreglo del Live Director. Sin conexión vale el último que se vio.
+      const printMaps = playlistId
+        ? await fetchRehearsalSongMaps(String(playlistId)).then((result) => result.maps || {}).catch(() => songMaps)
+        : {};
+      const arrangedChordPro = (song, songId) => {
+        const entries = resolveSongMap(printMaps[songId.toLowerCase()]?.entries, song?.sections || []);
+        return entries
+          ? buildSongMapChordPro(song.sections, entries, song?.originalKey || song?.key || '')
+          : applyChordProEventArrangement(song?.chordpro || '', song?.sectionMarkers || [], eventArrangements.get(songId));
+      };
+
       const subtitle = [serviceDate, serviceHour].filter(Boolean).join(' · ');
       const fileName = `${buildSafePdfFileName(displayContextTitle)} - setlist V2.pdf`;
       payload = {
@@ -1472,11 +1487,7 @@ export default function EnsayoHub({
             title: song?.title || `Cancion ${index + 1}`,
             artist: song?.artist || '',
             chordProText: transposeChordProText(
-              applyChordProEventArrangement(
-                song?.chordpro || '',
-                song?.sectionMarkers || [],
-                eventArrangements.get(songId),
-              ),
+              arrangedChordPro(song, songId),
               transpositionSteps,
             ),
             metadata: {
@@ -1733,6 +1744,9 @@ export default function EnsayoHub({
           };
         })}
         onOpenSetlistSong={openSetlistSongAt}
+        songMap={songMaps[String(cancionActiva?.id || '').toLowerCase()]?.entries || null}
+        canEditSongMap={canEditSongMaps}
+        onSaveSongMap={(entries) => saveSongMap(cancionActiva.id, entries)}
       />
     );
   }

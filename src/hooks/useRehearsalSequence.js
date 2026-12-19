@@ -101,6 +101,9 @@ export function useRehearsalSequence({
   bpm = 0,
   isSeeking = false,
   onJump,
+  // Song map of this setlist: its order in markers (null = the original order).
+  // Left out, the event's Live Director arrangement applies.
+  songMapEntries = undefined,
 }) {
   const songId = String(song?.id || '');
   const baseSession = useMemo(() => (enabled ? readSongSequenceSession(song) : null), [enabled, song]);
@@ -353,12 +356,16 @@ export function useRehearsalSequence({
     return () => { cancelled = true; };
   }, [enabled, eventId, songId]);
   const arrangedTimeline = useMemo(() => {
+    if (songMapEntries !== undefined) {
+      if (!songMapEntries || timeline.length === 0) return null;
+      try { return resolveArrangement(timeline, songMapEntries); } catch { return null; }
+    }
     if (!arrangementEntries || timeline.length === 0) return null;
     // Entries for «Baja intensidad»/«Hits» saved as sections are dropped when the previous section covers them.
     const repaired = repairArrangementWithoutInstructions(timeline, arrangementEntries, session?.instructionMarkers, sectionOffset);
     if (!repaired) return null;
     try { return resolveArrangement(timeline, repaired); } catch { return null; }
-  }, [arrangementEntries, timeline, session?.instructionMarkers, sectionOffset]);
+  }, [arrangementEntries, songMapEntries, timeline, session?.instructionMarkers, sectionOffset]);
   const arrangementCursor = useRef(0);
   const arrangementManualNavigation = useRef(false);
   arrangementManualNavigation.current = Boolean(sectionJump.armed || sectionJump.repeat);
@@ -367,7 +374,7 @@ export function useRehearsalSequence({
   const arrangementEndsEarly = Boolean(lastArranged && lastSource && lastArranged.endTime < lastSource.endTime - 0.05);
   const arrangement = useLiveDirectorArrangement({
     enabled: engineReady && Boolean(arrangedTimeline),
-    resetKey: `${songId}:${sectionStartsKey}:${(arrangementEntries || []).map((entry) => entry.id).join('|')}`,
+    resetKey: `${songId}:${sectionStartsKey}:${(songMapEntries || arrangementEntries || []).map((entry) => entry.id).join('|')}`,
     sections: arrangedTimeline || NO_SECTIONS,
     playing: Boolean(engine?.isPlaying),
     ready: engineReady,
@@ -383,9 +390,24 @@ export function useRehearsalSequence({
     scheduleEnd: arrangementEndsEarly ? engine?.scheduleSectionEnd : undefined,
     followSeeks: true,
   });
+  const arrangementRef = useRef(arrangement);
+  arrangementRef.current = arrangement;
+  // The map starts later in the song (its first section was removed): playing
+  // from the top goes straight to the first section of the map.
+  const mapStart = Array.isArray(songMapEntries) && arrangedTimeline?.length ? arrangedTimeline[0].startTime : null;
+  const enginePlaying = Boolean(engine?.isPlaying);
+  useEffect(() => {
+    if (mapStart === null || !engineReady || !enginePlaying || isSeeking || arrangementCursor.current !== 0) return;
+    if (!(mapStart > (timeline[0]?.startTime ?? 0) + 0.05) || !((engine?.getCurrentTimeSnapshot?.() ?? 0) < mapStart - 0.1)) return;
+    void Promise.resolve(onJump?.(mapStart)).catch(() => {});
+    // Only when playback starts; a later seek is followed by the arrangement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enginePlaying, engineReady, mapStart]);
   /** Repeat this section: null | 'once' | 'hold'. */
   const repeatMode = sectionJump.repeat?.mode || null;
   const startRepeat = useCallback((mode) => sectionJumpRef.current.startRepeat(mode), []);
+  /** The occurrence that is about to sound (a repeated chorus shares its time with the first). */
+  const focusArrangement = useCallback((id) => arrangementRef.current.focus(id), []);
   const cancelNavigation = useCallback(() => {
     const navigation = sectionJumpRef.current;
     if (navigation.armed || navigation.repeat) navigation.cancel();
@@ -443,12 +465,19 @@ export function useRehearsalSequence({
     const plan = sectionJumpRef.current?.getCuePlan?.(time);
     if (plan && /^(jump|repeat):/.test(plan.id)) return plan;
     const cue = (entry) => entry.cueName || entry.name;
+    if (songMapEntries && arrangedTimeline) {
+      const position = arrangementCursor.current;
+      const current = arrangedTimeline[position];
+      const following = arrangedTimeline[position + 1];
+      if (position === 0 && current && time < current.startTime) return { id: `entry:${current.id}`, boundary: current.startTime, name: cue(current), countIn: true };
+      return current && following && current.endTime > time ? { id: `next:${following.id}`, boundary: current.endTime, name: cue(following), countIn: true } : null;
+    }
     const first = timeline[0];
     if (first && time < first.startTime) return { id: `entry:${first.id}`, boundary: first.startTime, name: cue(first), countIn: true };
     const index = timeline.reduce((found, entry, i) => (entry.startTime <= time ? i : found), -1);
     const next = timeline[index + 1];
     return next && next.startTime > time ? { id: `next:${next.id}`, boundary: next.startTime, name: cue(next), countIn: true } : null;
-  }, [timeline]);
+  }, [arrangedTimeline, songMapEntries, timeline]);
   useLiveDirectorDynamicGuide({
     wanted: digitalGuideWanted,
     ready: engineReady,
@@ -517,6 +546,9 @@ export function useRehearsalSequence({
     sectionJump,
     arrangedSections: arrangedTimeline,
     arrangementNotice: arrangement.notice,
+    arrangementIndex: arrangement.index,
+    eventArrangementEntries: arrangementEntries,
+    focusArrangement,
     repeatMode,
     startRepeat,
     cancelNavigation,
