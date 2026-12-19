@@ -121,18 +121,19 @@ export const insertSongMapEntry = (entries, afterIndex, source) => {
   return tidy(withUniqueIds(next));
 };
 
-/** Cambia el tono de una sección, sola o desde ahí hasta el final. */
+/** Cambia el tono de una sección, sola o de ahí en adelante (hasta la siguiente que ya cambiaba de tono). */
 export const setSongMapKey = (entries, index, { semitones, toEnd = false, passing } = {}) => {
   const current = entries[index];
   if (!current) return entries;
   const steps = normalizeSteps(semitones ?? current.semitones);
+  const nextChange = entries.findIndex((entry, position) => position > index && entry.semitones !== current.semitones);
   return tidy(entries.map((entry, position) => {
     if (position === index) return { ...entry, semitones: steps, passing: passing ?? (entry.passing === 'none' ? DEFAULT_PASSING : entry.passing) };
-    return toEnd && position > index ? { ...entry, semitones: steps } : entry;
+    return toEnd && position > index && (nextChange < 0 || position < nextChange) ? { ...entry, semitones: steps } : entry;
   }));
 };
 
-/** «Solo esta sección» ↔ «Hasta el final» sin volver a elegir el tono. */
+/** «Solo esta sección» ↔ «De aquí en adelante» sin volver a elegir el tono. */
 export const setSongMapScope = (entries, index, toEnd) => {
   const { semitones } = entries[index];
   const before = entries[index - 1]?.semitones || 0;
@@ -149,10 +150,9 @@ export const setSongMapPassing = (entries, index, passing) => tidy(entries.map((
   position === index && PASSING_IDS.has(passing) ? { ...entry, passing } : entry
 )));
 
-/** ¿El cambio de tono de esta sección sigue hasta el final? */
+/** ¿El tono de esta sección sigue en la siguiente? Es lo normal: solo no, cuando la siguiente ya tiene otro. */
 export const songMapToEnd = (entries, index) => (
-  entries[index].semitones !== (entries[index - 1]?.semitones || 0)
-  && entries.slice(index).every((entry) => entry.semitones === entries[index].semitones)
+  !entries[index + 1] || entries[index + 1].semitones === entries[index].semitones
 );
 
 const sameOrder = (left, right) => left.length === right.length

@@ -4999,7 +4999,9 @@ export default function ModoEnsayoCompacto({
                   sectionRefs.current[sectionIndex] = node;
                 }}
                 open={!isCollapsed}
-                className={`ensayo-section-block relative inline-block w-full break-inside-avoid-column self-start overflow-visible rounded-[1.15rem] px-3 pb-3 pt-2.5 transition-all ${sectionIndex === 0 ? 'mt-1 mb-2 xl:mb-3' : 'mb-2 xl:mb-3'
+                // align-top: Safari places the baseline of a two-column section as if it were
+                // one column, and would leave that height empty below it.
+                className={`ensayo-section-block relative inline-block w-full align-top break-inside-avoid-column self-start overflow-visible rounded-[1.15rem] px-3 pb-3 pt-2.5 transition-all ${sectionIndex === 0 ? 'mt-1 mb-2 xl:mb-3' : 'mb-2 xl:mb-3'
                   } duration-500 ${isDimmedSection ? 'opacity-40' : 'opacity-100'}`}
                 style={isEditingMap ? {
                   boxShadow: `inset 0 0 0 1.5px ${toRgba(visual.rgb, 0.45)}`,
@@ -5228,9 +5230,11 @@ export default function ModoEnsayoCompacto({
           chordsAt={(semitones, passing) => passingChordsIn(currentSongDisplayKey, semitones, passing).map(formatChordAccidentals)}
           toEnd={songMapSheet.toEnd ?? songMapToEnd(songMapDraft, songMapSheet.index)}
           hasAudio={hasAudio}
-          onKey={(semitones) => setSongMapDraft(setSongMapKey(songMapDraft, songMapSheet.index, {
-            semitones, toEnd: songMapSheet.toEnd ?? songMapToEnd(songMapDraft, songMapSheet.index),
-          }))}
+          onKey={(semitones) => {
+            const toEnd = songMapSheet.toEnd ?? songMapToEnd(songMapDraft, songMapSheet.index);
+            setSongMapSheet({ ...songMapSheet, toEnd });
+            setSongMapDraft(setSongMapKey(songMapDraft, songMapSheet.index, { semitones, toEnd }));
+          }}
           onScope={(toEnd) => {
             setSongMapSheet({ ...songMapSheet, toEnd });
             setSongMapDraft(setSongMapScope(songMapDraft, songMapSheet.index, toEnd));
