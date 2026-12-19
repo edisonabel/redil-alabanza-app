@@ -2,6 +2,7 @@ import { parseChordProSemantic } from './parseChordProSemantic';
 import { resolveSongSheetSemanticBlocks } from './resolveSongSheetSemanticBlocks';
 import type { ArrangementEntry } from './liveDirectorArrangement';
 import { alignMarkersToSheetSections } from './sheetSectionAlignment';
+import { buildSongMapChordPro, resolveSongMap } from './rehearsalSongMap.js';
 
 type SectionMarker = {
   id?: string;
@@ -95,4 +96,15 @@ export function applyChordProEventArrangement(
     const lines = (block.lines || []).map(serializeLine);
     return [`[${title}]`, ...lines].join('\n');
   }).join('\n\n');
+}
+
+/** The setlist's song map (sections, key of each one and passing chords) on a raw ChordPro text. */
+export function applyChordProSongMap(chordProText: string, entries: unknown[] | null | undefined, songKey = '') {
+  const source = String(chordProText || '');
+  if (!source.trim() || !entries?.length) return source;
+  const sections = resolveSongSheetSemanticBlocks(parseChordProSemantic(source), { mode: 'complete' })
+    .filter((block) => block.semanticNodeType === 'section' || block.semanticNodeType === 'reference')
+    .map((block) => ({ name: String(block.fullTitle || 'Sección').trim(), lines: (block.lines || []).map(serializeLine) }));
+  const resolved = resolveSongMap(entries as never[], sections as never[]);
+  return resolved ? buildSongMapChordPro(sections as never[], resolved as never[], songKey) : source;
 }

@@ -129,6 +129,8 @@
     "test:live-producer-cancel": "node scripts/test-audio-producer-stale-head-cancellation.mjs",
     "test:event-deletion": "node scripts/test-event-deletion.mjs",
     "test:tutorial-video-keys": "node scripts/test-tutorial-video-keys.mjs",
+    "test:rehearsal-song-map": "node scripts/test-rehearsal-song-map.mjs",
+    "test:section-fit": "node scripts/test-section-fit.mjs",
     "test:untimed-sections": "node scripts/test-untimed-sections.mjs",
     "test:live-terminal-section": "node scripts/test-live-director-terminal-section.mjs",
     "test:live-terminal-section-ui": "node scripts/test-live-director-terminal-section-browser.mjs",

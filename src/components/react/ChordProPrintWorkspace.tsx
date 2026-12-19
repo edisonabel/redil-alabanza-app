@@ -14,7 +14,8 @@ import { buildProPresenterText, type ProPresenterLinesPerSlide } from '../../uti
 import { buildChordProPdfFileName } from '../../lib/chordproPdfPayload';
 import { createChordProPdfBrowserToken } from '../../lib/chordproPdfBrowserStore';
 import { fetchEventArrangement } from '../../utils/liveDirectorEventArrangement';
-import { applyChordProEventArrangement } from '../../utils/applyChordProEventArrangement';
+import { applyChordProEventArrangement, applyChordProSongMap } from '../../utils/applyChordProEventArrangement';
+import { fetchRehearsalSongMaps } from '../../hooks/useRehearsalSongMaps.js';
 import { supabase } from '../../lib/supabase.js';
 import {
   buildChordProPersonalPreferencesRow,
@@ -83,6 +84,7 @@ type ChordProPrintWorkspaceProps = {
   initialCapo?: string | number | null;
   initialSectionMarkers?: Array<Record<string, unknown>>;
   eventId?: string;
+  playlistId?: string;
   songId?: string;
   userId?: string;
   initialPersonalPreferences?: Record<string, unknown>;
@@ -248,6 +250,7 @@ export default function ChordProPrintWorkspace({
   initialCapo = null,
   initialSectionMarkers = [],
   eventId = '',
+  playlistId = '',
   songId = '',
   userId = '',
   initialPersonalPreferences,
@@ -255,15 +258,22 @@ export default function ChordProPrintWorkspace({
   personalPreferencesLoadedFromRemote = false,
 }: ChordProPrintWorkspaceProps) {
   const [eventArrangement, setEventArrangement] = useState<import('../../utils/liveDirectorArrangement').ArrangementEntry[] | null>(null);
-  const [eventArrangementState, setEventArrangementState] = useState<'idle' | 'loading' | 'ready' | 'error'>(eventId ? 'loading' : 'idle');
+  const [eventArrangementState, setEventArrangementState] = useState<'idle' | 'loading' | 'ready' | 'error'>(eventId || playlistId ? 'loading' : 'idle');
   const [eventArrangementError, setEventArrangementError] = useState('');
+  // The setlist's own map wins over the Live Director arrangement.
+  const [songMapEntries, setSongMapEntries] = useState<unknown[] | null>(null);
   useEffect(() => {
-    if (!eventId) return;
+    if (!eventId && !playlistId) return;
     let cancelled = false;
     setEventArrangementState('loading');
-    void fetchEventArrangement(eventId, songId)
-      .then((result) => {
+    void Promise.all([
+      eventId ? fetchEventArrangement(eventId, songId) : null,
+      playlistId ? fetchRehearsalSongMaps(playlistId) : null,
+    ])
+      .then(([result, maps]) => {
         if (cancelled) return;
+        setSongMapEntries(maps?.maps?.[songId.toLowerCase()]?.entries || null);
+        if (!result) { setEventArrangement(null); setEventArrangementState('ready'); return; }
         // An outdated arrangement (the song's sections changed since) prints in the original order.
         const current = result.arrangement?.entries && result.arrangement.sourceSignature === result.sourceSignature;
         setEventArrangement(current ? result.arrangement!.entries : null);
@@ -275,12 +285,14 @@ export default function ChordProPrintWorkspace({
         setEventArrangementState('error');
       });
     return () => { cancelled = true; };
-  }, [eventId, songId]);
+  }, [eventId, playlistId, songId]);
   const eventChordProText = useMemo(() => (
-    eventArrangementState === 'ready'
-      ? applyChordProEventArrangement(initialChordProText, initialSectionMarkers, eventArrangement)
-      : initialChordProText
-  ), [eventArrangement, eventArrangementState, initialChordProText, initialSectionMarkers]);
+    eventArrangementState !== 'ready'
+      ? initialChordProText
+      : songMapEntries
+        ? applyChordProSongMap(initialChordProText, songMapEntries, String(initialMetadata?.tone || ''))
+        : applyChordProEventArrangement(initialChordProText, initialSectionMarkers, eventArrangement)
+  ), [eventArrangement, eventArrangementState, initialChordProText, initialMetadata?.tone, initialSectionMarkers, songMapEntries]);
   const pdfEngine = useMemo(() => readRequestedPdfEngine(), []);
   const printProfile: SongSheetPrintProfile = pdfEngine === 'v2' ? 'v2-optimized' : 'classic';
   const explicitOriginalTone = normalizeNote(initialMetadata?.tone);
@@ -542,7 +554,7 @@ export default function ChordProPrintWorkspace({
 
   const handlePrint = async () => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    if (eventId && eventArrangementState === 'loading') return;
+    if (eventArrangementState === 'loading') return;
 
     const payload = {
       chordProText: transposedChordProText,
@@ -668,7 +680,7 @@ export default function ChordProPrintWorkspace({
 
   const handleExportProPresenterText = () => {
     if (typeof window === 'undefined') return;
-    if (eventId && eventArrangementState === 'loading') return;
+    if (eventArrangementState === 'loading') return;
     const text = buildProPresenterText(
       parseChordProSemantic(transposedChordProText),
       proPresenterLinesPerSlide,
@@ -906,12 +918,12 @@ export default function ChordProPrintWorkspace({
         </section>
 
         <section className="space-y-2">
-          {eventId && eventArrangementState === 'loading' && (
+          {eventArrangementState === 'loading' && (
             <p className="px-4 text-center text-[13px] text-content-muted" aria-live="polite">
-              Cargando el orden de secciones de este evento…
+              Cargando el orden de las secciones…
             </p>
           )}
-          {eventId && eventArrangementState === 'error' && (
+          {eventArrangementState === 'error' && (
             <p className="px-4 text-[13px] leading-5 text-[#B45309] dark:text-amber-300" role="alert">
               {eventArrangementError} Se imprime en el orden original de la canción.
             </p>
@@ -919,7 +931,7 @@ export default function ChordProPrintWorkspace({
           <button
             type="button"
             onClick={handlePrint}
-            disabled={isGeneratingPdf || Boolean(eventId && eventArrangementState === 'loading')}
+            disabled={isGeneratingPdf || eventArrangementState === 'loading'}
             className={[
               'ui-no-press inline-flex h-12 w-full items-center justify-center rounded-xl bg-action text-[17px] !font-semibold text-white transition-opacity disabled:opacity-60',
               isGeneratingPdf ? 'cursor-wait' : '',
@@ -943,7 +955,7 @@ export default function ChordProPrintWorkspace({
             <button
               type="button"
               onClick={handleExportProPresenterText}
-              disabled={Boolean(eventId && eventArrangementState === 'loading')}
+              disabled={eventArrangementState === 'loading'}
               className="ui-no-press flex min-h-[48px] w-full items-center px-4 text-left text-[16px] !font-normal text-action disabled:opacity-50"
             >
               Descargar letra (.txt)

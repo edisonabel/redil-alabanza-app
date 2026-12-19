@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { passageUrl } from '../../utils/songScripture.js';
-import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Disc3, MoreHorizontal, SkipBack, SkipForward, Headphones, LoaderCircle, Mic, Mic2, MicOff, Pause, Play, Radio, RadioReceiver, Repeat, Repeat1, SlidersHorizontal, TrendingUp, User, Volume2, VolumeX, X, PenLine, Eraser, Highlighter, Undo2, Trash2, Check } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Disc3, MoreHorizontal, SkipBack, SkipForward, Headphones, LoaderCircle, Mic, Mic2, MicOff, Pause, Play, Radio, RadioReceiver, Repeat, Repeat1, SlidersHorizontal, TrendingUp, User, Volume2, VolumeX, X, PenLine, Eraser, Highlighter, Undo2, Trash2, Check, Plus, ListMusic } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { audioSessionService } from '../../services/AudioSessionService';
 import { metronomeService } from '../../services/MetronomeEngine';
@@ -14,6 +13,7 @@ import {
   songHasRehearsalSequence,
   useRehearsalSequence,
 } from '../../hooks/useRehearsalSequence';
+import { useSectionFit } from '../../hooks/useSectionFit.js';
 import { MAX_GROUP_LEVEL, REHEARSAL_PART_MODE_HINTS, defaultChordPreviewForRoles } from '../../utils/rehearsalSequenceMix.js';
 import { isLikelyAudioSourceUrl, resolvePreferredAudioUrl } from '../../lib/audio-playback.js';
 import { buildWordGroups, parseChordProLine } from '../../utils/chordProLineUtils';
@@ -58,6 +58,30 @@ import {
 } from '../../utils/voiceLyricFollower';
 import { buildGuitarShapes, buildPianoShapes } from '../../utils/chordShapes.js';
 import { GuitarChordDiagram, PianoChordDiagram } from './ChordDiagrams.jsx';
+import { EnsayoSheet, SheetSection, SheetSegmented } from './EnsayoSheet.jsx';
+import { SongMapAddSheet, SongMapKeySheet, SongMapSectionControls, SongMapToolbar } from './SongMapEditor.jsx';
+import {
+  applySongMap,
+  buildMarkerRuns,
+  buildPassingChords,
+  buildSongMapAudioPlan,
+  defaultSongMap,
+  insertSongMapEntry,
+  isOriginalSongMap,
+  mapMarkersToSongMap,
+  removeSongMapEntry,
+  resolveSongMap,
+  setSongMapKey,
+  setSongMapPassing,
+  setSongMapScope,
+  songMapFromLiveArrangement,
+  songMapIndexForSource,
+  songMapNextChange,
+  songMapPositionAt,
+  songMapsEqual,
+  songMapToEnd,
+  SONG_MAP_LIMIT,
+} from '../../utils/rehearsalSongMap.js';
 const FONT_PRESETS = {
   normal: {
     section: 'text-[0.88rem] sm:text-[0.92rem]',
@@ -102,6 +126,8 @@ const WIDE_FONT_PRESETS = {
     lineGap: 'gap-y-2.5',
   },
 };
+// Breathing room so the section label doesn't sit flush against the header.
+const SECTION_TOP_PAD = 14;
 const STAGE_LAYOUT_KEY = 'redil:ensayo:layout';
 const CHORD_NOTATION_KEY = 'redil:ensayo:notation';
 const CHART_MODE_KEY = 'redil:ensayo:chart';
@@ -639,6 +665,8 @@ function ClickableChordToken({
     </button>
   );
 }
+const MINOR_KEY_RE = /^(?:[A-G]|Do|Re|Mi|Fa|Sol|La|Si|DO|RE|MI|FA|SOL|LA|SI)[#b\u266F\u266D]?\s*(?:m(?!aj)|menor)/;
+const SECTION_KEY_STEPS = [0, 1, 2, 3, 4, 5, 6, -5, -4, -3, -2, -1];
 const normalizeKeyToAmerican = (rawKey = '') => {
   const source = String(rawKey || '').trim();
   if (!source) return '-';
@@ -1228,53 +1256,6 @@ function ChordPreviewPopover({
     </div>
   );
 }
-// ---- Apple-style sheets: when a panel opens it takes the screen, so only
-// what you are adjusting is shown (our colors, Apple Music's structure). ----
-function EnsayoSheet({ open, title, onClose, panelRef, children, trailing = null, desktopWidth = 'md:max-w-5xl' }) {
-  useEffect(() => {
-    if (!open || typeof document === 'undefined') return undefined;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (event) => { if (event.key === 'Escape') onClose?.(); };
-    window.addEventListener('keydown', onKey);
-    return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', onKey); };
-  }, [onClose, open]);
-  if (!open || typeof document === 'undefined') return null;
-  return createPortal(
-    // Above the z-[100] shell Repertorio wraps the rehearsal in; sheets live on <body>.
-    <div className="fixed inset-0 z-[200] flex flex-col justify-end md:items-center md:justify-center md:p-8">
-      <button type="button" aria-label="Cerrar" onClick={onClose} className="absolute inset-0 cursor-default bg-black/45 backdrop-blur-[2px]" />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className={`ensayo-sheet relative mx-auto flex max-h-[94dvh] min-h-[62dvh] w-full max-w-2xl flex-col rounded-t-[1.75rem] bg-zinc-100 text-zinc-950 shadow-[0_-18px_50px_rgba(0,0,0,0.28)] dark:bg-zinc-900 dark:text-zinc-50 md:max-h-[88vh] md:min-h-0 md:rounded-[2rem] md:shadow-[0_30px_80px_rgba(0,0,0,0.35)] ${desktopWidth}`}
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-      >
-        <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-zinc-300 dark:bg-zinc-700 md:hidden" />
-        <div className="grid shrink-0 grid-cols-[2.75rem_1fr_2.75rem] items-center px-3 pb-2 pt-1.5 md:grid-cols-[3rem_1fr_6rem] md:px-6 md:pb-3 md:pt-5">
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-200/90 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-            <X className="h-4.5 w-4.5" />
-          </button>
-          <h2 className="truncate text-center text-[15px] font-bold md:text-xl">{title}</h2>
-          <div className="flex justify-end">{trailing}</div>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8 md:px-8 md:pb-10">{children}</div>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-function SheetSection({ title, note = '', children }) {
-  return (
-    <section className="mt-5 first:mt-2 md:mt-8 md:first:mt-3">
-      {title && <p className="mb-1.5 px-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-zinc-500 dark:text-zinc-400 md:mb-2.5 md:text-[13px]">{title}</p>}
-      <div className="rounded-2xl bg-white px-3 py-2.5 dark:bg-zinc-800/80 md:rounded-[1.35rem] md:px-6 md:py-5">{children}</div>
-      {note && <p className="mt-1.5 px-1 text-xs text-zinc-500 dark:text-zinc-400 md:mt-2 md:text-sm">{note}</p>}
-    </section>
-  );
-}
 // The song as it is played: one straight block per marker, in order, with a
 // thin division between them. What already sounded is filled in its color.
 function SectionStrip({ segments, currentTime, barClass = 'h-1.5', onJump = null, disabled = false }) {
@@ -1316,29 +1297,6 @@ function SectionStrip({ segments, currentTime, barClass = 'h-1.5', onJump = null
   );
 }
 
-function SheetSegmented({ options, value, onChange, label }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-zinc-200/80 p-0.5 dark:bg-zinc-950/60 md:rounded-[0.9rem] md:p-1">
-      {options.map((option) => {
-        const active = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(option.value)}
-            className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-[0.6rem] px-2 py-1.5 text-[13px] font-semibold transition-colors md:gap-1.5 md:rounded-[0.75rem] md:py-2.5 md:text-[15px] ${active ? 'bg-white text-zinc-950 shadow-sm dark:bg-zinc-700 dark:text-white' : 'text-zinc-500 dark:text-zinc-400'}`}
-          >
-            {option.icon}
-            <span className="truncate">{option.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 // Stable empty lists: a fresh `[]` default on every render re-ran the mix
 // effects in a loop when a page did not pass these props (Repertorio).
 const NO_ROLE_CODES = Object.freeze([]);
@@ -1361,6 +1319,9 @@ export default function ModoEnsayoCompacto({
   onNextSong = null,
   setlistSongs = NO_SETLIST_SONGS,
   onOpenSetlistSong = null,
+  songMap = null,
+  canEditSongMap = false,
+  onSaveSongMap = null,
 }) {
   if (!song) return null;
   const [headerHidden, setHeaderHidden] = useState(false);
@@ -1393,7 +1354,13 @@ export default function ModoEnsayoCompacto({
     atrilQuery.addEventListener?.('change', update);
     return () => { wideQuery.removeEventListener?.('change', update); atrilQuery.removeEventListener?.('change', update); };
   }, []);
-  const atrilActive = stageLayout === 'atril' && screenSize.atril;
+  // Mapa de la canción en esta setlist: mientras se edita se ve el borrador sobre la hoja.
+  const [songMapDraft, setSongMapDraft] = useState(null);
+  const [songMapSheet, setSongMapSheet] = useState(null);
+  const [songMapSaving, setSongMapSaving] = useState(false);
+  const [songMapError, setSongMapError] = useState('');
+  const isEditingMap = Boolean(songMapDraft);
+  const atrilActive = stageLayout === 'atril' && screenSize.atril && !isEditingMap;
   const wideColumnActive = !atrilActive && screenSize.wide;
   // Computers: the rest of the setlist stays on the left, one click away.
   const setlistSidebarActive = wideColumnActive && Array.isArray(setlistSongs) && setlistSongs.length > 1 && typeof onOpenSetlistSong === 'function';
@@ -1657,17 +1624,31 @@ export default function ModoEnsayoCompacto({
 
     setIsPadActive(nextActive);
   }, [activePadUrl, isPadActive, padVolume]);
+  const sourceSections = useMemo(() => (Array.isArray(currentSong?.sections) ? currentSong.sections : []), [currentSong?.sections]);
+  const savedSongMap = useMemo(() => resolveSongMap(songMap, sourceSections), [songMap, sourceSections]);
+  const songMapOutdated = Boolean(songMap?.length) && !savedSongMap;
+  const songMapEntries = songMapDraft || savedSongMap;
+  const songIsMinor = MINOR_KEY_RE.test(String(currentSong?.originalKey || currentSong?.key || '').trim());
+  const passingChordsIn = useCallback((key, semitones, passing) => (
+    buildPassingChords(key === '-' ? '' : `${transposeChordToken(key, semitones)}${songIsMinor ? 'm' : ''}`, passing)
+      .map((chord) => spellChord(chord, chordSpelling))
+  ), [chordSpelling, songIsMinor]);
   const currentSections = useMemo(() => (
-    (currentSong?.sections || []).map((section) => ({
+    applySongMap(sourceSections, songMapEntries).map((section) => ({
       ...section,
       lines: Array.isArray(section?.lines)
-        ? section.lines.map((line) => spellChordProLine(transposeChordProLine(line, displayTransposeSteps), chordSpelling))
+        ? section.lines.map((line) => spellChordProLine(transposeChordProLine(line, displayTransposeSteps + section.semitones), chordSpelling))
+        : [],
+      passingChords: section.passingToNext
+        ? passingChordsIn(capoShapeKey, section.passingToNext.semitones, section.passingToNext.passing)
         : [],
     }))
-  ), [chordSpelling, currentSong?.sections, displayTransposeSteps]);
+  ), [capoShapeKey, chordSpelling, displayTransposeSteps, passingChordsIn, songMapEntries, sourceSections]);
   const voiceLyricWords = useMemo(() => buildVoiceLyricIndex(currentSections), [currentSections]);
   const currentChordLibrary = useMemo(() => (
-    buildChordLibrary(extractChordTokensFromSections(currentSections))
+    buildChordLibrary(extractChordTokensFromSections(currentSections.map((section) => (
+      section.passingChords.length ? { ...section, lines: [...section.lines, section.passingChords.map((chord) => `[${chord}]`).join(' ')] } : section
+    ))))
   ), [currentSections]);
   const chordPreviewChosenRef = useRef(false);
   const applyDefaultChordPreview = useCallback(() => {
@@ -1728,22 +1709,26 @@ export default function ModoEnsayoCompacto({
       ...getChordPreviewPlacement(triggerNode),
     });
   }, [getChordPreviewPlacement, tapChordPreviewEnabled]);
-  const sectionMapItems = useMemo(() => {
+  const sourceSectionItems = useMemo(() => {
     const kindOccurrences = new Map();
-    return currentSections.map((section, index) => {
+    return sourceSections.map((section, index) => {
       const kind = getSectionKind(section?.name || '');
       const nextOccurrence = (kindOccurrences.get(kind) || 0) + 1;
       kindOccurrences.set(kind, nextOccurrence);
       const visual = SECTION_VISUALS[kind] || SECTION_VISUALS.default;
       return {
         index,
+        name: section?.name || `Sección ${index + 1}`,
         kind,
         occurrence: nextOccurrence,
         shortLabel: buildSectionShortLabel(section?.name || '', kind, nextOccurrence),
         rgb: visual.rgb,
       };
     });
-  }, [currentSections]);
+  }, [sourceSections]);
+  const sectionMapItems = useMemo(() => (
+    currentSections.map((section, index) => ({ ...sourceSectionItems[section.sourceIndex], index }))
+  ), [currentSections, sourceSectionItems]);
   const fontPreset = (wideColumnActive ? WIDE_FONT_PRESETS[fontScale] : FONT_PRESETS[fontScale]) || FONT_PRESETS.grande;
   const currentSongKey = String(currentSong?.id || 'demo');
   // Por canción, tipo de cifrado y tamaño de letra: si la letra se reacomoda, los trazos no caerían en su sitio.
@@ -1803,9 +1788,18 @@ export default function ModoEnsayoCompacto({
   const inkStrokeCount = Object.values(inkNotes).reduce((total, strokes) => total + (Array.isArray(strokes) ? strokes.length : 0), 0);
   const notationNeedsKey = chordNotation === 'degrees' || chordNotation === 'numbers';
   const notationKeyMissing = notationNeedsKey && (!capoShapeKey || capoShapeKey === '-');
-  const notateChord = useMemo(() => (
-    chordNotation === 'chords' ? null : (chord) => chordToNotation(chord, chordNotation, capoShapeKey)
-  ), [capoShapeKey, chordNotation]);
+  // Los grados y números de una sección en otro tono se cuentan desde ese tono.
+  const notateChordIn = useMemo(() => {
+    const byKey = new Map();
+    return (semitones = 0) => {
+      if (chordNotation === 'chords') return null;
+      if (!byKey.has(semitones)) {
+        const key = semitones && capoShapeKey !== '-' ? transposeChordToken(capoShapeKey, semitones) : capoShapeKey;
+        byKey.set(semitones, (chord) => chordToNotation(chord, chordNotation, key));
+      }
+      return byKey.get(semitones);
+    };
+  }, [capoShapeKey, chordNotation]);
   useEffect(() => {
     voiceLyricWordsRef.current = voiceLyricWords;
   }, [voiceLyricWords]);
@@ -2073,7 +2067,7 @@ export default function ModoEnsayoCompacto({
   const activeSongSectionMarkers = activePlaybackSource?.kind !== 'original' && multitrackSectionMarkers
     ? multitrackSectionMarkers
     : currentSong?.sectionMarkers;
-  const currentSongMarkers = useMemo(() => (
+  const sourceSongMarkers = useMemo(() => (
     Array.isArray(activeSongSectionMarkers)
       ? (() => {
         const mappedMarkers = activeSongSectionMarkers
@@ -2095,12 +2089,12 @@ export default function ModoEnsayoCompacto({
             sectionIndex: marker.rawSectionIndex,
             sectionOccurrence: marker.rawSectionOccurrence,
           })),
-          currentSections.map((section) => section?.name || ''),
+          sourceSections.map((section) => section?.name || ''),
         );
         mappedMarkers.forEach((marker, index) => {
           const sectionIndex = alignedIndexes[index] >= 0
             ? alignedIndexes[index]
-            : Math.min(index, Math.max(currentSections.length - 1, 0));
+            : Math.min(index, Math.max(sourceSections.length - 1, 0));
           mappedMarkers[index] = {
             ...marker,
             sectionIndex,
@@ -2110,18 +2104,35 @@ export default function ModoEnsayoCompacto({
         return repairMarkerTimeline(mappedMarkers, Math.max(0, currentSong?.duration || 0));
       })()
       : []
-  ), [activePlaybackSource?.kind, activeSongSectionMarkers, currentSections, currentSong?.duration, currentSongKey, playbackSectionOffsetSeconds]);
+  ), [activePlaybackSource?.kind, activeSongSectionMarkers, currentSong?.duration, currentSongKey, playbackSectionOffsetSeconds, sourceSections]);
+  const markerRuns = useMemo(() => buildMarkerRuns(sourceSongMarkers.map((marker) => marker.sectionIndex)), [sourceSongMarkers]);
+  const currentSongMarkers = useMemo(() => {
+    if (!songMapEntries) return sourceSongMarkers;
+    const shown = mapMarkersToSongMap(markerRuns, songMapEntries);
+    return sourceSongMarkers.map((marker, index) => ({
+      ...marker, sectionIndex: shown[index], isSkipped: songMapEntries[shown[index]]?.section !== marker.sectionIndex,
+    }));
+  }, [markerRuns, songMapEntries, sourceSongMarkers]);
   const hasAudio = isFullSequence || (typeof processedActivePlaybackUrl === 'string' && processedActivePlaybackUrl.trim() !== '');
   // ---- Full sequence (all stems on the Live Director engine) ----
-  const sequenceSections = useMemo(() => currentSongMarkers.map((marker, index) => ({
+  const sequenceSections = useMemo(() => sourceSongMarkers.map((marker, index) => ({
     id: String(marker.id || `marker-${index}`),
-    name: marker.sectionName || currentSections[marker.sectionIndex]?.name || `Sección ${index + 1}`,
+    name: marker.sectionName || sourceSections[marker.sectionIndex]?.name || `Sección ${index + 1}`,
     startTime: marker.startSec,
     // A marker's end is the next start when it has none of its own.
     endTime: Number.isFinite(marker.endSec) && marker.endSec > marker.startSec
       ? marker.endSec
-      : (currentSongMarkers[index + 1]?.startSec ?? null),
-  })), [currentSections, currentSongMarkers]);
+      : (sourceSongMarkers[index + 1]?.startSec ?? null),
+  })), [sourceSections, sourceSongMarkers]);
+  // La secuencia sigue el mapa; el mp3 original suena entero y la hoja lo acompaña.
+  const songMapAudio = useMemo(() => (
+    songMapEntries && isFullSequence ? buildSongMapAudioPlan(songMapEntries, markerRuns) : null
+  ), [isFullSequence, markerRuns, songMapEntries]);
+  const songMapPlan = songMapAudio?.plan || null;
+  const songMapSequenceEntries = useMemo(() => {
+    if (!songMapEntries) return undefined;
+    return songMapPlan ? songMapPlan.map((item) => ({ id: item.id, sectionId: sequenceSections[item.markerIndex].id })) : null;
+  }, [sequenceSections, songMapEntries, songMapPlan]);
   const sequenceJumpRef = useRef(null);
   const sequence = useRehearsalSequence({
     enabled: fullSequenceAvailable,
@@ -2130,13 +2141,14 @@ export default function ModoEnsayoCompacto({
     userId,
     userRoleCodes,
     eventKeySemitones,
-    sheetSections: currentSections,
+    sheetSections: sourceSections,
     engine: rehearsalMixEngine,
     isOriginal: !isFullSequence,
     sections: isFullSequence ? sequenceSections : [],
     bpm: currentSongBpm,
     isSeeking: isPlaybackSeekPending,
     onJump: (time) => sequenceJumpRef.current?.(time),
+    songMapEntries: songMapSequenceEntries,
   });
   const shouldUseRehearsalMixCandidate = isFullSequence
     ? sequence.engineTracks.length > 0
@@ -2206,13 +2218,27 @@ export default function ModoEnsayoCompacto({
   }, [activePlaybackUrl, currentSongKey, selectedPlaybackSourceId, shouldUseRehearsalMixCandidate]);
   const markerBySectionIndex = useMemo(() => {
     const map = new Map();
+    if (songMapEntries) {
+      songMapEntries.forEach((entry, index) => {
+        const run = markerRuns.find((item) => item.source === entry.section && item.pass === entry.pass)
+          || markerRuns.find((item) => item.source === entry.section);
+        if (!run) return;
+        const last = run.markerIndexes[run.markerIndexes.length - 1];
+        map.set(index, {
+          ...currentSongMarkers[run.markerIndexes[0]],
+          sectionIndex: index,
+          runEndSec: currentSongMarkers[last].endSec ?? currentSongMarkers[last + 1]?.startSec ?? null,
+        });
+      });
+      return map;
+    }
     currentSongMarkers.forEach((marker) => {
       if (Number.isInteger(marker.sectionIndex) && !map.has(marker.sectionIndex)) {
         map.set(marker.sectionIndex, marker);
       }
     });
     return map;
-  }, [currentSongMarkers]);
+  }, [currentSongMarkers, markerRuns, songMapEntries]);
   const fallbackTrackDuration = useMemo(() => {
     const highestMarkerPoint = currentSongMarkers.reduce((maxValue, marker) => {
       const markerEdge = Number.isFinite(marker?.endSec) ? marker.endSec : marker?.startSec;
@@ -2242,17 +2268,33 @@ export default function ModoEnsayoCompacto({
   }, [audioCurrentTime, currentSongMarkers, hasAudio, timelineDuration]);
   // Receiving LIVE: the director already announces the lyric section (kind + order, like
   // Ensayo). Follow it instead of the local markers, which may belong to the mp3 timeline.
+  // The director names sections of the original sheet: find them in this setlist's map.
+  const remoteDisplaySectionIndex = songMapEntries
+    ? songMapIndexForSource(currentSections, remoteAnnouncedSectionIndex, activeSectionManualIndex)
+    : remoteAnnouncedSectionIndex;
   const remoteSheetSectionIndex = syncRole === 'musico'
     && remotePayload?.sheetAligned === true
     && String(remotePayload.songId) === String(currentSongKey)
-    && Number.isInteger(remoteAnnouncedSectionIndex)
-    && remoteAnnouncedSectionIndex >= 0
-    && remoteAnnouncedSectionIndex < currentSections.length
-    ? remoteAnnouncedSectionIndex
+    && Number.isInteger(remoteDisplaySectionIndex)
+    && remoteDisplaySectionIndex >= 0
+    && remoteDisplaySectionIndex < currentSections.length
+    ? remoteDisplaySectionIndex
     : -1;
+  // While it plays the cursor decides (two passes of a chorus share their time); paused, the position does.
+  const arrangedSections = songMapPlan && hasAudio ? sequence.arrangedSections : null;
+  const songMapPosition = !arrangedSections
+    ? -1
+    : isPlaying || isPlaybackSeekPending
+      ? Math.min(sequence.arrangementIndex, arrangedSections.length - 1)
+      : songMapPositionAt(arrangedSections, sequence.arrangementIndex, audioCurrentTime);
+  const songMapSectionIndex = songMapPosition < 0 || (songMapPosition === 0 && audioCurrentTime < arrangedSections[0].startTime - 0.1)
+    ? -1
+    : songMapPlan[songMapPosition].mapIndex;
   const activeSectionByAudioIndex = remoteSheetSectionIndex >= 0
     ? remoteSheetSectionIndex
-    : activeMarkerIndex >= 0
+    : songMapSectionIndex >= 0
+    ? songMapSectionIndex
+    : activeMarkerIndex >= 0 && !arrangedSections
     ? (
       Number.isInteger(currentSongMarkers[activeMarkerIndex]?.sectionIndex)
         ? currentSongMarkers[activeMarkerIndex].sectionIndex
@@ -2284,15 +2326,25 @@ export default function ModoEnsayoCompacto({
   // Receiving LIVE: "Sigue" follows the director's next lyric section (REAPER halves of
   // the same section never count), not the local markers.
   const remoteNextDelayMs = remoteSheetSectionIndex >= 0 ? liveSectionSwitchDelayMs(remotePayload) : null;
+  const remoteNextSectionIndex = remoteNextDelayMs === null
+    ? -1
+    : songMapEntries
+      ? songMapIndexForSource(currentSections, remotePayload.nextSectionIndex, remoteSheetSectionIndex)
+      : remotePayload.nextSectionIndex;
+  const songMapNext = songMapSectionIndex >= 0 && isPlaying && !isPlaybackSeekPending
+    ? songMapNextChange(songMapPlan, arrangedSections, songMapPosition, audioCurrentTime)
+    : null;
   const upcomingSectionIndex = remoteSheetSectionIndex >= 0
     ? (
       remoteNextDelayMs !== null
       && remoteNextDelayMs > 0
-      && remotePayload.nextSectionIndex !== remoteSheetSectionIndex
+      && remoteNextSectionIndex !== remoteSheetSectionIndex
       && remoteNextDelayMs / 1000 + LIVE_SECTION_LEAD_SEC <= anticipationSeconds
-        ? remotePayload.nextSectionIndex
+        ? remoteNextSectionIndex
         : -1
     )
+    : arrangedSections
+    ? (songMapNext && songMapNext.inSec <= anticipationSeconds ? songMapNext.mapIndex : -1)
     : isPlaying
     && nextMarker
     && nextSectionIndex !== activeSectionIndex
@@ -2300,14 +2352,16 @@ export default function ModoEnsayoCompacto({
     ? nextSectionIndex
     : -1;
   remoteReadAheadSecRef.current = anticipationSeconds;
+  // LIVE always names sections of the original sheet, whatever map each one has.
+  const syncSectionIndex = currentSections[activeSectionIndex]?.sourceIndex ?? activeSectionIndex;
   useEffect(() => {
     syncSnapshotRef.current = {
       songId: String(currentSongKey || ''),
-      sectionIndex: activeSectionIndex,
+      sectionIndex: syncSectionIndex,
       currentTime: Math.max(0, audioCurrentTime),
       isPlaying,
     };
-  }, [activeSectionIndex, audioCurrentTime, currentSongKey, isPlaying]);
+  }, [audioCurrentTime, currentSongKey, isPlaying, syncSectionIndex]);
 
   const pushSyncSnapshot = useCallback((snapshotOverride = null) => {
     if (syncRole !== 'director' || !syncChannelRef.current) return;
@@ -2350,7 +2404,7 @@ export default function ModoEnsayoCompacto({
         return null;
       })();
       let startSec = marker?.startSec;
-      let endSec = nextMarker?.startSec;
+      let endSec = songMapEntries && marker ? marker.runEndSec : nextMarker?.startSec;
       if (!Number.isFinite(startSec)) {
         if (Number.isFinite(previousMarker?.startSec) && Number.isFinite(nextMarker?.startSec)) {
           startSec = previousMarker.startSec + ((nextMarker.startSec - previousMarker.startSec) / 2);
@@ -2377,7 +2431,7 @@ export default function ModoEnsayoCompacto({
         widthPercent: Math.max(2.8, ((safeEnd - safeStart) / timelineDuration) * 100),
       };
     })
-  ), [activeSectionIndex, currentSections, markerBySectionIndex, sectionMapItems, timelineDuration]);
+  ), [activeSectionIndex, currentSections, markerBySectionIndex, sectionMapItems, songMapEntries, timelineDuration]);
   const activeLoopSection = playbackSectionStrip[activeSectionIndex] || null;
   const sectionStripSegments = useMemo(() => {
     const rgbOf = (index) => (sectionMapItems[index] || SECTION_VISUALS.default).rgb;
@@ -2392,7 +2446,8 @@ export default function ModoEnsayoCompacto({
       markers.forEach((marker, index) => {
         const end = index < markers.length - 1 ? markers[index + 1].startSec : timelineDuration;
         if (end - marker.startSec < 0.05) return;
-        const sectionIndex = Number.isInteger(marker.sectionIndex) ? marker.sectionIndex : -1;
+        // Lo que el mapa quitó queda en gris: no se toca.
+        const sectionIndex = Number.isInteger(marker.sectionIndex) && !marker.isSkipped ? marker.sectionIndex : -1;
         segments.push({
           key: marker.id || `marker-${index}`,
           sectionIndex,
@@ -3531,14 +3586,21 @@ export default function ModoEnsayoCompacto({
       };
     });
   }, [activeSectionByAudioIndex, activeSectionByVoiceIndex, currentSongKey]);
+  useSectionFit({
+    enabled: wideColumnActive && !isEditingMap && chartMode !== 'map',
+    scrollRef,
+    sectionRefs,
+    topOffset: headerHeight + 18 + SECTION_TOP_PAD,
+    notes: inkNotes,
+    sections: currentSections,
+    layoutKey: `${currentSongKey}:${chartMode}:${fontScale}:${setlistSidebarActive}:${chordNotation}`,
+  });
   const getSectionScrollTop = (index) => {
     const scroller = scrollRef.current;
     const node = sectionRefs.current[index];
     if (!scroller || !node) return null;
     const scrollerRect = scroller.getBoundingClientRect();
     const nodeRect = node.getBoundingClientRect();
-    // Extra 14px breathing room so the section label doesn't sit flush against the header
-    const SECTION_TOP_PAD = 14;
     const targetTop = scroller.scrollTop + (nodeRect.top - scrollerRect.top) - currentHeaderOffset - SECTION_TOP_PAD;
     return Math.max(0, targetTop);
   };
@@ -3547,7 +3609,8 @@ export default function ModoEnsayoCompacto({
     const targetTop = getSectionScrollTop(index);
     if (!scroller || targetTop === null) return;
     const distance = Math.abs(scroller.scrollTop - targetTop);
-    if (distance < 40) return;
+    // On a computer the section is fitted to the screen: leave none of it under the player.
+    if (distance < (wideColumnActive ? 4 : 40)) return;
     scroller.scrollTo({
       top: targetTop,
       behavior,
@@ -3588,7 +3651,10 @@ export default function ModoEnsayoCompacto({
     const scrollerRect = scroller.getBoundingClientRect();
     const nodeRect = node.getBoundingClientRect();
     if (nodeRect.top < scrollerRect.bottom - scroller.clientHeight * 0.35) return;
-    const target = scroller.scrollTop + (nodeRect.top - scrollerRect.top) - scroller.clientHeight * 0.5;
+    let target = scroller.scrollTop + (nodeRect.top - scrollerRect.top) - scroller.clientHeight * 0.5;
+    // On a computer the section that sounds stays whole: read ahead only with the room it leaves.
+    if (wideColumnActive) target = Math.min(target, getSectionScrollTop(activeSectionIndex) ?? target);
+    if (wideColumnActive && target <= scroller.scrollTop) return;
     scroller.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
   }, [atrilActive, currentSongKey, remoteSheetSectionIndex, upcomingSectionIndex]);
   // Atril: the pages are as tall as the screen; sections never split.
@@ -3660,7 +3726,11 @@ export default function ModoEnsayoCompacto({
     const visibleBottom = scrollerRect.bottom - 92;
     const readableHeight = Math.max(160, visibleBottom - visibleTop);
     const readingAnchor = visibleTop + (readableHeight * VOICE_READING_ANCHOR_RATIO);
-    let targetTop = scroller.scrollTop + (lineRect.top - readingAnchor);
+    const sectionInColumns = sectionRefs.current[voiceMatch.sectionIndex]?.dataset.columns === '2';
+    // In two columns the whole section is on screen: hold it still instead of chasing the line.
+    let targetTop = sectionInColumns
+      ? getSectionScrollTop(voiceMatch.sectionIndex) ?? scroller.scrollTop
+      : scroller.scrollTop + (lineRect.top - readingAnchor);
 
     const lyricWords = voiceLyricWordsRef.current;
     const matchedWordIndex = Number(voiceMatch.globalIndex);
@@ -3738,6 +3808,53 @@ export default function ModoEnsayoCompacto({
     if (!timelineDuration) return 0;
     return Math.min(100, Math.max(0, (displayAudioCurrentTime / timelineDuration) * 100));
   }, [displayAudioCurrentTime, timelineDuration]);
+  // ---- Editar el mapa de esta setlist ----
+  const songMapBaseline = useMemo(() => {
+    const live = sequence.eventArrangementEntries;
+    const fromLive = live && songMapFromLiveArrangement(
+      live.map((entry) => sequenceSections.findIndex((section) => section.id === entry.sectionId)), sourceSections, markerRuns,
+    );
+    return fromLive || defaultSongMap(sourceSections, markerRuns);
+  }, [markerRuns, sequence.eventArrangementEntries, sequenceSections, sourceSections]);
+  const songMapDirty = isEditingMap && !songMapsEqual(songMapDraft, savedSongMap || songMapBaseline);
+  const closeMapEditor = () => { setSongMapDraft(null); setSongMapSheet(null); setSongMapError(''); };
+  const openMapEditor = () => {
+    if (isPlaying) handleTogglePlayback();
+    setShowOptionsMenu(false);
+    setInkMode(false);
+    setActiveChordPreview(null);
+    setSongMapError('');
+    setSongMapDraft(savedSongMap || songMapBaseline);
+  };
+  const saveMapEditor = async () => {
+    if (!songMapDirty && !songMapOutdated) { closeMapEditor(); return; }
+    setSongMapSaving(true);
+    setSongMapError('');
+    try {
+      await onSaveSongMap(isOriginalSongMap(songMapDraft, songMapBaseline) ? null : songMapDraft);
+      closeMapEditor();
+    } catch (error) {
+      setSongMapError(error instanceof Error ? error.message : 'No se pudo guardar el mapa. Intenta otra vez.');
+    } finally {
+      setSongMapSaving(false);
+    }
+  };
+  const addMapSection = (sectionIndex) => {
+    // Si se quitó una pasada de esta sección vuelve esa misma, con su propio audio.
+    const passes = songMapBaseline.filter((entry) => entry.section === sectionIndex).map((entry) => entry.pass);
+    const pass = passes.find((item) => !songMapDraft.some((entry) => entry.section === sectionIndex && entry.pass === item)) ?? passes[0] ?? 0;
+    setSongMapDraft(insertSongMapEntry(songMapDraft, songMapSheet.index, { section: sectionIndex, pass, name: sourceSectionItems[sectionIndex].name }));
+    setSongMapSheet(null);
+  };
+  // Cambiar de canción a medio editar perdería los cambios: primero se guarda o se descarta.
+  const leavingMapEditor = (action) => (...args) => {
+    if (songMapDirty) { setSongMapError('Guarda el mapa con «Listo» o descártalo con la X antes de salir de esta canción.'); return; }
+    closeMapEditor();
+    action?.(...args);
+  };
+  useEffect(() => { setSongMapDraft(null); setSongMapSheet(null); setSongMapError(''); }, [currentSongKey]);
+  const sectionKeyLabel = (semitones) => (currentSongDisplayKey === '-' ? '' : showChord(transposeChordToken(currentSongDisplayKey, semitones)));
+
   const handleGoBack = () => {
     playbackSeekOperationRef.current += 1;
     playbackSeekPendingRef.current = false;
@@ -3877,7 +3994,7 @@ export default function ModoEnsayoCompacto({
 
     pushSyncSnapshot({
       songId: currentSongKey,
-      sectionIndex: activeSectionIndex,
+      sectionIndex: syncSectionIndex,
       currentTime: syncSnapshotRef.current.currentTime,
       isPlaying,
     });
@@ -3889,19 +4006,19 @@ export default function ModoEnsayoCompacto({
     return () => {
       window.clearInterval(heartbeat);
     };
-  }, [activeSectionIndex, currentSongKey, isPlaying, pushSyncSnapshot, syncRole]);
+  }, [currentSongKey, isPlaying, pushSyncSnapshot, syncRole, syncSectionIndex]);
   useEffect(() => {
     if (syncRole !== 'director' || !syncChannelRef.current) return;
-    console.log('[LiveSync] Emitiendo cambio de sección:', activeSectionIndex);
+    console.log('[LiveSync] Emitiendo cambio de sección:', syncSectionIndex);
     syncChannelRef.current.send({
       type: 'broadcast',
       event: 'SECTION_CHANGE',
       payload: {
         songId: currentSongKey,
-        sectionIndex: activeSectionIndex,
+        sectionIndex: syncSectionIndex,
       },
     }).catch(err => console.warn('[LiveSync] Error enviando señal:', err));
-  }, [activeSectionIndex, syncRole, currentSongKey]);
+  }, [syncSectionIndex, syncRole, currentSongKey]);
 
   // ── Receptor: procesa el payload remoto en un ciclo seguro de React ──
   useEffect(() => {
@@ -3932,7 +4049,7 @@ export default function ModoEnsayoCompacto({
   // counted on this device (remoteAnnouncedSectionIndex), not only when a message arrives.
   useEffect(() => {
     if (syncRole !== 'musico' || !remotePayload || String(remotePayload.songId) !== String(currentSongKey)) return undefined;
-    const sectionIndex = remoteAnnouncedSectionIndex;
+    const sectionIndex = remoteDisplaySectionIndex;
     if (!Number.isInteger(sectionIndex) || sectionIndex < 0 || activeSectionManualIndex === sectionIndex) return undefined;
     setActiveSectionManualIndex(sectionIndex);
     // With the lyric section announced, the follow-scroll above already moves the sheet
@@ -3944,7 +4061,7 @@ export default function ModoEnsayoCompacto({
     }
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remoteAnnouncedSectionIndex, remotePayload, currentSongKey, syncRole]);
+  }, [remoteDisplaySectionIndex, remotePayload, currentSongKey, syncRole]);
 
   const selectSection = (index, {
     seekAudio = true,
@@ -3978,6 +4095,8 @@ export default function ModoEnsayoCompacto({
     }));
     const marker = markerBySectionIndex.get(index);
     if (marker && seekAudio) {
+      const planned = arrangedSections && songMapPlan.find((item) => item.mapIndex === index);
+      if (planned) sequence.focusArrangement(planned.id);
       if (isMetronomeOn) {
         metronomeService.stop();
       }
@@ -4360,7 +4479,7 @@ export default function ModoEnsayoCompacto({
         >
           <button
             type="button"
-            onClick={handleGoBack}
+            onClick={leavingMapEditor(handleGoBack)}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-900/[0.06] text-zinc-900 transition-colors hover:bg-zinc-900/[0.1] dark:bg-white/[0.1] dark:text-zinc-50 dark:hover:bg-white/[0.16]"
             aria-label="Volver"
           >
@@ -4489,6 +4608,24 @@ export default function ModoEnsayoCompacto({
                         })}
                       </div>
                     </div>
+                  )}
+                  {canEditSongMap && onSaveSongMap && sourceSections.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={openMapEditor}
+                      className="flex w-full items-center gap-3 rounded-[1rem] border border-zinc-200 bg-white px-4 py-3.5 text-left text-zinc-900 transition-colors hover:border-brand/35 hover:bg-zinc-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800"
+                    >
+                      <ListMusic className="h-5 w-5 shrink-0 text-action" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-base font-black leading-tight">Editar mapa</span>
+                        <span className="mt-0.5 block text-[13px] leading-snug text-zinc-500 dark:text-zinc-400">
+                          {songMapOutdated
+                            ? 'La letra cambió y el mapa guardado ya no coincide: hazlo de nuevo.'
+                            : savedSongMap ? 'Esta canción tiene un mapa propio aquí.' : 'Quita o agrega secciones y sube el tono de una.'}
+                        </span>
+                      </span>
+                      <ChevronRight className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500" />
+                    </button>
                   )}
                   {sequence.eventKeyNotApplied && (
                     <p className="px-1 text-xs font-semibold text-amber-600 dark:text-amber-300">
@@ -4804,7 +4941,7 @@ export default function ModoEnsayoCompacto({
                 <button
                   key={`${currentSong.id || 'song'}-${section.name}-${index}`}
                   type="button"
-                  onClick={() => selectSection(index, { seekAudio: true, scrollBehavior: 'smooth' })}
+                  onClick={() => selectSection(index, { seekAudio: !isEditingMap, scrollBehavior: 'smooth' })}
                   disabled={isPlaybackSeekPending}
                   className="ensayo-section-chip shrink-0 rounded-full px-2 text-[12px] font-semibold transition-all disabled:cursor-wait disabled:opacity-55"
                   style={{
@@ -4828,7 +4965,7 @@ export default function ModoEnsayoCompacto({
         ref={scrollRef}
         className={`ensayo-main-scroll min-h-0 flex-1 overflow-y-auto pb-24 transition-[padding-top] duration-300 ${setlistSidebarActive ? 'pl-[19.5rem] 2xl:pl-[22.5rem]' : ''}`}
         style={{
-          paddingTop: `${currentHeaderOffset + (isLandscapeCompact ? 4 : 8)}px`,
+          paddingTop: `${currentHeaderOffset + (isLandscapeCompact ? 4 : 8) + (isEditingMap ? 60 : 0)}px`,
           paddingLeft: setlistSidebarActive ? undefined : 'calc(env(safe-area-inset-left) + 0.75rem)',
           paddingRight: 'calc(env(safe-area-inset-right) + 0.75rem)',
           // Room for the floating bar.
@@ -4840,27 +4977,37 @@ export default function ModoEnsayoCompacto({
           className={atrilActive ? 'ensayo-sections-layout ensayo-atril relative mx-auto max-w-[110rem] overflow-hidden' : `ensayo-sections-layout mx-auto ${wideColumnActive ? 'max-w-[66rem] 2xl:max-w-[78rem]' : 'max-w-3xl'}`}
           style={atrilActive ? { height: atrilHeight || undefined, columnCount: 2, columnGap: '3rem', columnFill: 'auto', paddingTop: '1rem' } : undefined}
         >
-          <ChordNotationContext.Provider value={notateChord}>
+          {isEditingMap && (
+            <button
+              type="button"
+              onClick={() => setSongMapSheet({ kind: 'add', index: -1 })}
+              className="mb-2 mt-1 flex min-h-11 w-full items-center justify-center gap-2 rounded-[1.15rem] border border-dashed border-zinc-300 text-[15px] font-semibold text-zinc-600 transition-colors hover:bg-zinc-900/[0.04] dark:border-white/20 dark:text-zinc-300 dark:hover:bg-white/[0.05]"
+            >
+              <Plus className="h-4.5 w-4.5" /> Agregar al principio
+            </button>
+          )}
           {currentSections.map((section, sectionIndex) => {
             const isCollapsed = false;
             const isActiveSection = sectionIndex === activeSectionIndex;
             const isUpcomingSection = sectionIndex === upcomingSectionIndex;
-            const isDimmedSection = isPlaying && !isActiveSection && !isUpcomingSection;
+            const isDimmedSection = !isEditingMap && isPlaying && !isActiveSection && !isUpcomingSection;
             const visual = sectionMapItems[sectionIndex] || SECTION_VISUALS.default;
             return (
+              <ChordNotationContext.Provider key={`${currentSongKey}-${section.name}-${section.mapEntryId || sectionIndex}`} value={notateChordIn(section.semitones)}>
               <details
-                key={`${currentSongKey}-${section.name}-${sectionIndex}`}
                 ref={(node) => {
                   sectionRefs.current[sectionIndex] = node;
                 }}
                 open={!isCollapsed}
                 className={`ensayo-section-block relative inline-block w-full break-inside-avoid-column self-start overflow-visible rounded-[1.15rem] px-3 pb-3 pt-2.5 transition-all ${sectionIndex === 0 ? 'mt-1 mb-2 xl:mb-3' : 'mb-2 xl:mb-3'
                   } duration-500 ${isDimmedSection ? 'opacity-40' : 'opacity-100'}`}
-                style={isActiveSection ? {
+                style={isEditingMap ? {
+                  boxShadow: `inset 0 0 0 1.5px ${toRgba(visual.rgb, 0.45)}`,
+                } : isActiveSection ? {
                   backgroundColor: toRgba(visual.rgb, 0.08),
                 } : undefined}
                 onClick={(event) => {
-                  if (event.target.closest('summary')) return;
+                  if (isEditingMap || event.target.closest('summary')) return;
                   const lineNode = event.target.closest('[data-voice-line-index]');
                   const selectedLineIndex = Number(lineNode?.dataset?.voiceLineIndex);
                   selectSection(sectionIndex, {
@@ -4875,6 +5022,7 @@ export default function ModoEnsayoCompacto({
                   aria-expanded={!isCollapsed}
                   onClick={(event) => {
                     event.preventDefault();
+                    if (isEditingMap) return;
                     selectSection(sectionIndex, { seekAudio: true, scrollBehavior: 'smooth' });
                   }}
                 >
@@ -4897,21 +5045,38 @@ export default function ModoEnsayoCompacto({
                       >
                         {section.name}
                       </h2>
-                      {isUpcomingSection && (
+                      {!isEditingMap && (section.keyChanges || (sectionIndex === 0 && section.semitones !== 0)) && sectionKeyLabel(0) && (
+                        <span className="shrink-0 rounded-full bg-action px-2 py-0.5 text-[12px] font-bold text-white">
+                          Tono {sectionKeyLabel(section.semitones)}
+                        </span>
+                      )}
+                      {isUpcomingSection && !isEditingMap && (
                         <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: toRgba(visual.rgb, 0.14), color: toRgba(visual.rgb, 1) }}>
                           Sigue
                         </span>
                       )}
                     </div>
                   </div>
-                  {section.note && (
+                  {isEditingMap && (
+                    <SongMapSectionControls
+                      name={section.name}
+                      keyLabel={sectionKeyLabel(section.semitones)}
+                      changed={section.semitones !== 0}
+                      canRemove={songMapEntries.length > 1}
+                      canAdd={songMapEntries.length < SONG_MAP_LIMIT}
+                      onKey={() => setSongMapSheet({ kind: 'key', index: sectionIndex })}
+                      onRemove={() => setSongMapDraft(removeSongMapEntry(songMapDraft, sectionIndex))}
+                      onAdd={() => setSongMapSheet({ kind: 'add', index: sectionIndex })}
+                    />
+                  )}
+                  {section.note && !isEditingMap && (
                     <span className="min-w-0 max-w-[12rem] truncate text-[13px] text-zinc-500 dark:text-zinc-400">
                       {section.note}
                     </span>
                   )}
                 </summary>
                 {!isCollapsed && chartMode !== 'map' && (
-                  <div className="space-y-1.5 pt-2">
+                  <div data-section-body className="space-y-1.5 pt-2">
                     {section.lines.map((line, lineIndex) => {
                       let renderedLine = buildChordOverlayLine(line);
                       if (chartMode === 'lyrics') {
@@ -4943,7 +5108,7 @@ export default function ModoEnsayoCompacto({
                             lineRefs.current[sectionIndex][lineIndex] = node;
                           }}
                           data-voice-line-index={lineIndex}
-                          className={`grid rounded-lg px-1 py-0.5 transition-colors ${fontPreset.lineGap} ${isVoiceLine
+                          className={`grid break-inside-avoid rounded-lg px-1 py-0.5 transition-colors ${fontPreset.lineGap} ${isVoiceLine
                             ? 'bg-sky-100/30 dark:bg-sky-400/5'
                             : ''
                             }`}
@@ -4992,18 +5157,31 @@ export default function ModoEnsayoCompacto({
                     })}
                   </div>
                 )}
+                {section.passingChords.length > 0 && chartMode !== 'lyrics' && (
+                  <ChordNotationContext.Provider value={notateChordIn(section.passingToNext.semitones)}>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-1">
+                      <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-action">
+                        <TrendingUp className={`h-4 w-4 ${section.passingToNext.semitones < section.semitones ? '-scale-y-100' : ''}`} aria-hidden="true" />
+                        Paso a {sectionKeyLabel(section.passingToNext.semitones)}
+                      </span>
+                      {section.passingChords.map((chord, chordIndex) => (tapChordPreviewEnabled && !isEditingMap
+                        ? <ClickableChordToken key={chordIndex} chord={chord} sizeClass={`font-mono ${fontPreset.chord}`} onChordPreview={handleChordPreviewOpen} />
+                        : <ChordDisplay key={chordIndex} chord={chord} sizeClass={`font-mono ${fontPreset.chord}`} />))}
+                    </div>
+                  </ChordNotationContext.Provider>
+                )}
                 <SectionInkLayer
-                  strokes={inkNotes[sectionIndex] || []}
+                  strokes={inkNotes[section.sourceIndex] || []}
                   active={inkMode}
                   tool={inkTool}
                   color={inkColor}
-                  onAddStroke={(stroke) => addInkStroke(sectionIndex, stroke)}
-                  onRemoveStrokes={(indexes) => removeInkStrokes(sectionIndex, indexes)}
+                  onAddStroke={(stroke) => addInkStroke(section.sourceIndex, sectionRefs.current[sectionIndex]?.dataset.columns === '2' ? { ...stroke, k: 2 } : stroke)}
+                  onRemoveStrokes={(indexes) => removeInkStrokes(section.sourceIndex, indexes)}
                 />
               </details>
+              </ChordNotationContext.Provider>
             );
           })}
-          </ChordNotationContext.Provider>
         </div>
         {currentSong?.references?.length > 0 && (
           <aside aria-label="Pasajes relacionados" className="mx-auto mt-6 flex max-w-3xl flex-wrap items-center justify-center gap-x-3 px-2 pb-2 text-[13px] leading-5 text-content-muted">
@@ -5018,6 +5196,50 @@ export default function ModoEnsayoCompacto({
           </aside>
         )}
       </main>
+      {isEditingMap && (
+        <SongMapToolbar
+          top={currentHeaderOffset}
+          dirty={songMapDirty}
+          canReset={!isOriginalSongMap(songMapDraft, songMapBaseline)}
+          saving={songMapSaving}
+          error={songMapError}
+          onCancel={closeMapEditor}
+          onReset={() => setSongMapDraft(songMapBaseline)}
+          onDone={() => void saveMapEditor()}
+        />
+      )}
+      {isEditingMap && (
+        <SongMapAddSheet
+          open={songMapSheet?.kind === 'add'}
+          place={songMapSheet?.index >= 0 ? `Se agrega después de «${songMapDraft[songMapSheet.index]?.name}».` : 'Se agrega al principio.'}
+          sections={sourceSectionItems}
+          onPick={addMapSection}
+          onClose={() => setSongMapSheet(null)}
+        />
+      )}
+      {songMapSheet?.kind === 'key' && isEditingMap && (
+        <SongMapKeySheet
+          open
+          entry={songMapDraft[songMapSheet.index]}
+          previous={songMapDraft[songMapSheet.index - 1] || null}
+          next={songMapDraft[songMapSheet.index + 1] || null}
+          steps={SECTION_KEY_STEPS}
+          keyAt={sectionKeyLabel}
+          chordsAt={(semitones, passing) => passingChordsIn(currentSongDisplayKey, semitones, passing).map(formatChordAccidentals)}
+          toEnd={songMapSheet.toEnd ?? songMapToEnd(songMapDraft, songMapSheet.index)}
+          hasAudio={hasAudio}
+          onKey={(semitones) => setSongMapDraft(setSongMapKey(songMapDraft, songMapSheet.index, {
+            semitones, toEnd: songMapSheet.toEnd ?? songMapToEnd(songMapDraft, songMapSheet.index),
+          }))}
+          onScope={(toEnd) => {
+            setSongMapSheet({ ...songMapSheet, toEnd });
+            setSongMapDraft(setSongMapScope(songMapDraft, songMapSheet.index, toEnd));
+          }}
+          onPassing={(passing) => setSongMapDraft(setSongMapPassing(songMapDraft, songMapSheet.index, passing))}
+          onNextPassing={(passing) => setSongMapDraft(setSongMapPassing(songMapDraft, songMapSheet.index + 1, passing))}
+          onClose={() => setSongMapSheet(null)}
+        />
+      )}
       {inkMode && (
         <div
           role="toolbar"
@@ -5105,7 +5327,7 @@ export default function ModoEnsayoCompacto({
                 <li key={setlistSong.id || index}>
                   <button
                     type="button"
-                    onClick={() => { if (!isCurrent) onOpenSetlistSong(index); }}
+                    onClick={() => { if (!isCurrent) leavingMapEditor(onOpenSetlistSong)(index); }}
                     aria-current={isCurrent ? 'true' : undefined}
                     className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${isCurrent ? 'bg-zinc-900/[0.06] dark:bg-white/[0.08]' : 'hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]'}`}
                   >
@@ -5375,14 +5597,14 @@ export default function ModoEnsayoCompacto({
         {/* Song and transport */}
         <SheetSection>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => onPrevSong?.()} disabled={!onPrevSong} aria-label="Canción anterior" className={`${setlistSidebarActive ? 'invisible' : ''} flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-600 disabled:opacity-30 dark:text-zinc-300`}>
+            <button type="button" onClick={leavingMapEditor(() => onPrevSong?.())} disabled={!onPrevSong} aria-label="Canción anterior" className={`${setlistSidebarActive ? 'invisible' : ''} flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-600 disabled:opacity-30 dark:text-zinc-300`}>
               <ChevronLeft className="h-5 w-5" />
             </button>
             <div className="min-w-0 flex-1 text-center">
               <p className="truncate text-[15px] font-bold md:text-xl">{titleLine}</p>
               <p className="truncate text-xs text-zinc-500 dark:text-zinc-400 md:mt-0.5 md:text-sm">{artistLine}{currentSongBpm ? ` · ${currentSongBpm} BPM` : ''}</p>
             </div>
-            <button type="button" onClick={() => onNextSong?.()} disabled={!onNextSong} aria-label="Canción siguiente" className={`${setlistSidebarActive ? 'invisible' : ''} flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-600 disabled:opacity-30 dark:text-zinc-300`}>
+            <button type="button" onClick={leavingMapEditor(() => onNextSong?.())} disabled={!onNextSong} aria-label="Canción siguiente" className={`${setlistSidebarActive ? 'invisible' : ''} flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-600 disabled:opacity-30 dark:text-zinc-300`}>
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
