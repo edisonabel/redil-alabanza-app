@@ -45,8 +45,8 @@ assert.match(series.at(-1), /solo se borra este día/);
 assert.match(describeEventDeletion({ asignaciones: [person('a')] })[0], /1 persona /);
 assert.equal(describeEventDeletion({}).length, 2);
 
-// Se llega desde «Ver más» y «Gestionar», que es lo que se usa en el celular.
-for (const file of ['ModalDetalle', 'ModalEvento']) {
-  assert.match(readFileSync(`src/components/react/${file}.jsx`, 'utf8'), /window\.requestEventDelete\(/, file);
-}
+// Se borra desde «Gestionar» (también en el celular); «Ver más» es solo para consultar y no lo ofrece.
+const source = (file) => readFileSync(`src/components/react/${file}.jsx`, 'utf8');
+assert.match(source('ModalEvento'), /window\.requestEventDelete\(/);
+assert.doesNotMatch(source('ModalDetalle'), /requestEventDelete|Eliminar evento/);
 console.log('PASS: borrar eventos con advertencias, sin falsos «listo» y sin trabarse por Google Calendar.');
