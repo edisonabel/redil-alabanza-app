@@ -176,6 +176,9 @@ const noteForVoice = (midi, voice) => {
   return best ?? Math.min(voice.high, Math.max(voice.low, midi));
 };
 
+// Lista de filas: una columna y, en pantallas anchas, dos con línea entre filas y al centro.
+const LIST_CLASS = 'overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E] max-xl:divide-y max-xl:divide-[#E5E8EE] max-xl:dark:divide-white/10 xl:grid xl:grid-cols-2 xl:[&>*]:border-t xl:[&>*]:border-[#E5E8EE] xl:dark:[&>*]:border-white/10 xl:[&>*:nth-child(-n+2)]:border-t-0 xl:[&>*:nth-child(even)]:border-l xl:[&>*:last-child:nth-child(odd)]:col-span-2';
+
 const normalize = (value) => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 function EqBars() {
@@ -363,13 +366,13 @@ export default function WarmupRoutine({ exercises = [], lessons = [], classes = 
 
   return (
     <div className="grid grid-cols-1 gap-x-8 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] [&>*]:min-w-0">
-      <div className="lg:sticky lg:top-6 lg:self-start">
-        {(inactiveCount > 0 || inactiveLessonCount > 0) && (
-          <p className="mb-3 rounded-2xl bg-[#FFF3E0] px-4 py-3 text-[13px] leading-5 text-[#8A4B00] dark:bg-amber-500/15 dark:text-amber-200">
-            <strong>Vista previa:</strong> {[inactiveCount > 0 && `${inactiveCount} ejercicios`, inactiveLessonCount > 0 && `${inactiveLessonCount} lecciones de Aprende`].filter(Boolean).join(' y ')} aún no se publican y solo los administradores pueden verlos.
-          </p>
-        )}
+      {(inactiveCount > 0 || inactiveLessonCount > 0) && (
+        <p className="mb-3 rounded-2xl bg-[#FFF3E0] px-4 py-3 text-[13px] leading-5 text-[#8A4B00] dark:bg-amber-500/15 dark:text-amber-200 lg:col-span-2 lg:mb-5">
+          <strong>Vista previa:</strong> {[inactiveCount > 0 && `${inactiveCount} ejercicios`, inactiveLessonCount > 0 && `${inactiveLessonCount} lecciones de Aprende`].filter(Boolean).join(' y ')} aún no se publican y solo los administradores pueden verlos.
+        </p>
+      )}
 
+      <div className={routines.length ? '' : 'lg:col-span-2'}>
         <section className="overflow-hidden rounded-3xl bg-[#111318] text-white dark:bg-[#1C1C1E]">
           <div className="flex items-center justify-between gap-3 px-5 pt-4">
             <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-semibold">
@@ -421,70 +424,73 @@ export default function WarmupRoutine({ exercises = [], lessons = [], classes = 
           ))}
         </div>
         <p className="mt-2 px-4 text-[13px] leading-5 text-content-muted">La nota inicial de cada ejercicio se pasa a la octava de tu voz.</p>
-
-        {routines.length > 0 && routine && (
-          <>
-            <p className="mb-2 mt-6 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted">Rutinas</p>
-            <div className="grid grid-cols-3 gap-2">
-              {routines.map((item) => {
-                const active = item.id === routine.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setRoutineId(item.id)}
-                    aria-pressed={active}
-                    className={`ui-no-press rounded-2xl p-3 text-left transition-colors ${active ? 'bg-action text-white' : 'bg-white text-content dark:bg-[#1C1C1E]'}`}
-                  >
-                    <span className="block text-[26px] !font-extrabold leading-none tracking-[-0.02em]">{item.minutes}<span className="ml-0.5 text-[15px] !font-bold">min</span></span>
-                    <span className={`mt-1.5 block truncate text-[13px] !font-semibold ${active ? 'text-white/85' : 'text-content-muted'}`}>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-2 divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E]">
-              <button
-                type="button"
-                onClick={() => playList(routine.items)}
-                className="ui-no-press flex min-h-[56px] w-full items-center gap-3 px-4 text-left text-action transition-colors hover:bg-[#F5F7FB] dark:hover:bg-white/[0.04]"
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-action text-white">{Icon.play(16)}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[17px] !font-semibold">Empezar rutina</span>
-                  <span className="block text-[13px] !font-normal text-content-muted">{routine.items.length} ejercicios · {formatTime(routine.total)} reales</span>
-                </span>
-              </button>
-              {routine.items.map((item, i) => row(item, i + 1))}
-            </div>
-          </>
-        )}
       </div>
 
-      <div>
-        <p className="mb-2 mt-6 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted lg:mt-0">Ejercicios · {exercises.length}</p>
-        <label className="flex h-9 items-center gap-2 rounded-[10px] bg-[#E3E7EE] px-3 text-content-muted dark:bg-white/[0.08]">
-          {Icon.search}
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar ejercicio"
-            aria-label="Buscar ejercicio"
-            className="min-w-0 flex-1 bg-transparent text-[17px] text-content outline-none placeholder:text-content-muted"
-          />
-        </label>
-        <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
-          {['Todos', ...CATEGORIES].filter((name) => name === 'Todos' || exercises.some((item) => item.categoria === name)).map((name) => (
+      {/* En computador, la rutina va a la derecha del piano y todos los ejercicios abajo, a lo ancho. */}
+      {routines.length > 0 && routine && (
+        <div>
+          <p className="mb-2 mt-6 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted lg:mt-0">Rutinas</p>
+          <div className="grid grid-cols-3 gap-2">
+            {routines.map((item) => {
+              const active = item.id === routine.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setRoutineId(item.id)}
+                  aria-pressed={active}
+                  className={`ui-no-press rounded-2xl p-3 text-left transition-colors ${active ? 'bg-action text-white' : 'bg-white text-content dark:bg-[#1C1C1E]'}`}
+                >
+                  <span className="block text-[26px] !font-extrabold leading-none tracking-[-0.02em]">{item.minutes}<span className="ml-0.5 text-[15px] !font-bold">min</span></span>
+                  <span className={`mt-1.5 block truncate text-[13px] !font-semibold ${active ? 'text-white/85' : 'text-content-muted'}`}>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-2 divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E]">
             <button
-              key={name}
               type="button"
-              aria-pressed={category === name}
-              onClick={() => setCategory(name)}
-              className={`ui-no-press h-9 shrink-0 rounded-full px-4 text-[15px] !font-semibold transition-colors ${category === name ? 'bg-action text-white' : 'bg-white text-content dark:bg-[#1C1C1E]'}`}
+              onClick={() => playList(routine.items)}
+              className="ui-no-press flex min-h-[56px] w-full items-center gap-3 px-4 text-left text-action transition-colors hover:bg-[#F5F7FB] dark:hover:bg-white/[0.04]"
             >
-              {name}
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-action text-white">{Icon.play(16)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[17px] !font-semibold">Empezar rutina</span>
+                <span className="block text-[13px] !font-normal text-content-muted">{routine.items.length} ejercicios · {formatTime(routine.total)} reales</span>
+              </span>
             </button>
-          ))}
+            {routine.items.map((item, i) => row(item, i + 1))}
+          </div>
+        </div>
+      )}
+
+      <div className="lg:col-span-2">
+        <p className="mb-2 mt-6 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted lg:mt-10">Ejercicios · {exercises.length}</p>
+        <div className="xl:flex xl:items-start xl:gap-3">
+          <label className="flex h-9 items-center gap-2 rounded-[10px] bg-[#E3E7EE] px-3 text-content-muted dark:bg-white/[0.08] xl:w-80 xl:shrink-0">
+            {Icon.search}
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Buscar ejercicio"
+              aria-label="Buscar ejercicio"
+              className="min-w-0 flex-1 bg-transparent text-[17px] text-content outline-none placeholder:text-content-muted"
+            />
+          </label>
+          <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0 xl:mt-0 xl:min-w-0 xl:flex-1 xl:flex-wrap [&::-webkit-scrollbar]:hidden">
+            {['Todos', ...CATEGORIES].filter((name) => name === 'Todos' || exercises.some((item) => item.categoria === name)).map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={category === name}
+                onClick={() => setCategory(name)}
+                className={`ui-no-press h-9 shrink-0 rounded-full px-4 text-[15px] !font-semibold transition-colors ${category === name ? 'bg-action text-white' : 'bg-white text-content dark:bg-[#1C1C1E]'}`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
         </div>
 
         {sections.length === 0 || filtered.length === 0 ? (
@@ -498,7 +504,7 @@ export default function WarmupRoutine({ exercises = [], lessons = [], classes = 
               <span className="truncate">{section.title}</span>
               <span className="shrink-0 normal-case">{section.items.length} · {totalLabel(section.items.reduce((sum, item) => sum + item.segundos, 0))}</span>
             </p>
-            <div className="divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E]">
+            <div className={LIST_CLASS}>
               {section.items.map((item, i) => row(item, i + 1))}
             </div>
           </div>
@@ -510,7 +516,7 @@ export default function WarmupRoutine({ exercises = [], lessons = [], classes = 
               <span>Aprende</span>
               <span className="shrink-0 normal-case">{lessons.length} · {totalLabel(lessons.reduce((sum, item) => sum + item.segundos, 0))}</span>
             </p>
-            <div className="divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E]">
+            <div className={LIST_CLASS}>
               {lessons.map((item) => {
                 const current = isCurrent(item.id);
                 const open = openSummary === item.id;
@@ -558,7 +564,7 @@ export default function WarmupRoutine({ exercises = [], lessons = [], classes = 
         {classes.length > 0 && (
           <>
             <p className="mb-2 mt-8 px-4 text-[13px] uppercase tracking-[0.02em] text-content-muted">Clases completas</p>
-            <div className="divide-y divide-[#E5E8EE] overflow-hidden rounded-2xl bg-white dark:divide-white/10 dark:bg-[#1C1C1E]">
+            <div className={LIST_CLASS}>
               {classes.map((item) => {
                 const current = isCurrent(item.id);
                 return (
