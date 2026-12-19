@@ -789,18 +789,9 @@ export default function CalendarioGrid({
 
     // La funciÃƒÂ³n renderSetlist fue removida a peticiÃƒÂ³n del Arquitecto (reservada para la vista "VER MAS").
 
-    const handleDeleteEventClick = (e, eventData, isVirtual) => {
-        e.stopPropagation();
-        if (isVirtual) {
-            alert("Este es un evento virtual, no pertenece a la base de datos aún.");
-            return;
-        }
-        setDeleteTarget(eventData);
-    };
-
     const closeDeleteDialog = useCallback(() => setDeleteTarget(null), []);
 
-    // «Gestionar» pide borrar con esta función (no «Ver más», que es solo para consultar); solo existe para administradores.
+    // «Gestionar» es el único lugar para borrar y lo pide con esta función; solo existe para administradores.
     useEffect(() => {
         if (!isAdmin) return undefined;
         const requestEventDelete = (eventData) => { if (eventData?.id) setDeleteTarget(eventData); };
@@ -906,8 +897,7 @@ export default function CalendarioGrid({
                 alert("Guarda / GESTIONA este evento virtual primero.");
             }
         };
-        const canDeleteRow = isAdmin && !cardData.isVirtual;
-        const hasRowActions = canManage || canEditTema || canDeleteRow;
+        const hasRowActions = canManage || canEditTema;
         const rowIconBtn = 'prog-row-icon inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-content-muted transition-colors hover:bg-content/5 hover:text-content';
 
         return (
@@ -964,12 +954,6 @@ export default function CalendarioGrid({
                                         <button type="button" role="menuitem" className="prog-fab-item" onClick={(e) => { e.stopPropagation(); setRowMenuId(null); openTemaModal(cardData.id, cardData.dbData?.tema_predicacion || '', cardData.dbData?.predicador || ''); }}>
                                             <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
                                             Editar tema
-                                        </button>
-                                    )}
-                                    {canDeleteRow && (
-                                        <button type="button" role="menuitem" className="prog-fab-item prog-fab-item-danger" onClick={(e) => { setRowMenuId(null); handleDeleteEventClick(e, cardData.dbData, cardData.isVirtual); }}>
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></svg>
-                                            Eliminar
                                         </button>
                                     )}
                                 </div>
@@ -1057,18 +1041,6 @@ export default function CalendarioGrid({
 
         return (
             <div key={cardData.id} data-tour={tourTargets ? 'programacion-card' : undefined} className={`${EVENT_CARD_CLASS_NAME} ${isSinFiltros ? 'programacion-sin-filtros-surface' : ''}`}>
-
-                {/* --- BOTON ELIMINAR --- */}
-                {isAdmin && !cardData.isVirtual && (
-                    <button
-                        onClick={(e) => handleDeleteEventClick(e, cardData.dbData, cardData.isVirtual)}
-                        className="absolute -top-2.5 -right-2.5 z-[60] w-8 h-8 flex items-center justify-center bg-red-500 hover:bg-red-600 text-white rounded-full transition-all duration-200 md:opacity-0 group-hover:opacity-100 shadow-xl transform hover:scale-110 border-[3px] border-white"
-                        title="Eliminar evento"
-                        aria-label="Eliminar evento"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
-                    </button>
-                )}
 
                 {/* Indicador de Suspendido */}
                 {isSuspended && (
