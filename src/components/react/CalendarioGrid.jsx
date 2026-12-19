@@ -800,7 +800,7 @@ export default function CalendarioGrid({
 
     const closeDeleteDialog = useCallback(() => setDeleteTarget(null), []);
 
-    // «Ver más» y «Gestionar» piden borrar con esta función; solo existe para administradores.
+    // «Gestionar» pide borrar con esta función (no «Ver más», que es solo para consultar); solo existe para administradores.
     useEffect(() => {
         if (!isAdmin) return undefined;
         const requestEventDelete = (eventData) => { if (eventData?.id) setDeleteTarget(eventData); };
