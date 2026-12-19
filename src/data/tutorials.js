@@ -98,8 +98,8 @@ export const TUTORIAL_SCREENS = [
         steps: ['Toca «+» y «Generar serie».', 'Elige ministerio, día, hora y fechas.', 'Revisa las fechas y toca «Generar serie».'],
         say: 'Para no crear los servicios uno por uno, Generar serie: eliges el día de la semana, la hora y hasta cuándo, y se crean todos.' },
       { title: 'Cambiar o borrar un servicio', time: '25 s', admin: true,
-        steps: ['Toca «…» › «Gestionar» para cambiarlo.', 'Muestra «Eliminar» (no lo confirmes).'],
-        say: 'En los tres puntos, Gestionar te deja cambiar cualquier cosa del servicio, y Eliminar lo borra después de confirmar.' },
+        steps: ['Toca «…» › «Gestionar» para cambiarlo.', 'En Detalles, muestra «Eliminar este evento…» (no lo confirmes).'],
+        say: 'En los tres puntos, Gestionar te deja cambiar cualquier cosa del servicio. Si necesitas borrarlo, en el paso Detalles está Eliminar este evento, y te pide confirmar.' },
     ],
   },
   {

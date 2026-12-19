@@ -45,8 +45,9 @@ assert.match(series.at(-1), /solo se borra este día/);
 assert.match(describeEventDeletion({ asignaciones: [person('a')] })[0], /1 persona /);
 assert.equal(describeEventDeletion({}).length, 2);
 
-// Se borra desde «Gestionar» (también en el celular); «Ver más» es solo para consultar y no lo ofrece.
+// Se borra solo desde «Gestionar» (también en el celular): ni «Ver más», ni las tarjetas, ni el menú «…» lo ofrecen.
 const source = (file) => readFileSync(`src/components/react/${file}.jsx`, 'utf8');
 assert.match(source('ModalEvento'), /window\.requestEventDelete\(/);
 assert.doesNotMatch(source('ModalDetalle'), /requestEventDelete|Eliminar evento/);
+assert.doesNotMatch(source('CalendarioGrid'), /Eliminar/);
 console.log('PASS: borrar eventos con advertencias, sin falsos «listo» y sin trabarse por Google Calendar.');
