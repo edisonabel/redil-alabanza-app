@@ -166,7 +166,7 @@ export function SongMapKeySheet({ open, entry, previous, next, steps, keyAt, cho
               label="Hasta dónde"
               value={toEnd ? 'end' : 'one'}
               onChange={(value) => onScope(value === 'end')}
-              options={[{ value: 'one', label: 'Solo esta sección' }, { value: 'end', label: 'Hasta el final' }]}
+              options={[{ value: 'end', label: 'De aquí en adelante' }, { value: 'one', label: 'Solo esta sección' }]}
             />
           </div>
         )}

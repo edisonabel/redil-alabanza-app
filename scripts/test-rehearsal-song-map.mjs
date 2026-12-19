@@ -52,6 +52,11 @@ assert.equal(songMapToEnd(middle, 1), false);
 const toEnd = setSongMapKey(original, 1, { semitones: 2, toEnd: true });
 assert.deepEqual(toEnd.map((entry) => entry.semitones), [0, 2, 2, 2]);
 assert.equal(songMapToEnd(toEnd, 1), true);
+assert.equal(songMapToEnd(original, 1), true, 'al subir una sección, las siguientes se quedan en el tono nuevo');
+const twice = setSongMapKey(toEnd, 3, { semitones: 4, toEnd: true });
+assert.deepEqual(twice.map((entry) => entry.semitones), [0, 2, 2, 4]);
+assert.deepEqual(setSongMapKey(twice, 1, { semitones: 1, toEnd: true }).map((entry) => entry.semitones), [0, 1, 1, 4], 'otra subida más adelante no se pierde');
+assert.deepEqual(toEnd.map((entry) => entry.passing !== 'none'), [false, true, false, false], 'un solo acorde de paso');
 assert.equal(setSongMapKey(original, 0, { semitones: 2, toEnd: true })[0].passing, 'none', 'la primera sección no tiene de dónde pasar');
 assert.equal(setSongMapKey(raised, 3, { semitones: 0 })[3].passing, 'none', 'al volver al tono se va el acorde de paso');
 

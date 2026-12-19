@@ -273,7 +273,7 @@ export const TUTORIAL_SCREENS = [
         help: 'Junto a «Editar mapa».' },
       { title: 'Subir el tono de una sección', time: '40 s', start: 'Editar mapa',
         steps: ['Toca el botón «Tono» del último coro.', 'Elige el tono nuevo, por ejemplo de D a E.', 'Elige el acorde de paso: Quinta con sus4.', 'Toca «Listo» y muestra «Paso a E» al final de la sección anterior.'],
-        say: 'Para subir el último coro, toca su Tono y elige el nuevo. La app te pone el acorde de paso: de re a mi es si suspendido y si, que es la quinta de mi. Es para que lo toquen ustedes: los acordes cambian en la hoja y la pista sigue en su tono original.',
+        say: 'Para subir el último coro, toca su Tono y elige el nuevo. Las secciones que siguen se quedan en ese tono; si es solo para esa, escoge «Solo esta sección». La app te pone el acorde de paso: de re a mi es si suspendido y si, que es la quinta de mi. Es para que lo toquen ustedes: los acordes cambian en la hoja y la pista sigue en su tono original.',
         help: 'Junto al botón «Tono» de la sección.' },
     ],
   },
