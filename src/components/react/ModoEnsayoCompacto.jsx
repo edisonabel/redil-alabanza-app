@@ -13,6 +13,7 @@ import {
   songHasRehearsalSequence,
   useRehearsalSequence,
 } from '../../hooks/useRehearsalSequence';
+import { useSectionFit } from '../../hooks/useSectionFit.js';
 import { MAX_GROUP_LEVEL, REHEARSAL_PART_MODE_HINTS, defaultChordPreviewForRoles } from '../../utils/rehearsalSequenceMix.js';
 import { isLikelyAudioSourceUrl, resolvePreferredAudioUrl } from '../../lib/audio-playback.js';
 import { buildWordGroups, parseChordProLine } from '../../utils/chordProLineUtils';
@@ -125,6 +126,8 @@ const WIDE_FONT_PRESETS = {
     lineGap: 'gap-y-2.5',
   },
 };
+// Breathing room so the section label doesn't sit flush against the header.
+const SECTION_TOP_PAD = 14;
 const STAGE_LAYOUT_KEY = 'redil:ensayo:layout';
 const CHORD_NOTATION_KEY = 'redil:ensayo:notation';
 const CHART_MODE_KEY = 'redil:ensayo:chart';
@@ -3583,14 +3586,21 @@ export default function ModoEnsayoCompacto({
       };
     });
   }, [activeSectionByAudioIndex, activeSectionByVoiceIndex, currentSongKey]);
+  useSectionFit({
+    enabled: wideColumnActive && !isEditingMap && chartMode !== 'map',
+    scrollRef,
+    sectionRefs,
+    topOffset: headerHeight + 18 + SECTION_TOP_PAD,
+    notes: inkNotes,
+    sections: currentSections,
+    layoutKey: `${currentSongKey}:${chartMode}:${fontScale}:${setlistSidebarActive}:${chordNotation}`,
+  });
   const getSectionScrollTop = (index) => {
     const scroller = scrollRef.current;
     const node = sectionRefs.current[index];
     if (!scroller || !node) return null;
     const scrollerRect = scroller.getBoundingClientRect();
     const nodeRect = node.getBoundingClientRect();
-    // Extra 14px breathing room so the section label doesn't sit flush against the header
-    const SECTION_TOP_PAD = 14;
     const targetTop = scroller.scrollTop + (nodeRect.top - scrollerRect.top) - currentHeaderOffset - SECTION_TOP_PAD;
     return Math.max(0, targetTop);
   };
@@ -3599,7 +3609,8 @@ export default function ModoEnsayoCompacto({
     const targetTop = getSectionScrollTop(index);
     if (!scroller || targetTop === null) return;
     const distance = Math.abs(scroller.scrollTop - targetTop);
-    if (distance < 40) return;
+    // On a computer the section is fitted to the screen: leave none of it under the player.
+    if (distance < (wideColumnActive ? 4 : 40)) return;
     scroller.scrollTo({
       top: targetTop,
       behavior,
@@ -3640,7 +3651,10 @@ export default function ModoEnsayoCompacto({
     const scrollerRect = scroller.getBoundingClientRect();
     const nodeRect = node.getBoundingClientRect();
     if (nodeRect.top < scrollerRect.bottom - scroller.clientHeight * 0.35) return;
-    const target = scroller.scrollTop + (nodeRect.top - scrollerRect.top) - scroller.clientHeight * 0.5;
+    let target = scroller.scrollTop + (nodeRect.top - scrollerRect.top) - scroller.clientHeight * 0.5;
+    // On a computer the section that sounds stays whole: read ahead only with the room it leaves.
+    if (wideColumnActive) target = Math.min(target, getSectionScrollTop(activeSectionIndex) ?? target);
+    if (wideColumnActive && target <= scroller.scrollTop) return;
     scroller.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
   }, [atrilActive, currentSongKey, remoteSheetSectionIndex, upcomingSectionIndex]);
   // Atril: the pages are as tall as the screen; sections never split.
@@ -3712,7 +3726,11 @@ export default function ModoEnsayoCompacto({
     const visibleBottom = scrollerRect.bottom - 92;
     const readableHeight = Math.max(160, visibleBottom - visibleTop);
     const readingAnchor = visibleTop + (readableHeight * VOICE_READING_ANCHOR_RATIO);
-    let targetTop = scroller.scrollTop + (lineRect.top - readingAnchor);
+    const sectionInColumns = sectionRefs.current[voiceMatch.sectionIndex]?.dataset.columns === '2';
+    // In two columns the whole section is on screen: hold it still instead of chasing the line.
+    let targetTop = sectionInColumns
+      ? getSectionScrollTop(voiceMatch.sectionIndex) ?? scroller.scrollTop
+      : scroller.scrollTop + (lineRect.top - readingAnchor);
 
     const lyricWords = voiceLyricWordsRef.current;
     const matchedWordIndex = Number(voiceMatch.globalIndex);
@@ -5058,7 +5076,7 @@ export default function ModoEnsayoCompacto({
                   )}
                 </summary>
                 {!isCollapsed && chartMode !== 'map' && (
-                  <div className="space-y-1.5 pt-2">
+                  <div data-section-body className="space-y-1.5 pt-2">
                     {section.lines.map((line, lineIndex) => {
                       let renderedLine = buildChordOverlayLine(line);
                       if (chartMode === 'lyrics') {
@@ -5090,7 +5108,7 @@ export default function ModoEnsayoCompacto({
                             lineRefs.current[sectionIndex][lineIndex] = node;
                           }}
                           data-voice-line-index={lineIndex}
-                          className={`grid rounded-lg px-1 py-0.5 transition-colors ${fontPreset.lineGap} ${isVoiceLine
+                          className={`grid break-inside-avoid rounded-lg px-1 py-0.5 transition-colors ${fontPreset.lineGap} ${isVoiceLine
                             ? 'bg-sky-100/30 dark:bg-sky-400/5'
                             : ''
                             }`}
@@ -5157,7 +5175,7 @@ export default function ModoEnsayoCompacto({
                   active={inkMode}
                   tool={inkTool}
                   color={inkColor}
-                  onAddStroke={(stroke) => addInkStroke(section.sourceIndex, stroke)}
+                  onAddStroke={(stroke) => addInkStroke(section.sourceIndex, sectionRefs.current[sectionIndex]?.dataset.columns === '2' ? { ...stroke, k: 2 } : stroke)}
                   onRemoveStrokes={(indexes) => removeInkStrokes(section.sourceIndex, indexes)}
                 />
               </details>
