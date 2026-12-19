@@ -1,11 +1,11 @@
-// Lista de los videos de tutoriales que ya están subidos (tutoriales/REP-03.mp4 …) para que la app
+// Lista de los videos de tutoriales que ya están subidos (tutoriales/REP-03-….mp4) para que la app
 // muestre el «?» solo donde hay algo que ver.
 import { S3Client, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { requireAuthenticatedUser, securityErrorResponse } from '../../lib/server/api-security.js';
 import { readEnv } from '../../lib/server/supabase-env.js';
+import { tutorialCodeFromKey } from '../../lib/tutorial-video-keys.js';
 
 const PUBLIC_R2_HOST = 'stems.alabanzaredilestadio.com';
-const CODE_FROM_KEY = /^tutoriales\/([A-Z]{2,5}-\d{2})\.(mp4|mov|m4v|webm)$/i;
 const CACHE_MS = 60 * 1000;
 let cache = { at: 0, videos: null };
 
@@ -41,11 +41,10 @@ const listVideos = async () => {
   do {
     const page = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: 'tutoriales/', ContinuationToken: token }));
     for (const object of page.Contents || []) {
-      const match = String(object.Key || '').match(CODE_FROM_KEY);
-      if (!match) continue;
-      const code = match[1].toUpperCase();
+      const code = tutorialCodeFromKey(object.Key);
+      if (!code) continue;
       const updated = object.LastModified ? new Date(object.LastModified).getTime() : 0;
-      // Si hay dos formatos del mismo video, gana el más reciente.
+      // Si hay dos versiones del mismo video, gana la más reciente.
       if (videos[code] && videos[code].updated >= updated) continue;
       videos[code] = { url: `${base}/${object.Key}?v=${updated}`, updated };
     }

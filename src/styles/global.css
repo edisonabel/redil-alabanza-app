@@ -467,6 +467,9 @@ select {
   input[type='date'],
   input[type='time'],
   input[type='datetime-local'] {
+    /* Sin esto, Safari de iPhone ignora el ancho y el campo se sale por la derecha. */
+    -webkit-appearance: none;
+    appearance: none;
     width: 100%;
     min-width: 0;
     max-width: 100%;

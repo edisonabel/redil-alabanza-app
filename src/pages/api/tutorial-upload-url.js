@@ -1,6 +1,6 @@
 // Enlace firmado para que un administrador suba (o reemplace) el video de un tutorial:
-// queda en tutoriales/<CÓDIGO>.<ext>, por ejemplo tutoriales/REP-03.mp4.
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+// queda en tutoriales/<CÓDIGO>-<al azar>.<ext>.
+import { S3Client, PutObjectCommand, DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import {
   assertRequestBodySize,
@@ -9,6 +9,7 @@ import {
   securityErrorResponse,
 } from '../../lib/server/api-security.js';
 import { readEnv } from '../../lib/server/supabase-env.js';
+import { outdatedTutorialKeys, tutorialVideoKey } from '../../lib/tutorial-video-keys.js';
 import { invalidateTutorialVideoCache } from './tutorial-videos.js';
 
 const MAX_UPLOAD_BYTES = 150 * 1024 * 1024;
@@ -45,12 +46,12 @@ export const POST = async ({ request, cookies }) => {
     if (!endpoint || !accessKeyId || !secretAccessKey || !bucket) return json({ error: 'Almacenamiento no configurado.' }, 503);
 
     const client = new S3Client({ region: 'auto', endpoint, credentials: { accessKeyId, secretAccessKey } });
-    // Al reemplazar con otro formato, que no quede el video anterior.
-    await Promise.all(Object.values(EXTENSIONS)
-      .filter((ext) => ext !== extension)
-      .map((ext) => client.send(new DeleteObjectCommand({ Bucket: bucket, Key: `tutoriales/${code}.${ext}` })).catch(() => {})));
+    // Se borran las versiones viejas, menos la que se ve ahora: si la subida falla, no se pierde nada.
+    const previous = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: `tutoriales/${code}` })).catch(() => null);
+    await Promise.all(outdatedTutorialKeys(previous?.Contents, code)
+      .map((oldKey) => client.send(new DeleteObjectCommand({ Bucket: bucket, Key: oldKey })).catch(() => {})));
 
-    const key = `tutoriales/${code}.${extension}`;
+    const key = tutorialVideoKey(code, extension);
     const presignedUrl = await getSignedUrl(
       client,
       new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: fileType, ContentLength: fileSize }),
