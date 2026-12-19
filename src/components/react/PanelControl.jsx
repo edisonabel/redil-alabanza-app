@@ -546,7 +546,7 @@ export default function PanelControl({ data }) {
 
       <Chips items={SUBTABS[section]} value={sub} onChange={setSub} />
 
-      <div className="md:max-w-3xl">
+      <div>
         {section === 'operacion' && sub === 'resumen' && (
           <>
             <Label>{d?.heroTitle || 'Próximo servicio'}</Label>
