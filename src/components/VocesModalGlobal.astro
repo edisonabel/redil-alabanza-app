@@ -1,29 +1,22 @@
 <div id="globalVocesModalRoot" transition:persist transition:animate="none">
-  <div id="vocesModal" class="fixed inset-0 z-[132] hidden" aria-hidden="true">
-    <div id="vocesBackdrop" class="absolute inset-0 bg-black/60 backdrop-blur-xl opacity-0 transition-opacity duration-[900ms] [transition-timing-function:cubic-bezier(0.2,0.8,0.2,1)]"></div>
-    <div class="relative z-10 w-full min-h-[100dvh] flex items-start justify-center p-3 pt-[max(env(safe-area-inset-top),1.5rem)] md:items-center md:p-5 overflow-y-auto">
-      <div id="vocesPanel" class="w-full max-w-lg my-auto md:my-0 opacity-0 translate-y-4 transition-all duration-300 ease-out">
-        <div class="overflow-hidden rounded-[2rem] border border-zinc-200/80 bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.12),_transparent_50%),linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(244,244,245,0.96))] shadow-[0_24px_80px_rgba(15,23,42,0.12)] dark:border-white/10 dark:bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.18),_transparent_45%),linear-gradient(180deg,_rgba(9,9,11,0.98),_rgba(15,23,42,0.94))] dark:shadow-[0_28px_80px_rgba(2,6,23,0.6)]">
-          <div class="px-4 pt-3.5 pb-2 md:px-6 md:pt-5 md:pb-3">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <p class="text-[10px] font-black uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400 leading-none">Voces</p>
-                <h3 id="vocesTitle" class="mt-0.5 text-lg md:text-2xl font-black tracking-tight leading-tight text-zinc-950 dark:text-zinc-50 truncate">Recursos de voz</h3>
-                <p id="vocesArtist" class="text-[13px] font-medium leading-tight text-zinc-500 dark:text-zinc-400 truncate">Selecciona una pista</p>
-              </div>
-              <button id="btnVocesClose" type="button" class="shrink-0 flex h-11 w-11 items-center justify-center rounded-2xl border border-zinc-200 bg-white text-zinc-600 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50" aria-label="Cerrar modal de voces">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6l-12 12"/></svg>
-              </button>
-            </div>
-          </div>
-
-          <div class="px-4 pb-4 md:px-6 md:pb-6">
-            <div class="rounded-2xl border border-zinc-200/90 bg-zinc-50/80 p-3 sm:p-4 dark:border-white/[0.07] dark:bg-zinc-900/60">
-              <div id="vocesOptions" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2"></div>
-            </div>
-          </div>
-        </div>
+  <div id="vocesModal" class="voces-modal hidden" aria-hidden="true">
+    <div id="vocesBackdrop" class="voces-veil opacity-0"></div>
+    <div id="vocesPanel" class="voces-sheet opacity-0 translate-y-4" role="dialog" aria-modal="true" aria-labelledby="vocesTitle">
+      <span class="voces-grab" aria-hidden="true"></span>
+      <div class="voces-head">
+        <span class="voces-art" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>
+        </span>
+        <span class="voces-meta">
+          <span id="vocesTitle" class="voces-title">Recursos de voz</span>
+          <span id="vocesArtist" class="voces-artist"></span>
+        </span>
+        <button id="btnVocesClose" type="button" class="voces-close" aria-label="Cerrar">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
+      <p class="voces-label">Voces</p>
+      <div id="vocesOptions" class="voces-options"></div>
     </div>
   </div>
 </div>
@@ -50,8 +43,9 @@
     }
     window.__REDIL_VOCES_MODAL_READY__ = true;
 
-    const MODAL_PREMIUM_MS = 900;
+    const MODAL_CLOSE_MS = 260; // igual que la transición de .voces-sheet
     let vocesLockedScrollY = 0;
+    let vocesReturnFocus: HTMLElement | null = null;
 
     const getRefs = () => ({
       vocesModal: document.getElementById('vocesModal'),
@@ -61,6 +55,36 @@
       vocesArtist: document.getElementById('vocesArtist'),
       vocesOptions: document.getElementById('vocesOptions'),
     });
+
+    const voiceGroup = () => {
+      const group = document.createElement('div');
+      group.className = 'voces-group';
+      return group;
+    };
+
+    const emptyMessage = (detail: string) => {
+      const group = voiceGroup();
+      const title = document.createElement('p');
+      title.className = 'voces-empty-title';
+      title.textContent = 'Aún no hay pistas';
+      const text = document.createElement('p');
+      text.className = 'voces-empty-text';
+      text.textContent = detail;
+      group.append(title, text);
+      return group;
+    };
+
+    const externalLink = (url: string, label: string) => {
+      const group = voiceGroup();
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.className = 'voces-row voces-link';
+      link.textContent = label;
+      group.appendChild(link);
+      return group;
+    };
 
     const animateModalOpen = (modal: HTMLElement | null, backdrop: HTMLElement | null, panel: HTMLElement | null) => {
       if (!modal || !backdrop || !panel) return;
@@ -73,6 +97,7 @@
         requestAnimationFrame(() => {
           backdrop.classList.remove('opacity-0');
           panel.classList.remove('opacity-0', 'translate-y-4');
+          document.getElementById('btnVocesClose')?.focus({ preventScroll: true });
         });
       });
     };
@@ -89,7 +114,7 @@
         modal.classList.add('hidden');
         modal.setAttribute('aria-hidden', 'true');
         onAfterClose();
-      }, MODAL_PREMIUM_MS);
+      }, MODAL_CLOSE_MS);
     };
 
     const normalizeExternalUrl = (rawUrl: unknown) => {
@@ -208,6 +233,8 @@
       }
       animateModalClose(vocesModal, vocesBackdrop, vocesPanel, () => {
         unlockBackgroundScroll();
+        if (vocesReturnFocus && document.contains(vocesReturnFocus)) vocesReturnFocus.focus({ preventScroll: true });
+        vocesReturnFocus = null;
         runAfterClose();
       });
     };
@@ -245,29 +272,14 @@
       if (!vocesModal || !vocesBackdrop || !vocesPanel || !vocesOptions || !vocesTitle || !vocesArtist) return;
 
       vocesTitle.textContent = title || 'Recursos de voz';
-      vocesArtist.textContent = String(artist || '').trim() || 'Selecciona una pista';
+      vocesArtist.textContent = String(artist || '').trim();
       vocesOptions.innerHTML = '';
+      if (vocesModal.classList.contains('hidden')) vocesReturnFocus = document.activeElement as HTMLElement | null;
 
       if (legacyUrl && !(Array.isArray(entries) && entries.length > 0)) {
         const safeLegacyUrl = normalizeExternalUrl(legacyUrl);
-        const legacyCard = document.createElement('div');
-        legacyCard.className = 'col-span-full rounded-2xl border border-zinc-200 bg-white p-4 dark:border-white/10 dark:bg-zinc-800/60';
-        legacyCard.innerHTML = `
-          <p class="text-sm font-black text-zinc-950 dark:text-zinc-50">Pistas no disponibles a\u00fan</p>
-          <p class="mt-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">Esta canci\u00f3n a\u00fan usa el formato legacy.</p>
-        `;
-
-        if (safeLegacyUrl) {
-          const link = document.createElement('a');
-          link.href = safeLegacyUrl;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          link.className = 'mt-3 inline-flex h-10 items-center justify-center rounded-2xl border border-zinc-200 bg-zinc-50 px-4 text-sm font-black text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800';
-          link.textContent = 'Abrir carpeta de Drive';
-          legacyCard.appendChild(link);
-        }
-
-        vocesOptions.appendChild(legacyCard);
+        vocesOptions.appendChild(emptyMessage('Esta canción todavía tiene sus voces en una carpeta de Drive.'));
+        if (safeLegacyUrl) vocesOptions.appendChild(externalLink(safeLegacyUrl, 'Abrir carpeta de Drive'));
         lockBackgroundScroll();
         animateModalOpen(vocesModal, vocesBackdrop, vocesPanel);
         return;
@@ -285,18 +297,13 @@
       const orderedEntries = sortVoiceEntries(validEntries);
 
       if (!orderedEntries.length) {
-        const emptyCard = document.createElement('div');
-        emptyCard.className = 'col-span-full rounded-2xl border border-zinc-200 bg-white p-4 dark:border-white/10 dark:bg-zinc-800/60';
-        emptyCard.innerHTML = `
-          <p class="text-sm font-black text-zinc-950 dark:text-zinc-50">Pistas no disponibles a\u00fan</p>
-          <p class="mt-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">No encontramos pistas v\u00e1lidas para reproducir.</p>
-        `;
-        vocesOptions.appendChild(emptyCard);
+        vocesOptions.appendChild(emptyMessage('Esta canción todavía no tiene voces para escuchar.'));
         lockBackgroundScroll();
         animateModalOpen(vocesModal, vocesBackdrop, vocesPanel);
         return;
       }
 
+      const group = voiceGroup();
       orderedEntries.forEach((entry, index) => {
         const button = document.createElement('button');
         const labelText = entry.label || `Pista ${index + 1}`;
@@ -304,25 +311,19 @@
         button.type = 'button';
         button.dataset.url = entry.url;
         button.dataset.voice = labelText;
-        button.className =
-          'group grid grid-cols-[auto_1fr_auto] items-center gap-2.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-left shadow-sm transition-all hover:border-zinc-300 hover:shadow-md hover:scale-[1.01] active:scale-[0.99] dark:border-white/10 dark:bg-zinc-800/80 dark:hover:border-white/20 dark:hover:bg-zinc-800';
+        button.className = 'voces-row';
+        button.setAttribute('aria-label', `Reproducir ${labelText}`);
 
         const swatch = document.createElement('span');
-        swatch.className = 'h-8 w-8 rounded-lg flex items-center justify-center shrink-0';
+        swatch.className = 'voces-dot';
         swatch.style.background = color;
-        swatch.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
+        swatch.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
 
         const labelNode = document.createElement('span');
-        labelNode.className = 'truncate text-sm font-black text-zinc-950 dark:text-zinc-50';
+        labelNode.className = 'voces-row-label';
         labelNode.textContent = labelText;
 
-        const right = document.createElement('span');
-        right.className = 'text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500 dark:group-hover:text-zinc-300 transition-colors shrink-0';
-        right.textContent = 'Play';
-
-        button.appendChild(swatch);
-        button.appendChild(labelNode);
-        button.appendChild(right);
+        button.append(swatch, labelNode);
 
         button.addEventListener('click', (event) => {
           event.preventDefault();
@@ -331,20 +332,13 @@
           const voice = button.dataset.voice || '';
           playAudio(url, voice, songContext);
         });
-        vocesOptions.appendChild(button);
+        group.appendChild(button);
       });
+      vocesOptions.appendChild(group);
 
       if (legacyUrl) {
         const safeLegacyUrl = normalizeExternalUrl(legacyUrl);
-        if (safeLegacyUrl) {
-          const legacyCard = document.createElement('a');
-          legacyCard.href = safeLegacyUrl;
-          legacyCard.target = '_blank';
-          legacyCard.rel = 'noopener noreferrer';
-          legacyCard.className = 'col-span-full mt-1 inline-flex h-10 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs font-black uppercase tracking-[0.12em] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-800 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200';
-          legacyCard.textContent = 'Abrir link viejo';
-          vocesOptions.appendChild(legacyCard);
-        }
+        if (safeLegacyUrl) vocesOptions.appendChild(externalLink(safeLegacyUrl, 'Abrir carpeta original'));
       }
 
       lockBackgroundScroll();
@@ -509,3 +503,156 @@
     };
   })();
 </script>
+
+<style is:global>
+  /* Mismo estilo que la hoja de la canción (RepertorioSongSheet). Va aquí porque esta ventana está
+     en todas las páginas. El contenedor necesita su propia capa, por encima de la del reproductor (60). */
+  #globalVocesModalRoot { position: relative; z-index: 70; }
+  .voces-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 132;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .voces-modal.hidden { display: none; }
+  .voces-veil {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 14, 25, 0.38);
+    transition: opacity 200ms ease-out;
+  }
+  .voces-sheet {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    max-height: 88dvh;
+    overflow-y: auto;
+    padding: 8px 0 calc(env(safe-area-inset-bottom) + 16px);
+    border-radius: 28px 28px 0 0;
+    background: #F5F7FB;
+    color: #1C1C1E;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.18);
+    transition: translate 260ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 200ms ease-out;
+    scrollbar-width: none;
+  }
+  .voces-sheet::-webkit-scrollbar { display: none; }
+  .voces-sheet.translate-y-4 { translate: 0 100%; }
+  .voces-grab {
+    display: block;
+    width: 36px;
+    height: 5px;
+    margin: 0 auto 6px;
+    border-radius: 3px;
+    background: #C7CCD6;
+  }
+  .voces-head { display: flex; align-items: center; gap: 12px; padding: 6px 16px 0; }
+  .voces-art {
+    display: flex;
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: #FFFFFF;
+    color: rgb(var(--color-action));
+  }
+  .voces-meta { flex: 1; min-width: 0; }
+  .voces-title {
+    display: block;
+    overflow: hidden;
+    font-size: 17px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .voces-artist { display: block; margin-top: 1px; font-size: 14px; color: #6E6E73; }
+  .voces-artist:empty { display: none; }
+  .voces-close {
+    display: flex;
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    align-self: flex-start;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #E3E7EE;
+    color: #6E6E73;
+  }
+  .voces-label {
+    margin: 18px 32px 8px;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #6E6E73;
+  }
+  .voces-options { display: grid; gap: 12px; padding: 0 16px; }
+  .voces-group { overflow: hidden; border-radius: 16px; background: #FFFFFF; }
+  .voces-row {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-height: 56px;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    font-size: 17px;
+    text-align: left;
+    color: #1C1C1E;
+  }
+  .voces-sheet button.voces-row { font-weight: 400 !important; }
+  .voces-row + .voces-row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 62px;
+    right: 0;
+    border-top: 1px solid #E6E9EF;
+  }
+  .voces-row:active { background: rgba(0, 0, 0, 0.04); }
+  .voces-dot {
+    display: flex;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    color: #FFFFFF;
+  }
+  .voces-row-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .voces-link { min-height: 52px; justify-content: center; color: rgb(var(--color-action)); }
+  .voces-empty-title { padding: 24px 24px 0; text-align: center; font-size: 17px; font-weight: 700; }
+  .voces-empty-text { padding: 4px 24px 24px; text-align: center; font-size: 15px; line-height: 1.4; color: #6E6E73; }
+
+  .dark .voces-sheet { background: #161618; color: #F5F5F7; }
+  .dark .voces-grab { background: rgba(255, 255, 255, 0.25); }
+  .dark .voces-art,
+  .dark .voces-group { background: #232326; }
+  .dark .voces-art,
+  .dark .voces-link { color: #8DB8FF; }
+  .dark .voces-artist,
+  .dark .voces-label,
+  .dark .voces-empty-text { color: rgba(255, 255, 255, 0.6); }
+  .dark .voces-close { background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.7); }
+  .dark .voces-row:not(.voces-link) { color: #F5F5F7; }
+  .dark .voces-row + .voces-row::before { border-top-color: rgba(255, 255, 255, 0.08); }
+  .dark .voces-row:active { background: rgba(255, 255, 255, 0.06); }
+
+  @media (hover: hover) {
+    .voces-row:hover { background: rgba(0, 0, 0, 0.025); }
+    .dark .voces-row:hover { background: rgba(255, 255, 255, 0.04); }
+  }
+  @media (min-width: 640px) {
+    .voces-modal { align-items: center; padding: 24px; }
+    .voces-sheet { max-width: 480px; padding: 20px 0; border-radius: 28px; }
+    .voces-sheet.translate-y-4 { translate: 0 12px; }
+    .voces-grab { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .voces-sheet, .voces-veil { transition: none; }
+  }
+</style>
